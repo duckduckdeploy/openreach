@@ -7,11 +7,15 @@ export type Me = {
   links?: { mcpUrl: string; docsUrl: string };
 };
 
-export const signIn = (email: string, password: string) =>
-  api("/auth/sign-in/email", { method: "POST", body: { email, password } });
+/** Where the link in a confirmation email ends up; `next` is the page to open after signing in. */
+const afterConfirming = (next: string | null) => `/sign-in?confirmed=1${next ? `&next=${encodeURIComponent(next)}` : ""}`;
 
-export const signUp = (name: string, email: string, password: string) =>
-  api("/auth/sign-up/email", { method: "POST", body: { name, email, password } });
+export const signIn = (email: string, password: string, next: string | null) =>
+  api("/auth/sign-in/email", { method: "POST", body: { email, password, callbackURL: afterConfirming(next) } });
+
+/** `token` is null when the address has to be confirmed by email first. */
+export const signUp = (name: string, email: string, password: string, next: string | null) =>
+  api<{ token: string | null }>("/auth/sign-up/email", { method: "POST", body: { name, email, password, callbackURL: afterConfirming(next) } });
 
 /** What this install offers on the sign-in pages. */
 export type SignInOptions = { signUp: boolean; resetByEmail: boolean };

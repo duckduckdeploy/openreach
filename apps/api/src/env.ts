@@ -31,7 +31,7 @@ const schema = z.object({
   CLIENT_IP_HEADER: z.string().regex(/^[a-z0-9-]+$/i).optional(),
   // Who may create an account: anyone ("open"), or nobody once the first account exists ("closed").
   SIGN_UP: z.enum(["open", "closed"]).default("open"),
-  // Optional: an SMTP server (smtps://user:password@host:465) for password reset emails. Unset: reset
+  // Optional: an SMTP server (smtps://user:password@host:465) for confirming addresses and password resets. Unset: reset
   // links come from scripts/reset-password.ts.
   SMTP_URL: z.string().url().optional(),
   MAIL_FROM: z.string().min(3).default("OpenReach <openreach@localhost>"),

@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
 
@@ -69,13 +70,19 @@ let counter = 0;
 /** Signs up a fresh user through better-auth and returns a dashboard-style client. */
 export async function signUp(name = "Tester"): Promise<{ api: Client; cookie: string; email: string; userId: string }> {
   const email = `user${++counter}-${Date.now()}@example.test`;
-  const res = await (await getApp()).inject({
+  let res = await (await getApp()).inject({
     method: "POST",
     url: "/api/auth/sign-up/email",
     headers: { origin: APP_ORIGIN },
     payload: { name, email, password: "correct horse battery" },
   });
   if (res.statusCode !== 200) throw new Error(`sign-up failed: ${res.statusCode} ${res.body}`);
+  if (!res.json().token) {
+    // This file's install sends email, so the address has to be confirmed first.
+    const { db, schema } = await import("../src/db");
+    await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.email, email));
+    res = await (await getApp()).inject({ method: "POST", url: "/api/auth/sign-in/email", headers: { origin: APP_ORIGIN }, payload: { email, password: "correct horse battery" } });
+  }
   const setCookie = res.headers["set-cookie"];
   const cookies = (Array.isArray(setCookie) ? setCookie : [setCookie ?? ""]).map((c) => String(c).split(";")[0]).filter(Boolean);
   const cookie = cookies.join("; ");
