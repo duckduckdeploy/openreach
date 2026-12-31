@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [shared, yepapi, api, app, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @openreach/${{ matrix.package }} run typecheck
+      - run: pnpm --filter @openreach/${{ matrix.package }} run --if-present test
+      - run: pnpm --filter @openreach/${{ matrix.package }} run --if-present build
+
+  # The tests use an in-memory Postgres; this applies the migrations to a real one, twice.
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: openreach
+          POSTGRES_PASSWORD: openreach
+          POSTGRES_DB: openreach
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U openreach" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://openreach:openreach@localhost:5432/openreach
+      AUTH_SECRET: ci-only-secret-that-signs-nothing-real
+      # 32 zero bytes: nothing is encrypted with it.
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm db:migrate
