@@ -8,7 +8,7 @@ import { useBalance } from "@/components/balance";
 import { ConfirmDialog } from "@/components/kit";
 import { Badge, Button, Card, CardHeader, ErrorNote, Field, Input, PageHeader, Spinner, Stat, Table } from "@/components/ui";
 import { api, dateTime, num, usd } from "@/lib/api";
-import type { Me } from "@/lib/auth";
+import { deleteAccount, type Me } from "@/lib/auth";
 import { useMe } from "@/lib/hooks";
 
 type Usage = {
@@ -442,6 +442,38 @@ function ConnectedAppsCard() {
   );
 }
 
+/** Deletes the account and everything in it, after the password. */
+function DeleteAccountCard() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const remove = useMutation({
+    mutationFn: () => deleteAccount(password),
+    // A full load, so nothing of the account stays in memory.
+    onSuccess: () => window.location.assign("/sign-in"),
+  });
+  const close = () => {
+    setOpen(false);
+    setPassword("");
+    remove.reset();
+  };
+  return (
+    <Card>
+      <CardHeader title="Delete account" description="Removes your account with its projects, lists, monitors, API keys and usage history. Export anything you want to keep first." />
+      <div className="p-4">
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          Delete account
+        </Button>
+      </div>
+      <ConfirmDialog open={open} onClose={close} onConfirm={() => remove.mutate()} title="Delete your account?" confirmLabel="Delete everything" danger pending={remove.isPending} error={remove.error}>
+        <p>All your projects and saved data are deleted at once. This cannot be undone. Your YepAPI account is separate and stays.</p>
+        <Field label="Your password">
+          <Input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+        </Field>
+      </ConfirmDialog>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const me = useMe();
   if (!me.data) return <Spinner />;
@@ -455,6 +487,7 @@ export default function SettingsPage() {
         {me.data.links && <AgentCard links={me.data.links} />}
         <ConnectedAppsCard />
         <ApiKeysCard />
+        <DeleteAccountCard />
       </div>
     </>
   );

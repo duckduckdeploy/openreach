@@ -10,7 +10,7 @@ import { breadcrumbList } from '@/lib/schema';
 export const metadata = pageMeta({
   title: 'Lead Generation Software Features',
   description:
-    'OpenReach features: an influencer CRM, lead generation across whole cities, brand mention alerts, social listening and a marketing MCP server.',
+    'OpenReach features: an influencer CRM, lead generation across whole cities, brand mention monitoring, social listening and a marketing MCP server.',
   path: '/features',
 });
 

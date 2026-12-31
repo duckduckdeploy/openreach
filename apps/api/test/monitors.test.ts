@@ -43,3 +43,16 @@ it("keeps the lookback of a cancelled run, and moves it on once a run completes"
   expect(completed.status).toBe("completed");
   expect(completed.lastRunAt).toBeInstanceOf(Date);
 });
+
+it("keeps every setting an edit leaves out", async () => {
+  const { api, project } = await readyUser();
+  const monitor = await api.ok("POST", `/projects/${project.id}/monitors`, { kind: "topic", terms: ["crm"], excludes: ["jobs"], competitors: ["HubSpot"], sources: ["hackernews"], depth: 20, aiScoring: true, schedule: "monthly" });
+  const settings = { terms: ["crm"], excludes: ["jobs"], competitors: ["HubSpot"], sources: ["hackernews"], depth: 20, aiScoring: true, schedule: "monthly" };
+  expect(await api.ok("PATCH", `/monitors/${monitor.id}`, { active: false })).toMatchObject({ ...settings, active: false });
+  expect(await api.ok("PATCH", `/monitors/${monitor.id}`, { name: "CRM talk" })).toMatchObject({ ...settings, active: false, name: "CRM talk" });
+});
+
+it("checks weekly unless told otherwise", async () => {
+  const { api, project } = await readyUser();
+  expect(await api.ok("POST", `/projects/${project.id}/monitors`, { kind: "brand", terms: ["acme"], sources: ["hackernews"] })).toMatchObject({ schedule: "weekly" });
+});

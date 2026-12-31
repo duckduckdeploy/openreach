@@ -6,7 +6,7 @@ import { z } from "zod";
 import { resolveUser } from "../lib/context";
 import { leadSearchInput } from "../services/lead-search";
 import { lookups } from "../services/lookups";
-import { monitorInput } from "../services/monitors";
+import { monitorInput, monitorPatch } from "../services/monitors";
 import { issuer, SCOPE } from "../services/oauth";
 
 type Json = Record<string, unknown>;
@@ -307,7 +307,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "create_monitor",
-    "Create a monitor that searches communities on a schedule. kind=brand finds pages naming the terms; kind=topic finds people asking about the terms (problems or categories), ranked by intent. Each run reads only pages newer than the last run. Use dry_run for the price of a run and of a month; run_now starts the first run, which spends at most max_cost_usd.",
+    "Create a monitor that searches communities on a schedule. kind=brand finds pages naming the terms; kind=topic finds people asking about the terms (problems or categories), ranked by intent. Each run reads only pages newer than the last run. Weekly unless schedule says otherwise; daily costs about seven times as much a month. Use dry_run for the price of a run and of a month; run_now starts the first run, which spends at most max_cost_usd.",
     { project_id: projectId, ...monitorInput.shape, dry_run: dryRun, run_now: z.boolean().optional(), max_cost_usd: maxCost.optional() },
     async (a) => {
       const { project_id, dry_run, run_now, max_cost_usd, ...body } = a;
@@ -317,7 +317,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   tool(
     "update_monitor",
     "Change a monitor's terms, sources, schedule or AI scoring, or pause it (active: false). Free.",
-    { monitor_id: z.string().uuid(), ...monitorInput.omit({ kind: true }).partial().shape },
+    { monitor_id: z.string().uuid(), ...monitorPatch.shape },
     async ({ monitor_id, ...body }) => rest("PATCH", `/monitors/${monitor_id}`, body),
   );
   tool(

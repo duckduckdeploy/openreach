@@ -146,7 +146,7 @@ export async function runPublicTool(tool: string, body: unknown, visitor: string
   const { name, input: lookupInput } = (spec.lookup as (i: unknown) => { name: string; input: unknown })(input);
   try {
     const result = await runLookup(PUBLIC_USER_ID, market, name, lookupInput, { maxCostUsd: MAX_RUN_USD });
-    if ("dryRun" in result) throw new AppError(500, "internal_error", "Unexpected dry run");
+    if (result.dryRun || result.notCached) throw new AppError(500, "internal_error", "Unexpected dry run");
     const shape = "shape" in spec ? (spec.shape as (data: unknown) => unknown) : (data: unknown) => data;
     return { data: shape(result.data), cached: result.cached, remaining };
   } catch (error) {

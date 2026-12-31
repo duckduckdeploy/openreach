@@ -9,6 +9,7 @@ import { Button, cx, Input, Select, WithIcon } from "@/components/ui";
 import { api } from "@/lib/api";
 import { COUNTRIES } from "@/lib/countries";
 import type { Project } from "@/lib/hooks";
+import { askFor } from "@/lib/intent";
 import { priceRange, useLookupPrice } from "@/lib/price";
 import { LANGUAGES, type Market, marketFor, marketFromParams, marketParams, projectMarket, saveMarketCookie } from "@/lib/scope";
 
@@ -56,6 +57,7 @@ export type Draft = ReturnType<typeof useDraft>;
 export function useDraft() {
   const params = useSearchParams();
   const nav = useToolNav();
+  const pathname = usePathname();
   const applied = patched(params.entries(), { rules: null }).toString();
   const [state, setState] = useState<{ applied: string; patch: Patch }>({ applied, patch: {} });
   const patch = state.applied === applied ? state.patch : {};
@@ -64,7 +66,11 @@ export function useDraft() {
     view,
     changed: patched(view.entries(), { rules: null }).toString() !== applied,
     set: (next: Patch) => setState({ applied, patch: { ...patch, ...next } }),
-    search: (next: Patch) => nav({ ...patch, ...next }),
+    /** Runs the search: the one navigation that may pay. */
+    search: (next: Patch) => {
+      askFor(`${pathname}?${patched(params.entries(), { ...patch, ...next })}`);
+      nav({ ...patch, ...next });
+    },
   };
 }
 

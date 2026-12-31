@@ -9,7 +9,7 @@ import { notFound, parse, uuidParam } from "../lib/errors";
 import { rankCommunities } from "../lib/mention-search";
 import { firstRunAt } from "../lib/pool";
 import { getYep } from "../lib/yep";
-import { createMonitor, defaultSources, estimateMonitor, failMonitorRun, monitorInput, requireMonitor, startMonitorRun } from "../services/monitors";
+import { createMonitor, defaultSources, estimateMonitor, failMonitorRun, monitorInput, monitorPatch, requireMonitor, startMonitorRun } from "../services/monitors";
 import { assertWithinCeiling } from "../services/run-lookup";
 
 const mentionStatus = z.enum(MENTION_STATUSES);
@@ -94,7 +94,7 @@ export async function monitorRoutes(app: FastifyInstance) {
   app.patch<{ Params: { monitorId: string } }>("/monitors/:monitorId", async (request) => {
     const user = await requireUser(request);
     const { monitor } = await requireMonitor(user.id, request.params.monitorId);
-    const input = parse(monitorInput.omit({ kind: true }).partial(), request.body);
+    const input = parse(monitorPatch, request.body);
     const schedule = input.schedule ?? monitor.schedule;
     const active = input.active ?? monitor.active;
     // A changed schedule, or switching on, starts a fresh period; switching off clears it.

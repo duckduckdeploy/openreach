@@ -10,18 +10,30 @@ import { errorMessage, getYep, isFatalForRun } from "../lib/yep";
 
 type Monitor = typeof schema.monitors.$inferSelect;
 
-export const monitorInput = z.object({
+const monitorFields = z.object({
   kind: z.enum(["brand", "topic"]),
   name: z.string().trim().min(1).max(120).optional(),
   terms: z.array(z.string().trim().min(2).max(120)).min(1).max(5),
-  excludes: z.array(z.string().trim().min(2).max(60)).max(20).default([]),
-  competitors: z.array(z.string().trim().min(2).max(60)).max(5).default([]),
+  excludes: z.array(z.string().trim().min(2).max(60)).max(20),
+  competitors: z.array(z.string().trim().min(2).max(60)).max(5),
   sources: z.array(z.enum(SOURCE_IDS as [string, ...string[]])).min(1).max(SOURCE_IDS.length).optional(),
-  depth: z.union([z.literal(10), z.literal(20)]).default(10),
-  aiScoring: z.boolean().default(false),
-  schedule: z.enum(["manual", "daily", "weekly", "monthly"]).default("daily"),
-  active: z.boolean().default(true),
+  depth: z.union([z.literal(10), z.literal(20)]),
+  aiScoring: z.boolean(),
+  schedule: z.enum(["manual", "daily", "weekly", "monthly"]),
+  active: z.boolean(),
 });
+
+export const monitorInput = monitorFields.extend({
+  excludes: monitorFields.shape.excludes.default([]),
+  competitors: monitorFields.shape.competitors.default([]),
+  depth: monitorFields.shape.depth.default(10),
+  aiScoring: monitorFields.shape.aiScoring.default(false),
+  schedule: monitorFields.shape.schedule.default("weekly"),
+  active: monitorFields.shape.active.default(true),
+});
+
+/** Changes to a monitor. Without defaults: they would fill in, and so reset, every setting left out. */
+export const monitorPatch = monitorFields.omit({ kind: true }).partial();
 
 export type MonitorInput = z.infer<typeof monitorInput>;
 

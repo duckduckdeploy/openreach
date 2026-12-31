@@ -25,4 +25,4 @@ description: Find where a product is being talked about across Reddit, Hacker Ne
    - praise worth sharing or turning into a testimonial
    - where they come from (`communities` in the result)
 4. **Reply drafts.** For the three to five mentions most worth it, draft a helpful, honest reply that discloses the user's role. No marketing voice; answer the question.
-5. **Monitor.** Offer a brand monitor with `create_monitor` (`kind: "brand"`, the same terms and exclusions, `schedule: "daily"` or `"weekly"`). Quote the price per month from the dry run first. Later, `list_mentions` with `status: "new"` shows what came in.
+5. **Monitor.** Offer a brand monitor with `create_monitor` (`kind: "brand"`, the same terms and exclusions, `schedule: "weekly"`, or `"daily"` for about seven times the monthly price). Quote the price per month from the dry run first. Later, `list_mentions` with `status: "new"` shows what came in.

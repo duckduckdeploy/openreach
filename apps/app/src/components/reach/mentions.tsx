@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import { Segmented } from "@/components/kit";
 import { DataTable } from "@/components/research/data-table";
-import { ExportButton, RunPrompt, ViewErrors, ViewMeta } from "@/components/research/lookup-ui";
+import { ExportButton, RunPrompt, ViewStatus, ViewMeta } from "@/components/research/lookup-ui";
 import { type Draft, SearchBar, useDraft, useUrlText } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, cx, Input } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -315,7 +315,7 @@ export function BrandMentions({ project }: { project: Project }) {
           Reddit, Hacker News, GitHub, Stack Overflow, Quora, X, LinkedIn, Product Hunt, review sites and more. Only pages that actually name your brand are kept.
         </RunPrompt>
       )}
-      <ViewErrors lookups={[lookup]} />
+      <ViewStatus lookups={[lookup]} />
       {lookup.data && <Results data={lookup.data} lookup={lookup} title="mentions" />}
     </>
   );
@@ -362,7 +362,7 @@ export function CustomerFinder({ project }: { project: Project }) {
           Threads like “best tool for…”, “looking for…” and “alternative to…” across Reddit, Quora, Hacker News, Stack Overflow, Indie Hackers and more, scored by how ready the person is to buy.
         </RunPrompt>
       )}
-      <ViewErrors lookups={[lookup]} />
+      <ViewStatus lookups={[lookup]} />
       {lookup.data && <Results data={lookup.data} lookup={lookup} title="conversations" showIntent />}
     </>
   );
@@ -381,7 +381,7 @@ export function SubredditFinder({ project }: { project: Project }) {
     <>
       <SearchBar value={topics.join(", ")} onSearch={(q) => draft.search({ q })} price={{ scopeId: project.id, name: "find_subreddits", input: (text) => input(list(text)) }} label="Topics" icon={Hash} placeholder="Topics your audience discusses, e.g. freelance invoicing, home espresso" button="Find subreddits" pending={lookup.loading} />
       {!topics.length && <RunPrompt title="The best subreddits for your audience">Subreddits ranked by how often your topics come up, how many replies those threads get and how recent they are.</RunPrompt>}
-      <ViewErrors lookups={[lookup]} />
+      <ViewStatus lookups={[lookup]} />
       {lookup.data && (
         <div className="space-y-6">
           <Card>

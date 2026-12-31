@@ -185,6 +185,8 @@ export default function SelfHostingPage() {
         head={['Setting', 'What it does']}
         mono={[0]}
         rows={[
+          ['SIGN_UP', 'Set to closed so nobody can create an account after the first one. Open by default: on a public address, anyone can sign up. To add a person later, open it, let them sign up, and close it again.'],
+          ['SMTP_URL, MAIL_FROM', 'A mail server (smtps://user:password@host:465) and sender for password reset emails. Unset: make a reset link on the server, as below.'],
           ['REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET', 'Search Reddit through its official API, for free, with an app you register at reddit.com/prefs/apps (application-only OAuth). Unset: Reddit is searched through Google results.'],
           ['GITHUB_TOKEN', 'A GitHub token with no scopes, for a higher rate limit on GitHub issue search. Works without one.'],
           ['STACKEXCHANGE_KEY', 'A Stack Apps key, which raises the Stack Exchange quota from 300 to 10,000 requests a day.'],
@@ -197,6 +199,15 @@ export default function SelfHostingPage() {
       />
       <p>
         After changing <code>.env</code>, run <code>docker compose up -d</code> again.
+      </p>
+
+      <h2 id="accounts">Accounts and passwords</h2>
+      <p>
+        Without a mail server, this prints a link that sets a new password for an account. It works once, for an hour:
+      </p>
+      <CodeBlock label="Terminal" code="docker compose exec api node_modules/.bin/tsx scripts/reset-password.ts you@example.com" />
+      <p>
+        Anyone can delete their own account, with everything in it, under <strong>Settings and usage</strong>.
       </p>
 
       <h2 id="source">From source, for development</h2>

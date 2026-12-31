@@ -290,6 +290,29 @@ export type Cached<T> = { data: T; costUsd: number; cached: boolean; fetchedAt: 
 // Paid fetches in progress, by user and cache key, so identical lookups made together pay once.
 const inFlight = new Map<string, Promise<Cached<unknown>>>();
 
+const cacheKey = (name: string, params: unknown) => `${name}:${createHash("sha256").update(JSON.stringify(params)).digest("hex").slice(0, 32)}`;
+
+async function storedResult<T>(userId: string, key: string): Promise<Cached<T> | null> {
+  const [hit] = await dataDb
+    .select()
+    .from(schema.apiCache)
+    .where(and(eq(schema.apiCache.userId, userId), eq(schema.apiCache.key, key), gt(schema.apiCache.expiresAt, new Date())))
+    .limit(1);
+  return hit ? { data: hit.payload as T, costUsd: 0, cached: true, fetchedAt: hit.createdAt } : null;
+}
+
+/** The same fetch when another request is already paying for it: joining costs this one nothing. */
+function sharedFetch<T>(userId: string, key: string): Promise<Cached<T>> | undefined {
+  const pending = inFlight.get(`${userId}:${key}`) as Promise<Cached<T>> | undefined;
+  return pending?.then((shared) => ({ ...shared, costUsd: 0, cached: true }));
+}
+
+/** What `cached` would return for free, or null when it would have to pay. */
+export async function freeResult<T>(userId: string, name: string, params: unknown): Promise<Cached<T> | null> {
+  const key = cacheKey(name, params);
+  return (await storedResult<T>(userId, key)) ?? (await sharedFetch<T>(userId, key)) ?? null;
+}
+
 /**
  * Per-user response cache. Repeating a lookup inside its TTL costs nothing.
  * Keys are per user because the data was bought with that user's credits.
@@ -302,20 +325,16 @@ export async function cached<T>(
   refresh: boolean,
   run: () => Promise<{ data: T; costUsd: number; partial?: boolean }>,
 ): Promise<Cached<T>> {
-  const key = `${name}:${createHash("sha256").update(JSON.stringify(params)).digest("hex").slice(0, 32)}`;
+  const key = cacheKey(name, params);
   if (!refresh && ttlSeconds > 0) {
-    const [hit] = await dataDb
-      .select()
-      .from(schema.apiCache)
-      .where(and(eq(schema.apiCache.userId, userId), eq(schema.apiCache.key, key), gt(schema.apiCache.expiresAt, new Date())))
-      .limit(1);
-    if (hit) return { data: hit.payload as T, costUsd: 0, cached: true, fetchedAt: hit.createdAt };
+    const hit = await storedResult<T>(userId, key);
+    if (hit) return hit;
   }
   if (ttlSeconds <= 0) return fetchAndStore(userId, key, ttlSeconds, run);
+  // No await between this check and the set below, or two identical requests could both pay.
+  const shared = sharedFetch<T>(userId, key);
+  if (shared) return shared;
   const flightKey = `${userId}:${key}`;
-  const pending = inFlight.get(flightKey) as Promise<Cached<T>> | undefined;
-  // Joining a fetch another request is already paying for costs this one nothing.
-  if (pending) return pending.then((shared) => ({ ...shared, costUsd: 0, cached: true }));
   const fetching = fetchAndStore(userId, key, ttlSeconds, run).finally(() => inFlight.delete(flightKey));
   inFlight.set(flightKey, fetching);
   return fetching;

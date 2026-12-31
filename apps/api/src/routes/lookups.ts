@@ -75,9 +75,10 @@ export async function lookupRoutes(app: FastifyInstance) {
    * Runs a paid lookup with the user's YepAPI key.
    *   ?dryRun=1   return the price estimate only, spend nothing
    *   ?refresh=1  bypass the cache and pay for fresh data
+   *   ?cachedOnly=1  return a stored result, or { notCached: true } with the price; never pays
    *   ?maxCostUsd=0.5  refuse to run if the worst-case price is higher
    */
-  app.post<{ Params: { projectId: string; name: string }; Querystring: { dryRun?: string; refresh?: string; maxCostUsd?: string } }>(
+  app.post<{ Params: { projectId: string; name: string }; Querystring: { dryRun?: string; refresh?: string; cachedOnly?: string; maxCostUsd?: string } }>(
     "/projects/:projectId/lookups/:name",
     async (request) => {
       const user = await requireUser(request);
@@ -87,6 +88,7 @@ export async function lookupRoutes(app: FastifyInstance) {
       const data = await runLookup(user.id, project, request.params.name, request.body, {
         dryRun: request.query.dryRun === "1",
         refresh: request.query.refresh === "1",
+        cachedOnly: request.query.cachedOnly === "1",
         maxCostUsd,
       });
       return { ok: true, data };
@@ -117,6 +119,7 @@ export async function lookupRoutes(app: FastifyInstance) {
     const data = await runLookup(user.id, await standaloneMarket(q), request.params.name, request.body, {
       dryRun: request.query.dryRun === "1",
       refresh: request.query.refresh === "1",
+      cachedOnly: request.query.cachedOnly === "1",
       maxCostUsd: q.maxCostUsd,
     });
     return { ok: true, data };

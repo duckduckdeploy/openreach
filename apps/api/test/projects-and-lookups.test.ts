@@ -76,6 +76,36 @@ describe("paid lookups", () => {
     expect(rows.every((row) => row.projectId === project.id)).toBe(true);
   });
 
+  it("cachedOnly never pays: it asks first, then serves the stored result", async () => {
+    const { api, project } = await readyUser();
+    const before = harness.fake.requests.length;
+    const path = `/projects/${project.id}/lookups/find_leads`;
+    const asked = await api.ok("POST", `${path}?cachedOnly=1`, { query: "florist" });
+    expect(asked).toEqual({ name: "find_leads", estimate: expect.objectContaining({ max: 0.07 }), notCached: true });
+    expect(harness.fake.requests.length).toBe(before);
+    const paid = await api.ok("POST", path, { query: "florist" });
+    expect(await api.ok("POST", `${path}?cachedOnly=1`, { query: "florist" })).toMatchObject({ cached: true, costUsd: 0, data: paid.data });
+    expect(callsTo("/v1/maps/search", before)).toHaveLength(1);
+  });
+
+  it("cachedOnly still runs a search that costs nothing", async () => {
+    const { api, project } = await readyUser();
+    const result = await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions?cachedOnly=1`, { terms: ["acme"], sources: ["hackernews"] });
+    expect(result.data.items ?? result.data.mentions ?? result.data).toBeTruthy();
+    expect(result.notCached).toBeUndefined();
+  });
+
+  it("derives a project's whole market from a country alone", async () => {
+    const { api } = await signUp();
+    const uk = await api.ok("POST", "/projects", { name: "UK", country: "GB" });
+    expect(uk).toMatchObject({ country: "gb", locationCode: 2826, locationName: "United Kingdom" });
+    expect(await api.ok("PATCH", `/projects/${uk.id}`, { country: "de" })).toMatchObject({ country: "de", locationCode: 2276, locationName: "Germany" });
+    // Naming the same country again keeps a city chosen inside it.
+    const austin = await api.ok("POST", "/projects", { name: "Austin", locationCode: 1026201 });
+    expect(await api.ok("PATCH", `/projects/${austin.id}`, { country: "us" })).toMatchObject({ locationCode: 1026201 });
+    expect((await api.post("/projects", { name: "Nowhere", country: "zz" })).status).toBe(400);
+  });
+
   it("refuses a lookup whose worst case is above max_cost_usd, before calling YepAPI", async () => {
     const { api, project } = await readyUser();
     const before = harness.fake.requests.length;

@@ -127,11 +127,11 @@ export const features: Feature[] = [
   {
     slug: 'brand-mention-alerts',
     name: 'Brand monitors',
-    seoTitle: 'Brand Mention Alerts Across 60+ Communities',
-    h1: 'Brand mention alerts',
+    seoTitle: 'Brand Mention Monitoring Across 60+ Communities',
+    h1: 'Brand mention monitoring',
     headline: 'New mentions of your product, every day or week.',
     summary: 'A brand monitor checks your communities on a schedule and adds only the new pages that name you to a feed.',
-    description: 'Brand mention alerts for Reddit, Hacker News, GitHub, Stack Overflow, review sites and 60+ communities: daily or weekly checks and a feed of new mentions.',
+    description: 'Brand mention monitoring for Reddit, Hacker News, GitHub, Stack Overflow, review sites and 60+ communities: daily or weekly checks and a feed of new mentions.',
     whatTitle: 'How brand monitors find new mentions',
     icon: AtSign,
     worksWith: ['reddit', 'ycombinator', 'github', 'stackoverflow', 'quora', 'producthunt'],
@@ -151,6 +151,12 @@ export const features: Feature[] = [
       { action: 'AI check', unit: 'Up to 25 new results', price: 'from $0.01' },
     ],
     costNote: 'Every monitor shows its price per run and per month before you save it.',
+    faqs: [
+      {
+        question: 'Does OpenReach email me about new mentions?',
+        answer: ['No. New mentions wait in the feed in the dashboard, marked as new. Your AI agent can read the same feed over MCP and tell you what came in.'],
+      },
+    ],
   },
   {
     slug: 'social-listening',

@@ -27,6 +27,12 @@ const schema = z.object({
   // A header your edge proxy sets to the visitor's address and visitors cannot set themselves,
   // e.g. cf-connecting-ip behind Cloudflare or x-real-ip from nginx. Sign-in rate limits use it.
   CLIENT_IP_HEADER: z.string().regex(/^[a-z0-9-]+$/i).optional(),
+  // Who may create an account: anyone ("open"), or nobody once the first account exists ("closed").
+  SIGN_UP: z.enum(["open", "closed"]).default("open"),
+  // Optional: an SMTP server (smtps://user:password@host:465) for password reset emails. Unset: reset
+  // links come from scripts/reset-password.ts.
+  SMTP_URL: z.string().url().optional(),
+  MAIL_FROM: z.string().min(3).default("OpenReach <openreach@localhost>"),
   // Lead searches per user: how many may run at once, and the most Maps calls one search may make.
   LEAD_SEARCH_MAX_ACTIVE_PER_USER: z.coerce.number().int().min(1).max(100).default(2),
   LEAD_SEARCH_MAX_CALLS: z.coerce.number().int().min(1).max(100_000).default(500),

@@ -1,10 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { countryByIso } from "@openreach/shared";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { requireProject, requireUser } from "../lib/context";
 import { toDomain } from "../lib/domain";
-import { parse } from "../lib/errors";
+import { badRequest, parse } from "../lib/errors";
 import { locationInfo } from "../lib/locations";
 
 const projectInput = z.object({
@@ -21,11 +22,18 @@ const projectInput = z.object({
 });
 
 /**
- * Country and display name for a market given only by its code. Some endpoints take the
- * country rather than the code, so a project's market must always carry both.
+ * The rest of a market given only by its code or only by its country. Some endpoints take the
+ * country and others the code, so a project's market must always carry both. `current`: the
+ * project's country before the change; naming it again keeps a city chosen inside it.
  */
-async function marketFields(input: { locationCode?: number; locationName?: string; country?: string }) {
-  if (input.locationCode == null || (input.country && input.locationName)) return {};
+async function marketFields(input: { locationCode?: number; locationName?: string; country?: string }, current?: string) {
+  if (input.locationCode == null) {
+    if (!input.country || input.country === current) return {};
+    const row = countryByIso(input.country);
+    if (!row) throw badRequest(`Unknown country "${input.country}". Use a two-letter code, e.g. "gb" or "de".`);
+    return { country: row[0], locationCode: row[1], locationName: row[2] };
+  }
+  if (input.country && input.locationName) return {};
   const info = await locationInfo(input.locationCode);
   return { country: input.country ?? info.country, locationName: input.locationName ?? info.name };
 }
@@ -66,7 +74,7 @@ export async function projectRoutes(app: FastifyInstance) {
     // Re-derived whenever a code arrives without a country, which also repairs a stored country that is wrong.
     const [updated] = await dataDb
       .update(schema.projects)
-      .set({ ...input, ...(await marketFields(input)), domain: input.domain === undefined ? undefined : input.domain ? toDomain(input.domain) : null })
+      .set({ ...input, ...(await marketFields(input, project.country)), domain: input.domain === undefined ? undefined : input.domain ? toDomain(input.domain) : null })
       .where(eq(schema.projects.id, project.id))
       .returning();
     return { ok: true, data: updated };

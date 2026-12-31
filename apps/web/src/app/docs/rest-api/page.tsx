@@ -73,6 +73,7 @@ export default function RestApiPage() {
         rows={[
           ['?dryRun=1', 'Return { estimate: { min, max } } and spend nothing. max is null when the AI check is on (token-priced).'],
           ['?refresh=1', 'Skip the cache and pay for fresh data.'],
+          ['?cachedOnly=1', 'Return the stored result, or { estimate, notCached: true } when there is none. Never pays; a lookup that is free runs.'],
           ['?maxCostUsd=0.50', 'Refuse with cost_ceiling_exceeded if the worst-case price is higher. Must be a positive number.'],
         ]}
       />

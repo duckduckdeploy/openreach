@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Segmented } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
-import { ExportButton, RunPrompt, ViewErrors, ViewMeta } from "@/components/research/lookup-ui";
+import { ExportButton, RunPrompt, ViewStatus, ViewMeta } from "@/components/research/lookup-ui";
 import { SearchBar, changeMarket, useDraft, useMarket, useToolNav } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, cx, ErrorNote, Stat } from "@/components/ui";
 import { compact, dateOnly } from "@/lib/api";
@@ -185,7 +185,7 @@ export function InfluencerFinder({ project }: { project: Project }) {
           Type the words your audience searches for. Creators who keep coming up for them rank first, and you can analyse the ones worth a look for their real views, engagement and contacts.
         </RunPrompt>
       )}
-      <ViewErrors lookups={[discovery]} />
+      <ViewStatus lookups={[discovery]} />
       {discovery.data && (
         <Card>
           <CardHeader
@@ -251,7 +251,7 @@ export function CreatorProfile({ project }: { project: Project }) {
         <Segmented label="Platform" value={platformOf(draft.view)} onChange={(value) => draft.set({ platform: value })} options={PLATFORM_IDS.map((id) => ({ id, label: PLATFORMS[id] }))} />
       </SearchBar>
       {!handle && <RunPrompt title="Analyse a creator">Paste a handle or a profile link to see their real reach: average views, engagement, how often they post, and how to reach them.</RunPrompt>}
-      <ViewErrors lookups={[profile]} />
+      <ViewStatus lookups={[profile]} />
       {c && (
         <div className="space-y-6">
           <Card className="p-4">

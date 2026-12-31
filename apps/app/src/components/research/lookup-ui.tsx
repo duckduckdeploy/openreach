@@ -33,12 +33,22 @@ export function ViewMeta({ lookups, refresh = lookups, label }: { lookups: Looku
   );
 }
 
-/** The errors of a view's lookups, each once. */
-export function ViewErrors({ lookups }: { lookups: LookupQuery<unknown>[] }) {
+/** What stands between a view and its results: errors, each once, and the price of a view opened from a link. */
+export function ViewStatus({ lookups }: { lookups: LookupQuery<unknown>[] }) {
   const errors = lookups.map((lookup) => lookup.error).filter(Boolean);
-  if (!errors.length) return null;
+  const offers = lookups.filter((lookup) => lookup.offer && !lookup.error);
+  if (!errors.length && !offers.length) return null;
   return (
     <div className="mb-6 space-y-2">
+      {offers.map((lookup, index) => (
+        <div key={index} className="rounded-xl border border-line bg-surface px-4 py-10 text-center shadow-card">
+          <p className="font-display text-base font-semibold">No saved results for this search</p>
+          <p className="mx-auto mt-1 mb-4 max-w-md text-sm text-muted">Opening a link never spends your credits. Run it to get fresh results.</p>
+          <Button variant="primary" onClick={() => lookup.pay()}>
+            Run search · {priceRange(lookup.offer as PriceRange)}
+          </Button>
+        </div>
+      ))}
       {errors.map((error, index) => (
         <ErrorNote key={index} error={error} />
       ))}

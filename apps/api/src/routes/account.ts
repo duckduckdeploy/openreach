@@ -6,6 +6,8 @@ import { requireSessionUser, requireUser } from "../lib/context";
 import { encrypt, newApiKey } from "../lib/crypto";
 import { badRequest, notFound, parse, uuidParam } from "../lib/errors";
 import { env } from "../env";
+import { canSendMail } from "../lib/mail";
+import { hasAccounts } from "../services/account";
 import { monthStart, verifyYepKey } from "../lib/yep";
 
 async function settingsFor(userId: string) {
@@ -19,6 +21,12 @@ async function settingsFor(userId: string) {
 }
 
 export async function accountRoutes(app: FastifyInstance) {
+  // For the sign-in pages, before anyone is signed in.
+  app.get("/sign-in-options", async () => ({
+    ok: true,
+    data: { signUp: env.SIGN_UP === "open" || !(await hasAccounts()), resetByEmail: canSendMail() },
+  }));
+
   app.get("/me", async (request) => {
     const user = await requireUser(request);
     return {

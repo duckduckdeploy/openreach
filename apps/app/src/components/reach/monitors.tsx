@@ -75,7 +75,7 @@ function NewMonitor({ project, kind, onDone }: { project: Project; kind: Kind; o
   const [excludes, setExcludes] = useState("");
   const [competitors, setCompetitors] = useState((project.competitors ?? []).slice(0, 5).join(", "));
   const [sources, setSources] = useState<string[]>(kind === "brand" ? DEFAULT_MENTION_SOURCES : DEFAULT_CONVERSATION_SOURCES);
-  const [schedule, setSchedule] = useState<Schedule>(kind === "brand" ? "daily" : "weekly");
+  const [schedule, setSchedule] = useState<Schedule>("weekly");
   const [aiScoring, setAiScoring] = useState(kind === "topic");
   const [showSources, setShowSources] = useState(false);
   const draft = { kind, terms: split(terms).slice(0, 5), excludes: split(excludes), competitors: kind === "topic" ? split(competitors).slice(0, 5) : [], sources, schedule, aiScoring };

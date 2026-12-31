@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { db, schema } from "../src/db";
 import { client, getApp, signUp, YEP_KEY } from "./client";
 import { harness } from "./harness";
@@ -167,5 +167,16 @@ describe("budget and usage", () => {
     const { api } = await signUp();
     const lookups = await api.ok<{ name: string }[]>("GET", "/lookups");
     expect(lookups.map((l) => l.name)).toEqual(["find_creators", "analyse_creator", "analyse_creators", "similar_creators", "find_leads", "lead_emails", "brand_mentions", "find_conversations", "find_subreddits"]);
+  });
+});
+
+describe("database connections", () => {
+  it("survives Postgres dropping an idle connection", async () => {
+    // The real pools, which connect to nothing until queried.
+    const { pool, dataPool } = await vi.importActual<typeof import("../src/db")>("../src/db");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const each of [pool, dataPool]) expect(() => each.emit("error", new Error("terminating connection"), undefined as never)).not.toThrow();
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
   });
 });

@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Segmented } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
-import { ExportButton, RunPrompt, ViewErrors, ViewMeta } from "@/components/research/lookup-ui";
+import { ExportButton, RunPrompt, ViewStatus, ViewMeta } from "@/components/research/lookup-ui";
 import { changeMarket, SearchBar, useDraft, useMarket, useToolNav, useUrlText } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, cx, ErrorNote, Input, WithIcon } from "@/components/ui";
 import type { Project } from "@/lib/hooks";
@@ -195,7 +195,7 @@ export function LeadFinder({ project }: { project: Project }) {
           Search a type of business in a place, then filter: no website, few reviews, a low rating, a word in the name. Filters are free; save the list to a project or export it.
         </RunPrompt>
       )}
-      <ViewErrors lookups={[search]} />
+      <ViewStatus lookups={[search]} />
       {search.data && (
         <Card>
           <CardHeader
