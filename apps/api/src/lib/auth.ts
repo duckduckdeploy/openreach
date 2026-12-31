@@ -5,7 +5,7 @@ import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db";
 import { env } from "../env";
-import { deleteUserData, hasAccounts } from "../services/account";
+import { deleteUserData, hasAccounts, revokeAccess } from "../services/account";
 import { notFound } from "./errors";
 import { canSendMail, sendMail } from "./mail";
 
@@ -32,6 +32,8 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     // Whoever knew the old password is signed out.
     revokeSessionsOnPasswordReset: true,
+    // So is anything they connected: API keys and apps would otherwise keep working.
+    onPasswordReset: ({ user }) => revokeAccess(user.id),
     ...(canSendMail()
       ? {
           // Not awaited: the time an email takes to send would tell a visitor that the account exists.
@@ -50,13 +52,17 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async () => {
+        before: async (user) => {
+          // The website's free tools run as a built-in account under this domain (services/public-tools.ts).
+          if (user.email.toLowerCase().endsWith("@openreach.invalid")) throw new APIError("BAD_REQUEST", { message: "Use a real email address" });
           if (env.SIGN_UP === "closed" && (await hasAccounts())) throw new APIError("FORBIDDEN", { code: "SIGN_UP_CLOSED", message: "New accounts are turned off on this install" });
         },
       },
     },
   },
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
+  // Better Auth turns these on by itself only when NODE_ENV is production, which a source install may not set.
+  rateLimit: { enabled: env.NODE_ENV !== "test" },
   // Sign-in rate limits key on the visitor's address. Behind an edge proxy that is the header it
   // sets (CLIENT_IP_HEADER); without one, every visitor would share a single bucket.
   ...(env.CLIENT_IP_HEADER ? { advanced: { ipAddress: { ipAddressHeaders: [env.CLIENT_IP_HEADER.toLowerCase()] } } } : {}),

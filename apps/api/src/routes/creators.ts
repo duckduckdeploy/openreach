@@ -3,9 +3,11 @@ import { and, arrayContains, asc, desc, eq, ilike, inArray, or, sql, type SQL } 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
+import { clipped, optionalFlag, optionalList, optionalNumber, optionalText } from "../lib/clip";
 import { requireProject, requireUser } from "../lib/context";
 import { analyseCreator, ANALYSE_USD } from "../lib/creators";
 import { notFound, parse, uuidParam } from "../lib/errors";
+import { assertRoom } from "../lib/limits";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
 import { getYep } from "../lib/yep";
@@ -16,20 +18,39 @@ const status = z.enum(PIPELINE);
 const tags = z.array(z.string().trim().min(1).max(40)).max(20);
 const ids = z.array(z.string().uuid()).min(1).max(1000);
 
-/** A Creator as the app or an agent sends it; only the identity fields are required. */
-const creatorInput: z.ZodType<Creator> = z
-  .object({
-    platform,
-    id: z.string().trim().min(1).max(200),
-    handle: z.string().trim().min(1).max(200),
-    name: z.string().max(300).nullable().default(null),
-    url: z.string().max(2000),
-    avatar: z.string().max(4000).nullable().default(null),
-    bio: z.string().max(5000).nullable().default(null),
-    followers: z.number().int().min(0).nullable().default(null),
-    verified: z.boolean().default(false),
-  })
-  .passthrough() as never;
+/** A Creator as the app or an agent sends it; only the identity fields are required, and only these are stored. */
+const creatorInput = z.object({
+  platform,
+  id: z.string().trim().min(1).max(200),
+  handle: z.string().trim().min(1).max(200),
+  name: z.string().max(300).nullable().default(null),
+  url: z.string().max(2000),
+  avatar: z.string().max(4000).nullable().default(null),
+  bio: z.string().max(5000).nullable().default(null),
+  followers: z.number().int().min(0).nullable().default(null),
+  verified: z.boolean().default(false),
+  matchedPosts: z.number().optional().catch(undefined),
+  matchedViews: z.number().optional().catch(undefined),
+  analysed: z.boolean().optional().catch(undefined),
+  posts: optionalNumber,
+  country: optionalText(100),
+  category: optionalText(200),
+  emails: optionalList(20, 254),
+  phones: optionalList(20, 60),
+  links: optionalList(30, 1000),
+  hasBusinessEmail: optionalFlag,
+  avgViews: optionalNumber,
+  avgLikes: optionalNumber,
+  avgComments: optionalNumber,
+  engagementRate: optionalNumber,
+  postsPerWeek: optionalNumber,
+  lastPostAt: optionalText(40),
+  recent: z
+    .array(z.object({ id: clipped(200), url: clipped(1000), title: optionalText(500), views: optionalNumber, likes: optionalNumber, comments: optionalNumber, publishedAt: optionalText(40) }))
+    .transform((posts) => posts.slice(0, 30))
+    .optional()
+    .catch(undefined),
+}) as unknown as z.ZodType<Creator>;
 
 const SORTS = {
   added: schema.creators.createdAt,
@@ -96,6 +117,7 @@ export async function creatorRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ creators: z.array(creatorInput).min(1).max(500), status: status.optional(), tags: tags.default([]) }), request.body);
+    await assertRoom(user.id, "creators", input.creators.length);
     const values = input.creators.map((creator) => ({
       ...columns(creator),
       projectId: project.id,

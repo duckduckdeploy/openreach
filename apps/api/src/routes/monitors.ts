@@ -6,6 +6,7 @@ import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
 import { requireProject, requireUser } from "../lib/context";
 import { notFound, parse, uuidParam } from "../lib/errors";
+import { assertRoom } from "../lib/limits";
 import { rankCommunities } from "../lib/mention-search";
 import { firstRunAt } from "../lib/pool";
 import { getYep } from "../lib/yep";
@@ -73,13 +74,14 @@ export async function monitorRoutes(app: FastifyInstance) {
     if (request.query.dryRun === "1") return { ok: true, data: { estimate, dryRun: true } };
     const maxCostUsd = ceilingOf(request.query.maxCostUsd);
     if (request.query.run === "1") assertWithinCeiling(estimate.run, maxCostUsd);
+    await assertRoom(user.id, "monitors");
     const monitor = await createMonitor(project.id, input);
     let run = null;
     if (request.query.run === "1") {
       await getYep({ userId: user.id, projectId: project.id, feature: monitor.kind === "brand" ? "mentions" : "conversations" });
       run = await startMonitorRun(monitor, user.id, "manual", maxCostUsd);
       const runId = run.id;
-      await dispatch("monitor.run", { runId }, (message) => failMonitorRun(runId, message));
+      await dispatch("monitor.run", { runId }, user.id, (message) => failMonitorRun(runId, message));
     }
     return reply.status(201).send({ ok: true, data: { ...monitor, estimate: estimateMonitor(monitor), run } });
   });
@@ -128,7 +130,7 @@ export async function monitorRoutes(app: FastifyInstance) {
     assertWithinCeiling(estimate.run, maxCostUsd);
     await getYep({ userId: user.id, projectId: project.id, feature: monitor.kind === "brand" ? "mentions" : "conversations" });
     const run = await startMonitorRun(monitor, user.id, "manual", maxCostUsd);
-    await dispatch("monitor.run", { runId: run.id }, (message) => failMonitorRun(run.id, message));
+    await dispatch("monitor.run", { runId: run.id }, user.id, (message) => failMonitorRun(run.id, message));
     return reply.status(202).send({ ok: true, data: { ...run, estimate: estimate.run } });
   });
 

@@ -81,6 +81,8 @@ export default function HowItWorksPage() {
       <ul>
         <li>HybridAPI keys are encrypted at rest and never returned by the API.</li>
         <li>OpenReach API keys are stored as hashes and shown once.</li>
+        <li>Resetting your password signs you out everywhere and removes your API keys and connected apps.</li>
+        <li>Connected apps can read, search and change things in your account, but not delete them.</li>
         <li>
           A paid call is not repeated after a server error or a lost connection, since it may already have been billed. The one exception is searching
           communities through Google: a search that fails, or that ignores the community asked for, is tried in up to two other forms. Prices shown include them.

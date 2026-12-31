@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db, schema } from "../db";
 import { requireSessionUser, requireUser } from "../lib/context";
 import { encrypt, newApiKey } from "../lib/crypto";
-import { badRequest, notFound, parse, uuidParam } from "../lib/errors";
+import { AppError, badRequest, notFound, parse, uuidParam } from "../lib/errors";
 import { env } from "../env";
 import { canSendMail } from "../lib/mail";
 import { hasAccounts } from "../services/account";
@@ -117,6 +117,7 @@ export async function accountRoutes(app: FastifyInstance) {
 
   app.get("/api-keys", async (request) => {
     const user = await requireUser(request);
+    if (user.via === "oauth") throw new AppError(403, "forbidden", "Connected apps cannot see API keys");
     const rows = await db
       .select({
         id: schema.apiKeys.id,

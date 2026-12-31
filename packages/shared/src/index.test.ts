@@ -79,6 +79,29 @@ describe("sources", () => {
   });
 });
 
+describe("limits on untrusted input", () => {
+  it("finds emails in huge pages without stalling", () => {
+    const start = performance.now();
+    extractEmails("a".repeat(300_000));
+    extractEmails(" ".repeat(300_000));
+    extractEmails(`a@${"a.".repeat(150_000)}`);
+    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(extractEmails("write to me [at] acme (dot) com or Sales@Shop.co.uk.")).toEqual(["me@acme.com", "sales@shop.co.uk"]);
+  });
+
+  it("refuses filters too large to run on every result", () => {
+    const rule = { field: "name", op: "contains" as const, value: "a" };
+    const pattern = (value: string) => ({ field: "name", op: "matches" as const, value });
+    const fits = (rules: unknown[]) => ruleGroupSchema.safeParse({ match: "all", rules }).success;
+    const group = { match: "any" as const, rules: Array(20).fill(rule) };
+    expect(fits([group, group])).toBe(true);
+    expect(fits([group, group, group])).toBe(false);
+    expect(fits(Array(5).fill(pattern("^a{2,50}")))).toBe(true);
+    expect(fits(Array(6).fill(pattern("a")))).toBe(false);
+    expect(fits([pattern(".{0,900}")])).toBe(false);
+  });
+});
+
 describe("rules", () => {
   const plumber = toLead({ id: "places/ChIJ1", name: "Ace Plumbing", types: ["plumber", "point_of_interest"], primaryType: "plumber", address: "1 Main St", rating: 4.8, userRatingCount: 12, businessStatus: "OPERATIONAL" }, "plumber in Austin");
   const withSite = toLead({ id: "ChIJ2", name: "Pipe Pros", types: ["plumber"], website: "https://www.pipepros.com/contact", phone: "(512) 555-0100", rating: 3.6, userRatingCount: 240, businessStatus: "OPERATIONAL" });

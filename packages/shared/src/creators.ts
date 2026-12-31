@@ -64,7 +64,8 @@ export function parseCount(value: unknown): number | null {
   return Math.round(base * factor);
 }
 
-const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}/gi;
+// Every repeat has a limit: this reads whole pages that strangers wrote, and open-ended ones take minutes on a long run of letters.
+const EMAIL = /[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,24}/gi;
 /** Addresses that are never a creator's contact. */
 const NOT_CONTACT = /(example\.com|sentry\.io|wixpress\.com|\.png$|\.jpg$|\.webp$)/i;
 
@@ -74,8 +75,9 @@ export function extractEmails(...texts: (string | null | undefined)[]): string[]
   for (const text of texts) {
     if (!text) continue;
     const normalised = text
-      .replace(/\s*(\[|\()\s*at\s*(\]|\))\s*/gi, "@")
-      .replace(/\s*(\[|\()\s*dot\s*(\]|\))\s*/gi, ".");
+      .slice(0, 300_000)
+      .replace(/\s{0,5}[[(]\s{0,5}at\s{0,5}[\])]\s{0,5}/gi, "@")
+      .replace(/\s{0,5}[[(]\s{0,5}dot\s{0,5}[\])]\s{0,5}/gi, ".");
     for (const email of normalised.match(EMAIL) ?? []) {
       const clean = email.toLowerCase().replace(/\.+$/, "");
       if (!NOT_CONTACT.test(clean)) found.add(clean);

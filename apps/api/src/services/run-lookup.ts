@@ -41,7 +41,7 @@ export async function runLookup(userId: string, project: Market, name: string, r
     // Checked only when the lookup is about to pay: a cached answer is free under any ceiling.
     assertWithinCeiling(estimate, options.maxCostUsd);
     const yep = await getYep({ userId, projectId: project.id, feature: lookup.feature });
-    return lookup.run(yep, input, project, { maxCostUsd: estimate.max == null ? options.maxCostUsd : undefined });
+    return lookup.run(yep, input, project, { userId, maxCostUsd: estimate.max == null ? options.maxCostUsd : undefined });
   });
   return { name, estimate, ...result };
 }

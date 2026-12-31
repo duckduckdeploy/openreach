@@ -4,9 +4,11 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
+import { clipped, optionalFlag, optionalList, optionalNumber, optionalText, textList } from "../lib/clip";
 import { requireProject, requireUser } from "../lib/context";
 import { conflict, notFound, parse, uuidParam } from "../lib/errors";
 import { dedupeLeads, EMAIL_USD, emailMethod, findLeadEmails } from "../lib/leads";
+import { assertRoom } from "../lib/limits";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
 import { getYep } from "../lib/yep";
@@ -17,20 +19,29 @@ const status = z.enum(PIPELINE);
 const tags = z.array(z.string().trim().min(1).max(40)).max(20);
 const ids = z.array(z.string().uuid()).min(1).max(1000);
 
-const leadInput: z.ZodType<Lead> = z
-  .object({
-    placeId: z.string().trim().min(1).max(300),
-    name: z.string().trim().min(1).max(300),
-    category: z.string().max(200).nullable().default(null),
-    types: z.array(z.string().max(100)).max(50).default([]),
-    address: z.string().max(500).nullable().default(null),
-    phone: z.string().max(60).nullable().default(null),
-    website: z.string().max(2000).nullable().default(null),
-    domain: z.string().max(253).nullable().default(null),
-    rating: z.number().min(0).max(5).nullable().default(null),
-    reviews: z.number().int().min(0).nullable().default(null),
-  })
-  .passthrough() as never;
+/** A Lead as the app or an agent sends it. Only these fields are stored. */
+const leadInput = z.object({
+  placeId: z.string().trim().min(1).max(300),
+  name: z.string().trim().min(1).max(300),
+  category: z.string().max(200).nullable().default(null),
+  types: textList(50, 100),
+  address: z.string().max(500).nullable().default(null),
+  phone: z.string().max(60).nullable().default(null),
+  website: z.string().max(2000).nullable().default(null),
+  domain: z.string().max(253).nullable().default(null),
+  rating: z.number().min(0).max(5).nullable().default(null),
+  reviews: z.number().int().min(0).nullable().default(null),
+  priceLevel: optionalText(40),
+  status: optionalText(40),
+  openNow: optionalFlag,
+  hours: textList(14, 200),
+  latitude: optionalNumber,
+  longitude: optionalNumber,
+  mapsUrl: optionalText(2000),
+  topReview: optionalText(2000),
+  query: clipped(300).optional().catch(undefined),
+  emails: optionalList(20, 254),
+}) as unknown as z.ZodType<Lead>;
 
 const SORTS = {
   added: schema.leads.createdAt,
@@ -55,7 +66,7 @@ export async function leadRoutes(app: FastifyInstance) {
         searchId: z.string().uuid().optional(),
         sort: z.enum(Object.keys(SORTS) as [keyof typeof SORTS]).default("added"),
         order: z.enum(["asc", "desc"]).default("desc"),
-        limit: z.coerce.number().int().min(1).max(5000).default(500),
+        limit: z.coerce.number().int().min(1).max(1000).default(500),
         offset: z.coerce.number().int().min(0).default(0),
       }),
       request.query,
@@ -65,6 +76,8 @@ export async function leadRoutes(app: FastifyInstance) {
     if (q.tag) where.push(arrayContains(schema.leads.tags, [q.tag]));
     // Every match of a search, also places an earlier search had already saved.
     if (q.searchId) {
+      const search = await requireLeadSearch(user.id, q.searchId);
+      if (search.projectId !== project.id) throw notFound("Lead search");
       const matched = dataDb.select({ id: schema.leadSearchPlaces.placeId }).from(schema.leadSearchPlaces).where(and(eq(schema.leadSearchPlaces.searchId, q.searchId), eq(schema.leadSearchPlaces.matched, true)));
       where.push(or(eq(schema.leads.searchId, q.searchId), inArray(schema.leads.placeId, matched)) as SQL);
     }
@@ -91,6 +104,7 @@ export async function leadRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ leads: z.array(leadInput).min(1).max(1000), status: status.optional(), tags: tags.default([]) }), request.body);
+    await assertRoom(user.id, "leads", input.leads.length);
     const rows = await dataDb
       .insert(schema.leads)
       .values(dedupeLeads(input.leads).map((lead) => ({ ...leadColumns(lead), projectId: project.id, status: input.status ?? "new", tags: input.tags, emails: lead.emails ?? [] })))
@@ -196,7 +210,7 @@ export async function leadRoutes(app: FastifyInstance) {
     // Checked before queueing, so a missing key fails here and not silently in the worker.
     await getYep({ userId: user.id, projectId: project.id, feature: "leads" });
     const search = await startLeadSearch(user.id, project.id, input);
-    await dispatch("leads.run", { searchId: search.id }, (message) => failLeadSearch(search.id, message));
+    await dispatch("leads.run", { searchId: search.id }, user.id, (message) => failLeadSearch(search.id, message));
     return reply.status(202).send({ ok: true, data: { ...search, estimate } });
   });
 

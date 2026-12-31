@@ -27,7 +27,7 @@ export type Lookup<S extends z.ZodObject = z.ZodObject> = {
   input: S;
   estimate: (input: z.infer<S>, project: Project) => Estimate;
   /** `maxCostUsd` is passed only to lookups without an upper price (estimate.max null), which must stay under it while running. */
-  run: (yep: YepApi, input: z.infer<S>, project: Project, limits: { maxCostUsd?: number }) => Promise<Result>;
+  run: (yep: YepApi, input: z.infer<S>, project: Project, limits: { maxCostUsd?: number; userId?: string }) => Promise<Result>;
 };
 
 const HOUR = 3600;
@@ -67,16 +67,16 @@ function searchEstimate(request: SearchRequest, ai: boolean): Estimate {
 }
 
 /** Runs a plan for a lookup. An error that stops every call (bad key, no credits) is thrown unless something was already found. */
-async function searchCommunities(yep: YepApi, request: SearchRequest, maxCostUsd?: number) {
-  const outcome = await runSearches(yep, planSearches(request), request, { isFatal: isFatalForRun, maxCostUsd });
+async function searchCommunities(yep: YepApi, request: SearchRequest, limits: { maxCostUsd?: number; userId?: string }) {
+  const outcome = await runSearches(yep, planSearches(request), request, { isFatal: isFatalForRun, ...limits });
   if (outcome.fatal && !outcome.mentions.length) throw outcome.fatal;
   const warnings = outcome.fatal ? [`Stopped early: ${errorMessage(outcome.fatal)}`, ...outcome.warnings] : outcome.warnings;
   return { ...outcome, warnings };
 }
 
-async function communitySearch(yep: YepApi, request: SearchRequest, ai: boolean, product: string | null | undefined, maxCostUsd?: number) {
+async function communitySearch(yep: YepApi, request: SearchRequest, ai: boolean, product: string | null | undefined, { maxCostUsd, userId }: { maxCostUsd?: number; userId?: string }) {
   // The AI pass keeps the room its first batch needs.
-  const outcome = await searchCommunities(yep, request, maxCostUsd == null ? undefined : maxCostUsd - (ai ? AI_MIN_USD : 0));
+  const outcome = await searchCommunities(yep, request, { userId, maxCostUsd: maxCostUsd == null ? undefined : maxCostUsd - (ai ? AI_MIN_USD : 0) });
   let mentions = outcome.mentions;
   let costUsd = outcome.costUsd;
   const warnings = [...outcome.warnings];
@@ -253,7 +253,7 @@ export const lookups: Lookup[] = [
     estimate: (i) => searchEstimate({ mode: "brand", terms: i.terms, excludes: i.excludes, sources: i.sources, depth: i.depth, since: since(i.days) }, i.aiScoring),
     run: async (yep, i, p, limits) => {
       const request: SearchRequest = { mode: "brand", terms: i.terms, excludes: i.excludes, sources: i.sources, depth: i.depth, since: since(i.days) };
-      const res = await communitySearch(yep, request, i.aiScoring, p.description, limits.maxCostUsd);
+      const res = await communitySearch(yep, request, i.aiScoring, p.description, limits);
       return { data: { terms: i.terms, mentions: res.mentions, communities: rankCommunities(res.mentions).slice(0, 20), warnings: res.warnings, searches: res.searches }, costUsd: res.costUsd, partial: res.partial };
     },
   }),
@@ -278,7 +278,7 @@ export const lookups: Lookup[] = [
       searchEstimate({ mode: "topic", terms: i.problems, competitors: i.competitors, excludes: i.excludes, sources: i.sources, depth: i.depth, phrasings: i.phrasings, since: since(i.days) }, i.aiScoring),
     run: async (yep, i, p, limits) => {
       const request: SearchRequest = { mode: "topic", terms: i.problems, competitors: i.competitors, excludes: i.excludes, sources: i.sources, depth: i.depth, phrasings: i.phrasings, since: since(i.days) };
-      const res = await communitySearch(yep, request, i.aiScoring, p.description, limits.maxCostUsd);
+      const res = await communitySearch(yep, request, i.aiScoring, p.description, limits);
       return { data: { problems: i.problems, mentions: res.mentions, communities: rankCommunities(res.mentions).slice(0, 25), warnings: res.warnings, searches: res.searches }, costUsd: res.costUsd, partial: res.partial };
     },
   }),
@@ -296,9 +296,9 @@ export const lookups: Lookup[] = [
       days: days.default(730),
     }),
     estimate: (i) => searchEstimate({ mode: "topic", terms: i.topics, sources: ["reddit"], phrasings: i.phrasings, depth: i.depth, since: since(i.days) }, false),
-    run: async (yep, i) => {
+    run: async (yep, i, p, limits) => {
       const request: SearchRequest = { mode: "topic", terms: i.topics, sources: ["reddit"], phrasings: i.phrasings, depth: i.depth, since: since(i.days) };
-      const outcome = await searchCommunities(yep, request);
+      const outcome = await searchCommunities(yep, request, { userId: limits.userId });
       const subreddits = rankCommunities(outcome.mentions.filter((m) => m.community?.startsWith("r/")));
       return { data: { topics: i.topics, subreddits, threads: outcome.mentions.slice(0, 100), warnings: outcome.warnings }, costUsd: outcome.costUsd, partial: outcome.warnings.length > 0 };
     },

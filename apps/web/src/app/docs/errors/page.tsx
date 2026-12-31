@@ -47,6 +47,8 @@ export default function ErrorsPage() {
           ['not_found', '404', 'The project, list item, search, monitor or run does not exist, or belongs to another account.'],
           ['creator_not_found', '404', 'No account with that handle on that platform. Check the spelling, or paste the profile link.'],
           ['conflict', '409', 'A run is already going for that monitor, or you have the most lead searches running at once (details.reason is run_in_progress). Wait, or cancel one. Also returned when deleting a lead search that is still running.'],
+          ['limit_reached', '409', 'The account holds the most it can: 100 projects, 50 monitors, or 50,000 saved leads or creators. Delete some to add more.'],
+          ['forbidden', '403', 'Agents and connected apps cannot do this. Do it from the dashboard, signed in.'],
           ['too_large', '400', 'A lead search would make more Google Maps calls than this install allows (500 by default). Use fewer queries, places, grid points or pages.'],
           ['daily_limit', '429', 'The free tools on the website allow a few searches a day per visitor. Sign up to keep going.'],
           ['resting', '429', 'The free tools on the website used today’s budget. They are back tomorrow.'],

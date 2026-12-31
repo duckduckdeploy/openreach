@@ -9,7 +9,7 @@ await ensurePublicToolsAccount();
 
 if (env.RUN_WORKER === "true") await startWorker(app.log);
 
-await app.listen({ port: env.API_PORT, host: "0.0.0.0" });
+await app.listen({ port: env.API_PORT, host: env.API_HOST });
 
 let closing = false;
 async function shutdown() {

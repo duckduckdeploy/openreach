@@ -7,6 +7,8 @@ const schema = z.object({
   // server and credentials as DATABASE_URL, database name + "_data", created if missing.
   DATA_DATABASE_URL: z.string().min(1).optional(),
   API_PORT: z.coerce.number().default(4300),
+  // The address the API listens on. 127.0.0.1 when a proxy on the same machine is the only way in.
+  API_HOST: z.string().min(1).default("0.0.0.0"),
   API_URL: z.string().url().default("http://localhost:4300"),
   APP_URL: z.string().url().default("http://localhost:3300"),
   WEB_URL: z.string().url().default("http://localhost:3301"),

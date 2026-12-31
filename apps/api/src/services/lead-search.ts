@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { type Lead, LEAD_FIELDS, matches, ruleGroupSchema } from "@openreach/shared";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -193,7 +194,12 @@ export async function processLeadSearch(searchId: string) {
     }
     for (const lead of found) seen.add(lead.placeId);
     try {
-      const rows = found.map((lead) => ({ lead, matched: search.filters ? matches(search.filters, lead, LEAD_FIELDS) : true }));
+      const rows: { lead: Lead; matched: boolean }[] = [];
+      for (const lead of found) {
+        rows.push({ lead, matched: search.filters ? matches(search.filters, lead, LEAD_FIELDS) : true });
+        // A slow filter must not hold up everyone else's requests for a whole page.
+        if (search.filters) await setImmediate();
+      }
       if (rows.length) {
         await dataDb
           .insert(schema.leadSearchPlaces)

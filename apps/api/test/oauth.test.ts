@@ -185,13 +185,13 @@ describe("OAuth sign-in for ChatGPT", () => {
     const again = await authorize(user, clientId, second.challenge);
     expect((await tokens(other, again.back.searchParams.get("code")!, second.verifier)).body.error).toBe("invalid_grant");
 
-    // An unregistered redirect is never followed; a missing PKCE is reported back to the client.
+    // An unregistered redirect is never followed; nor is a registered one before the user decides: anyone can register.
     const evil = await raw("GET", `/api/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: "https://evil.example/cb", code_challenge: challenge, code_challenge_method: "S256" })}`);
     expect(String(evil.headers.location)).toBe("http://localhost:3300/oauth/consent?error=bad_redirect");
     const noPkce = await raw("GET", `/api/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: REDIRECT, state: "s" })}`);
-    const noPkceBack = new URL(String(noPkce.headers.location));
-    expect(noPkceBack.origin + noPkceBack.pathname).toBe(REDIRECT);
-    expect(noPkceBack.searchParams.get("error")).toBe("invalid_request");
+    const problem = new URL(String(noPkce.headers.location));
+    expect(problem.origin + problem.pathname).toBe("http://localhost:3300/oauth/consent");
+    expect(problem.searchParams.get("error")).toBe("invalid_request");
     const unknown = await raw("GET", `/api/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "nope", redirect_uri: REDIRECT })}`);
     expect(String(unknown.headers.location)).toBe("http://localhost:3300/oauth/consent?error=unknown_client");
     expect((await raw("POST", "/oauth/token", { form: { grant_type: "password", client_id: clientId } })).body.error).toBe("unsupported_grant_type");

@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const apiUrl = process.env.API_URL ?? "http://localhost:4300";
 
 const config: NextConfig = {
+  poweredByHeader: false,
   transpilePackages: ["@openreach/shared"],
   // The browser only ever talks to this origin; /api is forwarded to the API server.
   // No framing: the consent page approves connections with one click.

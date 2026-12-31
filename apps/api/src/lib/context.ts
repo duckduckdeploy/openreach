@@ -49,6 +49,8 @@ export async function resolveUser(request: FastifyRequest): Promise<AuthedUser |
 export async function requireUser(request: FastifyRequest): Promise<AuthedUser> {
   const user = await resolveUser(request);
   if (!user) throw unauthorized();
+  // The consent screen promises this. No MCP tool deletes anything either.
+  if (user.via === "oauth" && request.method === "DELETE") throw new AppError(403, "forbidden", "Connected apps cannot delete anything. Do this from the dashboard");
   return user;
 }
 

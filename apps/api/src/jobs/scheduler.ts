@@ -1,5 +1,5 @@
-import { and, eq, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
-import { dataDb, schema } from "../db";
+import { and, asc, eq, inArray, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { dataDb, db, schema } from "../db";
 import { nextRunAfter } from "../lib/pool";
 import { AppError, isRunInProgress } from "../lib/errors";
 import { cleanupOAuth } from "../services/oauth";
@@ -23,7 +23,16 @@ defineJob("scheduler.tick", 1, async (_data, log) => {
     .from(schema.monitors)
     .innerJoin(schema.projects, eq(schema.projects.id, schema.monitors.projectId))
     .where(and(eq(schema.monitors.active, true), isNotNull(schema.monitors.nextRunAt), lte(schema.monitors.nextRunAt, now), ne(schema.monitors.schedule, "manual")))
-    .limit(200);
+    // Whoever has waited longest goes first.
+    .orderBy(asc(schema.monitors.nextRunAt))
+    .limit(500);
+  // Without a key a run can only fail, so it is recorded as failed here and never takes a worker.
+  const owners = [...new Set(due.map(({ project }) => project.userId))];
+  const ready = new Set(
+    owners.length
+      ? (await db.select({ id: schema.userSettings.userId }).from(schema.userSettings).where(and(inArray(schema.userSettings.userId, owners), isNotNull(schema.userSettings.yepapiKeyEnc)))).map((row) => row.id)
+      : [],
+  );
   for (const { monitor, project } of due) {
     const claimed = await dataDb
       .update(schema.monitors)
@@ -34,7 +43,11 @@ defineJob("scheduler.tick", 1, async (_data, log) => {
     if (!claimed.length) continue;
     try {
       const run = await startMonitorRun(monitor, project.userId, "schedule");
-      await dispatch("monitor.run", { runId: run.id }, (message) => failMonitorRun(run.id, message));
+      if (!ready.has(project.userId)) {
+        await failMonitorRun(run.id, "Add your HybridAPI key in Settings before running this.");
+        continue;
+      }
+      await dispatch("monitor.run", { runId: run.id }, project.userId, (message) => failMonitorRun(run.id, message));
     } catch (error) {
       // A run already in progress (often a manual one) or a queue outage: try again shortly
       // rather than skipping a whole period.
