@@ -69,7 +69,7 @@ export const homeFaqs: Faq[] = [
   {
     question: 'Is it free?',
     answer: [
-      'The software is free and open source under the MIT licence: use it online or run it on your own server. Data is paid per lookup from your own YepAPI key, under a monthly limit you set. A Google Maps page of 20 businesses is $0.07; a creator search is $0.02.',
+      'The software is free and open source under the MIT licence: use it online or run it on your own server. Data is paid per lookup from your own HybridAPI key, under a monthly limit you set. A Google Maps page of 20 businesses is $0.07; a creator search is $0.02.',
     ],
   },
   {

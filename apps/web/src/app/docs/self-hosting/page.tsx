@@ -38,7 +38,8 @@ POSTGRES_PASSWORD=...           # a long random password
 OPENREACH_DOMAIN=example.com
 APP_URL=https://app.example.com
 WEB_URL=https://example.com
-PUBLIC_API_URL=https://api.example.com`;
+PUBLIC_API_URL=https://api.example.com
+CLIENT_IP_HEADER=x-real-ip       # rate limits count each visitor, not the bundled proxy`;
 
 const serverUp = `docker compose --profile https up -d --build`;
 
@@ -91,7 +92,7 @@ export default function SelfHostingPage() {
         <Step title="Set two secrets">
           <CodeBlock label="Terminal" code={secrets} />
           <p>
-            <code>AUTH_SECRET</code> signs sign-in sessions. <code>ENCRYPTION_KEY</code> encrypts the YepAPI keys you
+            <code>AUTH_SECRET</code> signs sign-in sessions. <code>ENCRYPTION_KEY</code> encrypts the HybridAPI keys you
             store; keep a copy somewhere safe, because they cannot be read without it.
           </p>
           <CodeBlock label="Terminal" code={secretsGenerate} />
@@ -154,8 +155,8 @@ export default function SelfHostingPage() {
       </Steps>
       <Callout title="Behind Cloudflare or another proxy">
         <p>
-          If a proxy such as Cloudflare sits in front of the server, use its full, strict TLS mode and add{' '}
-          <code>CLIENT_IP_HEADER=cf-connecting-ip</code> (or your proxy&apos;s equivalent) to <code>.env</code>, so rate
+          If a proxy such as Cloudflare sits in front of the server, use its full, strict TLS mode and set{' '}
+          <code>CLIENT_IP_HEADER=cf-connecting-ip</code> (or your proxy&apos;s equivalent) in <code>.env</code> instead of <code>x-real-ip</code>, so rate
           limits see each visitor&apos;s real address. Only do this if nothing but the proxy can reach the server; a
           header a visitor could set themselves would let them choose their own address.
         </p>
@@ -184,18 +185,29 @@ export default function SelfHostingPage() {
         head={['Setting', 'What it does']}
         mono={[0]}
         rows={[
+          ['SIGN_UP', 'Set to closed so nobody can create an account after the first one. Open by default: on a public address, anyone can sign up. To add a person later, open it, let them sign up, and close it again.'],
+          ['SMTP_URL, MAIL_FROM', 'A mail server (smtps://user:password@host:465) and sender for password reset emails. Unset: make a reset link on the server, as below.'],
           ['REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET', 'Search Reddit through its official API, for free, with an app you register at reddit.com/prefs/apps (application-only OAuth). Unset: Reddit is searched through Google results.'],
           ['GITHUB_TOKEN', 'A GitHub token with no scopes, for a higher rate limit on GitHub issue search. Works without one.'],
           ['STACKEXCHANGE_KEY', 'A Stack Apps key, which raises the Stack Exchange quota from 300 to 10,000 requests a day.'],
           ['LEAD_SEARCH_MAX_CALLS', 'The most Google Maps calls one lead search may make. 500 by default.'],
           ['LEAD_SEARCH_MAX_ACTIVE_PER_USER', 'How many lead searches one user may run at once. 2 by default.'],
-          ['PUBLIC_TOOLS_YEPAPI_KEY', 'Turns on the free tools on your site, paid from this key, with daily and monthly caps (PUBLIC_TOOLS_DAILY_USD, PUBLIC_TOOLS_MONTHLY_USD, PUBLIC_TOOLS_PER_DAY).'],
+          ['PUBLIC_TOOLS_HYBRIDAPI_KEY', 'Turns on the free tools on your site, paid from this key, with daily and monthly caps (PUBLIC_TOOLS_DAILY_USD, PUBLIC_TOOLS_MONTHLY_USD, PUBLIC_TOOLS_PER_DAY).'],
           ['API_BIND, APP_BIND, WEB_BIND', 'Which address each service listens on. 127.0.0.1 by default, so only this machine can reach them.'],
           ['POSTGRES_PASSWORD', 'The database password. Set a long random one on a server.'],
         ]}
       />
       <p>
         After changing <code>.env</code>, run <code>docker compose up -d</code> again.
+      </p>
+
+      <h2 id="accounts">Accounts and passwords</h2>
+      <p>
+        Without a mail server, this prints a link that sets a new password for an account. It works once, for an hour:
+      </p>
+      <CodeBlock label="Terminal" code="docker compose exec api node_modules/.bin/tsx scripts/reset-password.ts you@example.com" />
+      <p>
+        Anyone can delete their own account, with everything in it, under <strong>Settings and usage</strong>.
       </p>
 
       <h2 id="source">From source, for development</h2>

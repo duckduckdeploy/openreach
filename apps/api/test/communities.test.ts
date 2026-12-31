@@ -50,7 +50,7 @@ describe("brand mentions", () => {
     expect(onTopic("Leaving HubSpot, what next?", "crm for small business", ["HubSpot"])).toBe(true);
   });
 
-  it("moves to the next form when YepAPI fails on one, and warns only when every form failed", async () => {
+  it("moves to the next form when HybridAPI fails on one, and warns only when every form failed", async () => {
     const { api, project } = await readyUser();
     const before = since();
     harness.fake.failures.set("/v1/serp/google", [{ status: 503, code: "UPSTREAM_ERROR" }]);
@@ -145,15 +145,22 @@ describe("monitors", () => {
     expect((await api.ok("GET", `/projects/${project.id}/communities`)).length).toBeGreaterThan(0);
   });
 
-  it("scores only new pages with AI and does not store the ones it rejects", async () => {
+  it("scores each page with AI once, and hides the ones it rejects", async () => {
     const { api, project } = await readyUser();
     const monitor = await api.ok("POST", `/projects/${project.id}/monitors`, { kind: "topic", terms: ["unrelated thing"], sources: ["hackernews"], aiScoring: true, schedule: "manual" });
     expect(monitor.nextRunAt).toBeNull();
     const run = await api.ok("POST", `/monitors/${monitor.id}/runs`);
     await processMonitorRun(run.id);
+    // The fake rejects titles saying "unrelated".
+    const feed = await api.ok("GET", `/projects/${project.id}/mentions`);
+    expect(feed.mentions.every((m: { title: string }) => !/unrelated/i.test(m.title))).toBe(true);
+    // The rejected ones are remembered, so the next run does not pay to score them again.
     const stored = await dataDb.select().from(schema.mentions).where(eq(schema.mentions.monitorId, monitor.id));
-    // The fake rejects titles saying "unrelated"; the Show HN comment survives.
-    expect(stored.every((m) => !/unrelated/i.test(m.title))).toBe(true);
+    expect(stored.some((m) => !m.relevant)).toBe(true);
+    const before = since();
+    const again = await api.ok("POST", `/monitors/${monitor.id}/runs`);
+    await processMonitorRun(again.id);
+    expect(callsTo("/v1/ai/chat", before)).toEqual([]);
   });
 
   it("is started by the scheduler when due, and pausing clears the schedule", async () => {
@@ -226,10 +233,11 @@ describe("lead searches", () => {
     await api.ok("POST", `/projects/${project.id}/leads`, { leads: [{ placeId: "p1", name: "Site Co", website: "https://www.siteco.example/", domain: "siteco.example" }, { placeId: "p2", name: "No Site" }] });
     const list = await api.ok("GET", `/projects/${project.id}/leads`);
     const ids = list.leads.map((l: { id: string }) => l.id);
-    expect(await api.ok("POST", `/projects/${project.id}/leads/emails?dryRun=1`, { ids, method: "directory" })).toMatchObject({ leads: 1, estimate: { max: 0.03 } });
-    const res = await api.ok("POST", `/projects/${project.id}/leads/emails`, { ids, method: "directory" });
-    expect(res).toMatchObject({ checked: 1, withEmails: 1, costUsd: 0.03 });
-    // The directory's low-confidence guess (info@, 30%) is left out.
-    expect((await api.ok("GET", `/projects/${project.id}/leads?q=Site Co`)).leads[0].emails).toEqual(["jane@siteco.example"]);
+    expect(await api.ok("POST", `/projects/${project.id}/leads/emails?dryRun=1`, { ids })).toMatchObject({ leads: 1, estimate: { max: 0.01 } });
+    const res = await api.ok("POST", `/projects/${project.id}/leads/emails`, { ids, method: "website" });
+    expect(res).toMatchObject({ checked: 1, withEmails: 1, costUsd: 0.01 });
+    // The directory is gone from HybridAPI: say so rather than fail lead by lead.
+    expect((await api.post(`/projects/${project.id}/leads/emails`, { ids, method: "directory" })).status).toBe(400);
+    expect((await api.ok("GET", `/projects/${project.id}/leads?q=Site Co`)).leads[0].emails).toEqual(expect.arrayContaining(["hello@siteco.example"]));
   });
 });

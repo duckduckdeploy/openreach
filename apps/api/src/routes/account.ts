@@ -6,6 +6,8 @@ import { requireSessionUser, requireUser } from "../lib/context";
 import { encrypt, newApiKey } from "../lib/crypto";
 import { badRequest, notFound, parse, uuidParam } from "../lib/errors";
 import { env } from "../env";
+import { canSendMail } from "../lib/mail";
+import { hasAccounts } from "../services/account";
 import { monthStart, verifyYepKey } from "../lib/yep";
 
 async function settingsFor(userId: string) {
@@ -19,6 +21,12 @@ async function settingsFor(userId: string) {
 }
 
 export async function accountRoutes(app: FastifyInstance) {
+  // For the sign-in pages, before anyone is signed in.
+  app.get("/sign-in-options", async () => ({
+    ok: true,
+    data: { signUp: env.SIGN_UP === "open" || !(await hasAccounts()), resetByEmail: canSendMail() },
+  }));
+
   app.get("/me", async (request) => {
     const user = await requireUser(request);
     return {
@@ -32,7 +40,7 @@ export async function accountRoutes(app: FastifyInstance) {
     };
   });
 
-  // Store (or replace) the user's YepAPI key. The key is checked first and never returned.
+  // Store (or replace) the user's HybridAPI key. The key is checked first and never returned.
   app.put("/settings/yepapi-key", async (request) => {
     const user = await requireSessionUser(request);
     const { apiKey } = parse(z.object({ apiKey: z.string().trim().min(8).max(200) }), request.body);
@@ -40,7 +48,8 @@ export async function accountRoutes(app: FastifyInstance) {
     if (!check.ok) throw badRequest(check.message);
     const values = {
       yepapiKeyEnc: encrypt(apiKey),
-      yepapiKeyHint: `${apiKey.slice(0, 7)}…${apiKey.slice(-4)}`,
+      // The key's kind (ha_sk_, or yep_sk_ from before the rename) and its last characters.
+      yepapiKeyHint: `${/^[a-z]+_sk_/.exec(apiKey)?.[0] ?? ""}…${apiKey.slice(-4)}`,
       yepapiKeyCheckedAt: new Date(),
     };
     await db

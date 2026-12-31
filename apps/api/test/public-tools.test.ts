@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // The free tools read their key and limits from the environment at import time.
 vi.hoisted(() => {
-  Object.assign(process.env, { PUBLIC_TOOLS_YEPAPI_KEY: "yep_sk_test_0123456789", PUBLIC_TOOLS_PER_DAY: "2", PUBLIC_TOOLS_DAILY_USD: "5", CLIENT_IP_HEADER: "x-test-ip" });
+  Object.assign(process.env, { PUBLIC_TOOLS_HYBRIDAPI_KEY: "yep_sk_test_0123456789", PUBLIC_TOOLS_PER_DAY: "2", PUBLIC_TOOLS_DAILY_USD: "5", CLIENT_IP_HEADER: "x-test-ip" });
 });
 
 const { eq } = await import("drizzle-orm");

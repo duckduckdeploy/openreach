@@ -99,7 +99,7 @@ const leadFaqs: Faq[] = [
   {
     question: 'Is this a Google Maps scraper?',
     answer: [
-      'It does the job people use one for, without scraping. The data comes from Google’s official Places data through YepAPI: name, category, address, phone, website, rating, review count, opening hours and business status, live for every search.',
+      'It does the job people use one for, without scraping. The data comes from Google’s official Places data through HybridAPI: name, category, address, phone, website, rating, review count, opening hours and business status, live for every search.',
     ],
   },
   {
@@ -111,7 +111,7 @@ const leadFaqs: Faq[] = [
   {
     question: 'Can I find emails for the businesses?',
     answer: [
-      'Yes, for businesses with their own website. OpenReach can read the homepage for a contact address ($0.01 each), or ask a business-email directory for the people at that domain ($0.03 each). Businesses without a website are skipped, for free.',
+      'Yes, for businesses with their own website. OpenReach can read the homepage for a contact address ($0.01 each). Businesses without a website are skipped, for free.',
     ],
   },
   projectFaq,
@@ -288,7 +288,7 @@ export const tools: ResearchTool[] = [
       { title: 'Lookalikes', body: 'Instagram’s own list of accounts similar to one you already like, for a fast way to grow a shortlist.' },
     ],
     uses: [
-      { title: 'Grow from one good creator', body: 'Found a creator who fits? Ask for similar accounts and analyse the new names.' },
+      { title: 'Grow from one good creator', body: 'Found a creator who fits? Ask your connected AI agent for similar accounts and analyse the new names.' },
       { title: 'Spot inflated audiences', body: 'A large following with very low engagement is worth a second look before you pay.' },
     ],
     steps: influencerSteps,
@@ -351,7 +351,7 @@ export const tools: ResearchTool[] = [
       },
       {
         question: 'Is the engagement rate calculator free?',
-        answer: ['Yes. The calculator on this page works in your browser, needs no account and sends nothing anywhere. Analysing a creator from a handle in the app reads their real posts and is a paid lookup from your own YepAPI key ($0.02 to $0.03).'],
+        answer: ['Yes. The calculator on this page works in your browser, needs no account and sends nothing anywhere. Analysing a creator from a handle in the app reads their real posts and is a paid lookup from your own HybridAPI key ($0.02 to $0.03).'],
       },
       ...creatorFaqs,
     ],
@@ -379,7 +379,7 @@ export const tools: ResearchTool[] = [
     sections: [
       { title: 'Business details', body: 'Name, category and types, address, phone, website, rating, review count, price level, opening hours and business status.' },
       { title: 'Filters with logic', body: 'Combine rules with all or any: has a website, rating under 4, under 20 reviews, a word in the name, one of several categories.' },
-      { title: 'Emails', body: 'Read each business’s homepage for a contact email, or ask a business-email directory for the people at its domain.' },
+      { title: 'Emails', body: 'Read each business’s homepage for a contact email.' },
       { title: 'Whole cities', body: 'In a project, a lead search covers a whole city with a grid of searches, or a list of towns, and saves every match once.' },
     ],
     uses: [
@@ -392,7 +392,6 @@ export const tools: ResearchTool[] = [
     costs: [
       { action: 'One page of up to 20 businesses', price: '$0.07' },
       { action: 'Email from a business’s homepage', price: '$0.01' },
-      { action: 'Emails from a business-email directory', price: '$0.03' },
     ],
     total: 'From $0.07 for 20 businesses',
     costNote: 'One search returns up to 3 pages (60 businesses).',
@@ -505,7 +504,7 @@ export const tools: ResearchTool[] = [
       { action: 'Optional AI check, per 25 results', price: 'from $0.01' },
     ],
     total: 'About $0.10 to $0.25 a check',
-    costNote: 'A daily monitor of one name over the default communities costs a few dollars a month.',
+    costNote: 'A weekly monitor of one name over the default communities costs about $1 to $3 a month; a daily one about seven times that.',
     faqs: communityFaqs,
     guide: '/docs/tutorials/monitor-brand-mentions',
   },
@@ -514,7 +513,7 @@ export const tools: ResearchTool[] = [
     group: 'Communities',
     name: 'Reddit monitoring',
     icon: Radar,
-    seoTitle: 'Reddit Monitoring: Keyword and Brand Alerts',
+    seoTitle: 'Reddit Monitoring for Keywords and Brands',
     h1: 'Reddit monitoring',
     headline: 'Know when Reddit talks about you, or your problem.',
     summary: 'Reddit threads that mention your brand or a keyword, checked on a schedule, grouped by subreddit.',

@@ -6,7 +6,7 @@ import { FaqList } from '@/components/faq';
 import { JsonLd } from '@/components/json-ld';
 import { PriceTable } from '@/components/price-table';
 import { SectionHeader } from '@/components/section';
-import { YepapiOffer } from '@/components/yepapi-offer';
+import { HybridapiOffer } from '@/components/hybridapi-offer';
 import { priceRows, pricingFaqs } from '@/content/pricing';
 import { pageMeta } from '@/lib/metadata';
 import { faqPage } from '@/lib/schema';
@@ -131,7 +131,7 @@ export default function PricingPage() {
         </p>
       </section>
 
-      <YepapiOffer examples tone="peach" />
+      <HybridapiOffer examples tone="peach" />
 
       {/* Price table */}
       <section aria-labelledby="table-title" className="band-cream container-page py-20 md:py-28">

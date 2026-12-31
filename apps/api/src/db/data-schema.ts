@@ -219,6 +219,9 @@ export const monitors = pgTable(
     schedule: text("schedule").$type<Schedule>().notNull().default("daily"),
     active: boolean("active").notNull().default(true),
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    // Per source: when its last complete search started (ISO). A source whose searches failed or were cancelled keeps
+    // its old time, so the next run covers the gap. Null: from before this was tracked, so last_run_at stands in.
+    searchedUntil: jsonb("searched_until").$type<Record<string, string>>(),
     nextRunAt: timestamp("next_run_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -237,6 +240,8 @@ export const monitorRuns = pgTable(
     userId: text("user_id").notNull(),
     trigger: text("trigger").$type<"manual" | "schedule">().notNull().default("manual"),
     status: text("status").$type<RunStatus>().notNull().default("queued"),
+    // Spending ceiling given for this run, if any.
+    maxCostUsd: doublePrecision("max_cost_usd"),
     searchesTotal: integer("searches_total").notNull().default(0),
     searchesDone: integer("searches_done").notNull().default(0),
     found: integer("found").notNull().default(0),
@@ -250,7 +255,11 @@ export const monitorRuns = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("monitor_runs_monitor_idx").on(t.monitorId, t.createdAt)],
+  (t) => [
+    index("monitor_runs_monitor_idx").on(t.monitorId, t.createdAt),
+    // One active run per monitor, whoever starts it.
+    uniqueIndex("monitor_runs_active_unique").on(t.monitorId).where(sql`${t.status} in ('queued', 'running')`),
+  ],
 );
 
 /** One page a monitor found. Seen again later, it is updated in place and keeps its status. */
@@ -275,8 +284,11 @@ export const mentions = pgTable(
     sentiment: text("sentiment").$type<Sentiment>().notNull().default("neutral"),
     signals: text("signals").array().notNull().default(sql`'{}'::text[]`),
     // Set by the optional AI pass: one line on why it matters, and whether it is relevant at all.
+    // Rejected pages are kept, hidden from the feed, so a later run does not pay to score them again.
     aiNote: text("ai_note"),
     relevant: boolean("relevant").notNull().default(true),
+    // Found with AI scoring on but not scored yet (cancelled, failed or over the ceiling); the next run scores it.
+    aiPending: boolean("ai_pending").notNull().default(false),
     term: text("term"),
     status: text("status").$type<MentionStatus>().notNull().default("new"),
     firstRunId: uuid("first_run_id"),

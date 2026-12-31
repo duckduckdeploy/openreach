@@ -156,7 +156,7 @@ function guarded<T extends object>(target: T, before: (path: string, args: unkno
 }
 
 /**
- * A YepAPI client bound to the user's own key. Every billed or failed call is written to
+ * A HybridAPI client bound to the user's own key. Every billed or failed call is written to
  * usage_log, which is what the monthly budget is measured against.
  *
  * With a budget set, every paid call is first checked against the month's spend (see Spend:
@@ -173,7 +173,7 @@ export async function getYep(context: CallContext): Promise<YepApi> {
     .where(eq(schema.userSettings.userId, context.userId))
     .limit(1);
   if (!settings?.yepapiKeyEnc) {
-    throw new AppError(400, "yepapi_key_missing", "Add your YepAPI key in Settings before running this.");
+    throw new AppError(400, "yepapi_key_missing", "Add your HybridAPI key in Settings before running this.");
   }
   const budget = settings.monthlyBudgetUsd;
   // This client's calls whose usage_log row could not be written; they stay counted for it.
@@ -184,12 +184,11 @@ export async function getYep(context: CallContext): Promise<YepApi> {
   }
   const client = createYepApi({
     apiKey: decrypt(settings.yepapiKeyEnc),
-    baseUrl: env.YEPAPI_BASE_URL,
+    baseUrl: env.HYBRIDAPI_BASE_URL,
     onCall: (call) => {
       // Free and unbilled calls are not worth a row, except failures, which help debugging.
       if (call.ok && call.costUsd === 0) return;
-      const spend = spendOf(context.userId);
-      spend.unwritten += call.costUsd;
+      spendOf(context.userId).unwritten += call.costUsd;
       void db
         .insert(schema.usageLog)
         .values({
@@ -204,13 +203,15 @@ export async function getYep(context: CallContext): Promise<YepApi> {
         })
         .then(
           () => {
+            // Looked up again, not kept from before: a new month replaces the object.
+            const spend = spendOf(context.userId);
             spend.unwritten -= call.costUsd;
             spend.logged += call.costUsd;
             if (spend.reading) spend.writtenWhileReading += call.costUsd;
           },
           // A row that could not be written stays counted here, so this client still respects the budget.
           () => {
-            spend.unwritten -= call.costUsd;
+            spendOf(context.userId).unwritten -= call.costUsd;
             lost += call.costUsd;
           },
         );
@@ -226,7 +227,7 @@ export async function getYep(context: CallContext): Promise<YepApi> {
     spend.reserved += amount;
     // By the time the call settles it has reported its actual cost (as unwritten).
     return () => {
-      spend.reserved -= amount;
+      spendOf(context.userId).reserved -= amount;
     };
   });
 }
@@ -246,22 +247,22 @@ export function isFatalForRun(error: unknown): boolean {
  * only to a valid key. 401 means a bad key and 403 a frozen account.
  */
 export async function verifyYepKey(apiKey: string): Promise<{ ok: true; warning?: string } | { ok: false; message: string }> {
-  const yep = createYepApi({ apiKey, baseUrl: env.YEPAPI_BASE_URL, maxRetries: 1, timeoutMs: 15_000 });
+  const yep = createYepApi({ apiKey, baseUrl: env.HYBRIDAPI_BASE_URL, maxRetries: 1, timeoutMs: 15_000 });
   try {
     await yep.ai.models();
     return { ok: true };
   } catch (error) {
     if (!isYepApiError(error)) {
-      console.warn("YepAPI key check failed:", error);
+      console.warn("HybridAPI key check failed:", error);
       return { ok: false, message: "Could not verify the key. Try again in a moment." };
     }
-    if (error.isInvalidKey) return { ok: false, message: "YepAPI rejected this key. Check that you copied the whole key." };
-    if (error.isAccountFrozen) return { ok: false, message: "YepAPI reports this account as frozen. Contact YepAPI support." };
+    if (error.isInvalidKey) return { ok: false, message: "HybridAPI rejected this key. Check that you copied the whole key." };
+    if (error.isAccountFrozen) return { ok: false, message: "HybridAPI reports this account as frozen. Contact HybridAPI support." };
     if (error.isInsufficientBalance) return { ok: true, warning: "The key is valid but the account has no credits yet." };
-    // Anything else is YepAPI or the network, not the key. Log what came back, so it can be traced.
-    console.warn(`YepAPI key check: HTTP ${error.status} ${error.code}${error.requestId ? ` (request ${error.requestId})` : ""}: ${error.message}`);
+    // Anything else is HybridAPI or the network, not the key. Log what came back, so it can be traced.
+    console.warn(`HybridAPI key check: HTTP ${error.status} ${error.code}${error.requestId ? ` (request ${error.requestId})` : ""}: ${error.message}`);
     const why = error.isTimeout ? "did not answer in time" : error.isNetworkError ? "could not be reached" : `answered with an error (${error.status || error.code})`;
-    return { ok: false, message: `YepAPI ${why} while checking the key. Try again in a moment.` };
+    return { ok: false, message: `HybridAPI ${why} while checking the key. Try again in a moment.` };
   }
 }
 
@@ -269,17 +270,17 @@ export async function verifyYepKey(apiKey: string): Promise<{ ok: true; warning?
 export function toAppError(error: unknown): AppError | null {
   if (error instanceof AppError) return error;
   if (!isYepApiError(error)) return null;
-  if (error.isInvalidKey) return new AppError(400, "yepapi_key_invalid", "YepAPI rejected your API key. Update it in Settings.");
-  if (error.isAccountFrozen) return new AppError(402, "yepapi_account_frozen", "YepAPI reports your account as frozen. Contact YepAPI support.");
+  if (error.isInvalidKey) return new AppError(400, "yepapi_key_invalid", "HybridAPI rejected your API key. Update it in Settings.");
+  if (error.isAccountFrozen) return new AppError(402, "yepapi_account_frozen", "HybridAPI reports your account as frozen. Contact HybridAPI support.");
   if (error.isInsufficientBalance) {
-    return new AppError(402, "yepapi_no_credits", "Your YepAPI account is out of credits. Top up at yepapi.com, then try again.");
+    return new AppError(402, "yepapi_no_credits", "Your HybridAPI account is out of credits. Top up at hybridapi.com, then try again.");
   }
-  if (error.isValidation) return new AppError(400, "yepapi_validation", `YepAPI rejected the request: ${error.message}`);
-  if (error.isRateLimited) return new AppError(429, "yepapi_rate_limited", "YepAPI is rate limiting requests. Try again shortly.");
-  if (error.isTimeout) return new AppError(504, "yepapi_timeout", "YepAPI took too long to respond. You were not charged if the call failed.");
+  if (error.isValidation) return new AppError(400, "yepapi_validation", `HybridAPI rejected the request: ${error.message}`);
+  if (error.isRateLimited) return new AppError(429, "yepapi_rate_limited", "HybridAPI is rate limiting requests. Try again shortly.");
+  if (error.isTimeout) return new AppError(504, "yepapi_timeout", "HybridAPI took too long to respond. You were not charged if the call failed.");
   // e.g. backlinks/summary for a site with no known links: "Backlinks summary failed: Empty backlinks summary".
-  if (/\bempty\b/i.test(error.message)) return new AppError(404, "yepapi_no_data", "YepAPI has no data for this target yet. New or small sites often have none.");
-  return new AppError(502, "yepapi_error", `YepAPI returned an error: ${error.message}`);
+  if (/\bempty\b/i.test(error.message)) return new AppError(404, "yepapi_no_data", "HybridAPI has no data for this target yet. New or small sites often have none.");
+  return new AppError(502, "yepapi_error", `HybridAPI returned an error: ${error.message}`);
 }
 
 export const errorMessage = (error: unknown): string => toAppError(error)?.message ?? (error instanceof Error ? error.message : "Unknown error");
@@ -288,6 +289,29 @@ export type Cached<T> = { data: T; costUsd: number; cached: boolean; fetchedAt: 
 
 // Paid fetches in progress, by user and cache key, so identical lookups made together pay once.
 const inFlight = new Map<string, Promise<Cached<unknown>>>();
+
+const cacheKey = (name: string, params: unknown) => `${name}:${createHash("sha256").update(JSON.stringify(params)).digest("hex").slice(0, 32)}`;
+
+async function storedResult<T>(userId: string, key: string): Promise<Cached<T> | null> {
+  const [hit] = await dataDb
+    .select()
+    .from(schema.apiCache)
+    .where(and(eq(schema.apiCache.userId, userId), eq(schema.apiCache.key, key), gt(schema.apiCache.expiresAt, new Date())))
+    .limit(1);
+  return hit ? { data: hit.payload as T, costUsd: 0, cached: true, fetchedAt: hit.createdAt } : null;
+}
+
+/** The same fetch when another request is already paying for it: joining costs this one nothing. */
+function sharedFetch<T>(userId: string, key: string): Promise<Cached<T>> | undefined {
+  const pending = inFlight.get(`${userId}:${key}`) as Promise<Cached<T>> | undefined;
+  return pending?.then((shared) => ({ ...shared, costUsd: 0, cached: true }));
+}
+
+/** What `cached` would return for free, or null when it would have to pay. */
+export async function freeResult<T>(userId: string, name: string, params: unknown): Promise<Cached<T> | null> {
+  const key = cacheKey(name, params);
+  return (await storedResult<T>(userId, key)) ?? (await sharedFetch<T>(userId, key)) ?? null;
+}
 
 /**
  * Per-user response cache. Repeating a lookup inside its TTL costs nothing.
@@ -301,20 +325,16 @@ export async function cached<T>(
   refresh: boolean,
   run: () => Promise<{ data: T; costUsd: number; partial?: boolean }>,
 ): Promise<Cached<T>> {
-  const key = `${name}:${createHash("sha256").update(JSON.stringify(params)).digest("hex").slice(0, 32)}`;
+  const key = cacheKey(name, params);
   if (!refresh && ttlSeconds > 0) {
-    const [hit] = await dataDb
-      .select()
-      .from(schema.apiCache)
-      .where(and(eq(schema.apiCache.userId, userId), eq(schema.apiCache.key, key), gt(schema.apiCache.expiresAt, new Date())))
-      .limit(1);
-    if (hit) return { data: hit.payload as T, costUsd: 0, cached: true, fetchedAt: hit.createdAt };
+    const hit = await storedResult<T>(userId, key);
+    if (hit) return hit;
   }
   if (ttlSeconds <= 0) return fetchAndStore(userId, key, ttlSeconds, run);
+  // No await between this check and the set below, or two identical requests could both pay.
+  const shared = sharedFetch<T>(userId, key);
+  if (shared) return shared;
   const flightKey = `${userId}:${key}`;
-  const pending = inFlight.get(flightKey) as Promise<Cached<T>> | undefined;
-  // Joining a fetch another request is already paying for costs this one nothing.
-  if (pending) return pending.then((shared) => ({ ...shared, costUsd: 0, cached: true }));
   const fetching = fetchAndStore(userId, key, ttlSeconds, run).finally(() => inFlight.delete(flightKey));
   inFlight.set(flightKey, fetching);
   return fetching;

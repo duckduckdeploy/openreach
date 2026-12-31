@@ -58,8 +58,8 @@ export default function FindInfluencersPage() {
 
       <h2 id="lookalikes">Grow the list with lookalikes</h2>
       <p>
-        On Instagram, open a creator you like in the <Link href="/tools/engagement-rate-calculator">creator analyser</Link> and ask for similar
-        accounts: Instagram’s own suggestions, $0.01.
+        Found an Instagram creator you like? Ask your <Link href="/docs/mcp">connected AI agent</Link> for similar accounts, or call{' '}
+        <code>similar_creators</code> through the <Link href="/docs/rest-api">REST API</Link>: Instagram’s own suggestions, $0.01.
       </p>
 
       <h2 id="reach-out">Reach out yourself</h2>

@@ -69,12 +69,12 @@ function Consent() {
         <p className="font-medium">It will be able to</p>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
           <li>read your projects, saved creators and leads, monitors and what they found</li>
-          <li>run lookups, which are billed to your YepAPI balance, under your monthly limit</li>
+          <li>run lookups, which are billed to your HybridAPI balance, under your monthly limit</li>
           <li>create and change projects, saved lists, lead searches and monitors</li>
         </ul>
         <p className="mt-3 font-medium">It cannot</p>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
-          <li>see your YepAPI key, API keys or password</li>
+          <li>see your HybridAPI key, API keys or password</li>
           <li>create API keys, or post, message or email anyone for you</li>
         </ul>
       </div>

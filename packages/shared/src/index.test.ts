@@ -18,6 +18,7 @@ import {
   parseResultMeta,
   postStats,
   relativeToDate,
+  type RuleGroup,
   ruleGroupSchema,
   SCORING_MODEL,
   sentimentOf,
@@ -113,11 +114,16 @@ describe("rules", () => {
     expect(matches({ match: "all", rules: [{ field: "phone", op: "matches", value: "^\\(512\\)" }] }, withSite, LEAD_FIELDS)).toBe(true);
     expect(matches({ match: "all", rules: [{ field: "name", op: "matches", value: "([" }] }, plumber, LEAD_FIELDS)).toBe(false);
     expect(matches({ match: "all", rules: [{ field: "nope", op: "exists" }] }, plumber, LEAD_FIELDS)).toBe(false);
+    // Exponential in a backtracking engine: it would hang the test.
+    expect(matches({ match: "all", rules: [{ field: "name", op: "matches", value: "^(a+)+$" }] }, { ...plumber, name: `${"a".repeat(60)}!` }, LEAD_FIELDS)).toBe(false);
   });
 
   it("validates rule groups", () => {
     expect(ruleGroupSchema.safeParse(LEAD_PRESETS[0]!.rules).success).toBe(true);
     expect(ruleGroupSchema.safeParse({ match: "some", rules: [] }).success).toBe(false);
+    const nest = (depth: number): RuleGroup => ({ match: "all", rules: [depth > 1 ? nest(depth - 1) : { field: "name", op: "exists" }] });
+    expect(ruleGroupSchema.parse(nest(3))).toEqual(nest(3));
+    expect(ruleGroupSchema.safeParse(nest(4)).success).toBe(false);
   });
 });
 

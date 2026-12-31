@@ -1,15 +1,20 @@
 "use client";
 
-import type { RuleGroup } from "@openreach/shared";
+import type { Lead, RuleGroup } from "@openreach/shared";
 import { describeRules, LEAD_FIELDS } from "@openreach/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Check, ConfirmDialog, Group, isActive, lines, type RunStatus, RunProgress, Segmented, StatusBadge, useRunPoll } from "@/components/kit";
 import { Button, Card, CardHeader, ErrorNote, Field, Input, Spinner, Textarea } from "@/components/ui";
-import { api, dateTime, num } from "@/lib/api";
+import { type Column, DataTable } from "@/components/research/data-table";
+import { ExportButton } from "@/components/research/lookup-ui";
+import { api, dateTime, num, usd } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
-import { LeadFilters } from "./leads";
+import { fetchAll } from "@/lib/pages";
+import { priceRange } from "@/lib/price";
+import { SaveToProject } from "./bits";
+import { leadColumns, leadCsv, LeadFilters } from "./leads";
 
 export type LeadSearch = {
   id: string;
@@ -25,10 +30,13 @@ export type LeadSearch = {
   found: number;
   matched: number;
   saved: number;
+  costUsd: number;
   error: string | null;
   createdAt: string;
   finishedAt: string | null;
 };
+
+type LeadSearchEstimate = { searches: number; maxCalls: number; min: number; max: number };
 
 type Draft = {
   queries: string;
@@ -71,11 +79,11 @@ function body(draft: Draft) {
 /** A new lead search: what to find, where, how deep, and what makes a place a lead. */
 function NewSearch({ project, onStarted, onCancel }: { project: Project; onStarted: () => void; onCancel: () => void }) {
   const [draft, setDraft] = useState<Draft>(() => blank(project));
-  const [confirm, setConfirm] = useState<{ searches: number; maxCalls: number } | null>(null);
+  const [confirm, setConfirm] = useState<LeadSearchEstimate | null>(null);
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const queryClient = useQueryClient();
   const size = useMutation({
-    mutationFn: () => api<{ estimate: { searches: number; maxCalls: number } }>(`/projects/${project.id}/lead-searches`, { method: "POST", body: body(draft), query: { dryRun: 1 } }),
+    mutationFn: () => api<{ estimate: LeadSearchEstimate }>(`/projects/${project.id}/lead-searches`, { method: "POST", body: body(draft), query: { dryRun: 1 } }),
     onSuccess: (data) => setConfirm(data.estimate),
   });
   const start = useMutation({
@@ -156,10 +164,10 @@ function NewSearch({ project, onStarted, onCancel }: { project: Project; onStart
           <ErrorNote error={size.error} />
         </div>
       </form>
-      <ConfirmDialog open={confirm !== null} onClose={() => setConfirm(null)} onConfirm={() => start.mutate()} title="Start this lead search?" confirmLabel="Start" pending={start.isPending} error={start.error}>
+      <ConfirmDialog open={confirm !== null} onClose={() => setConfirm(null)} onConfirm={() => start.mutate()} title="Start this lead search?" confirmLabel={confirm ? `Start · ${priceRange(confirm)}` : "Start"} pending={start.isPending} error={start.error}>
         {confirm && (
           <p>
-            {num(confirm.searches)} Maps searches{confirm.maxCalls > confirm.searches ? `, up to ${num(confirm.maxCalls)} pages in all` : ""}. It runs in the background; you can leave this page and cancel it any time.
+            Costs <strong>{priceRange(confirm)}</strong> of your HybridAPI credits: {num(confirm.searches)} Maps {confirm.searches === 1 ? "search" : "searches"}{confirm.maxCalls > confirm.searches ? `, up to ${num(confirm.maxCalls)} pages in all` : ""}. It runs in the background; you can leave this page and cancel it any time.
           </p>
         )}
         {draft.rules.rules.length > 0 && <p>Leads: places where {describeRules(draft.rules, LEAD_FIELDS)}.</p>}
@@ -186,9 +194,48 @@ function ActiveSearch({ search, onDone }: { search: LeadSearch; onDone: () => vo
   );
 }
 
+/** Every place a search found, also the ones its filters left out or that were not saved. */
+function SearchPlaces({ project, search, onClose }: { project: Project; search: LeadSearch; onClose: () => void }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const places = useQuery({ queryKey: ["lead-search-places", search.id], queryFn: () => fetchAll<Lead & { matched: boolean }>(`/lead-searches/${search.id}`, "places") });
+  const rows = places.data ?? [];
+  const chosen = rows.filter((place) => selected.has(place.placeId));
+  return (
+    <Card className="mb-6">
+      <CardHeader
+        title={`${search.name}: ${num(rows.length)} places`}
+        description="Everything this search found. Select places its filters left out to add them to the lead list."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <SaveToProject scopeId={project.id} kind="leads" rows={() => chosen} label={chosen.length ? `Save ${chosen.length}` : "Save selected"} />
+            <ExportButton filename={`${search.name}-places.csv`} rows={() => (chosen.length ? chosen : rows).map((place) => ({ ...leadCsv([place])[0], matched: place.matched ? "yes" : "no" }))} />
+            <Button size="sm" variant="ghost" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        }
+      />
+      <ErrorNote error={places.error} />
+      {places.isPending ? (
+        <Spinner />
+      ) : (
+        <DataTable
+          rows={rows}
+          columns={[...leadColumns().map((c) => c as unknown as Column<Lead & { matched: boolean }>), { key: "matched", header: "Matched", sortValue: (p) => Number(p.matched), render: (p) => <span className="text-[13px] text-muted">{p.matched ? "yes" : "no"}</span> }]}
+          rowKey={(p) => p.placeId}
+          caption={`Places found by ${search.name}`}
+          selection={{ selected, onChange: setSelected, label: (p) => p.name }}
+          empty="This search found no places."
+        />
+      )}
+    </Card>
+  );
+}
+
 /** A project's lead searches: a form for a new one, the running ones live, and the history. */
 export function LeadSearches({ project, onOpen }: { project: Project; onOpen: (searchId: string) => void }) {
   const [creating, setCreating] = useState(false);
+  const [open, setOpen] = useState<LeadSearch | null>(null);
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: ["lead-searches", project.id], queryFn: () => api<LeadSearch[]>(`/projects/${project.id}/lead-searches`) });
   const refresh = () => {
@@ -214,6 +261,7 @@ export function LeadSearches({ project, onOpen }: { project: Project; onOpen: (s
       ))}
       {list.isPending && <Spinner />}
       <ErrorNote error={list.error} />
+      {open && <SearchPlaces key={open.id} project={project} search={open} onClose={() => setOpen(null)} />}
       {past.length > 0 && (
         <Card>
           <CardHeader title="Past searches" />
@@ -225,14 +273,21 @@ export function LeadSearches({ project, onOpen }: { project: Project; onOpen: (s
                     <StatusBadge status={search.status} /> <span className="truncate">{search.name}</span>
                   </p>
                   <p className="mt-0.5 text-xs text-muted">
-                    {dateTime(search.createdAt)} · {num(search.found)} places · {num(search.matched)} matched · {num(search.saved)} saved
+                    {dateTime(search.createdAt)} · {num(search.found)} places · {num(search.matched)} matched · {num(search.saved)} saved · {usd(search.costUsd)}
                     {search.filters?.rules.length ? ` · leads where ${describeRules(search.filters, LEAD_FIELDS)}` : ""}
                   </p>
                   {search.error && <p className="mt-1 text-xs text-warn">{search.error}</p>}
                 </div>
-                <Button size="sm" onClick={() => onOpen(search.id)}>
-                  View leads
-                </Button>
+                <div className="flex gap-1">
+                  {search.found > 0 && (
+                    <Button size="sm" variant="ghost" onClick={() => setOpen(search)}>
+                      All places
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => onOpen(search.id)}>
+                    View leads
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

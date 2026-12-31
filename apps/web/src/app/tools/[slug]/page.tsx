@@ -10,7 +10,7 @@ import { FaqList } from '@/components/faq';
 import { FreeTool } from '@/components/free-tool';
 import { JsonLd } from '@/components/json-ld';
 import { RelatedTerms } from '@/components/related-terms';
-import { YepapiOffer } from '@/components/yepapi-offer';
+import { HybridapiOffer } from '@/components/hybridapi-offer';
 import { ToolCards } from '@/components/tool-cards';
 import { getTool, tools } from '@/content/tools';
 import { pageMeta } from '@/lib/metadata';
@@ -243,7 +243,7 @@ export default async function ToolPage({ params }: ToolPageProps) {
           </p>
         </section>
 
-        <YepapiOffer />
+        <HybridapiOffer />
 
         <section aria-labelledby="faq-title" className="band-white">
           <div className="container-page py-20 md:py-28">

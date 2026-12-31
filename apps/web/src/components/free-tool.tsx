@@ -6,7 +6,7 @@ import { buttonClasses } from './button';
 
 /**
  * A tool anyone can try on the website, without an account: a few small checks a day, run by the
- * API's free tools (apps/api/src/services/public-tools.ts) with the site's own YepAPI key.
+ * API's free tools (apps/api/src/services/public-tools.ts) with the site's own HybridAPI key.
  */
 export type FreeToolKind = 'youtube-channels' | 'tiktok-creators' | 'instagram-creators' | 'lead-finder' | 'subreddit-finder' | 'brand-mentions';
 
@@ -178,7 +178,7 @@ const SPECS: Record<FreeToolKind, Spec> = {
     body: (brand) => ({ brand }),
     render: (data) => {
       const rows = list(data.mentions);
-      if (!rows.length) return <p className="text-muted">No mentions found in the last 90 days on these communities.</p>;
+      if (!rows.length) return <p className="text-muted">No mentions found in the last 30 days on these communities.</p>;
       return (
         <ul className="divide-y divide-line">
           {rows.map((row) => (
@@ -221,7 +221,7 @@ export function FreeTool({ kind, apiUrl, appHref, signUpHref }: { kind: FreeTool
         throw new Error('Could not reach the OpenReach server. Check your connection and try again.');
       });
       const json = (await response.json().catch(() => null)) as { ok?: boolean; data?: Row; remaining?: number; error?: { message?: string } } | null;
-      // 404: this install has the free tools switched off (no PUBLIC_TOOLS_YEPAPI_KEY).
+      // 404: this install has the free tools switched off (no PUBLIC_TOOLS_HYBRIDAPI_KEY).
       if (response.status === 404) throw new Error('The free tools are switched off on this server. Sign up to run this search in the app.');
       if (!response.ok || !json?.ok) throw new Error(json?.error?.message ?? fallback);
       if (!json.data) throw new Error(fallback);

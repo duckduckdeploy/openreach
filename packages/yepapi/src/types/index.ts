@@ -130,7 +130,6 @@ export interface EndpointMap {
   '/v1/instagram/user-similar': { params: Social.InstagramUserParams; data: Social.InstagramSimilarData };
   '/v1/instagram/hashtag': { params: Social.InstagramHashtagParams; data: Social.InstagramHashtagData };
 
-  '/v1/email/domain-search': { params: Social.EmailDomainSearchParams; data: Social.EmailDomainSearchData };
 }
 
 export type YepEndpoint = keyof EndpointMap;

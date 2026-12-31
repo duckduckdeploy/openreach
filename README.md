@@ -33,7 +33,7 @@
 
 **OpenReach** is an open-source suite for finding your first customers and the people who can reach them. Find influencers on YouTube, TikTok and Instagram, build lead lists of local businesses from Google Maps, hear every time your product is mentioned across Reddit, Hacker News, GitHub, Stack Overflow and review sites, and find people asking for exactly what you sell. Run it on your own machine or server, read every line, and hand it to your AI agent.
 
-No monthly plan: the software is free, and data is paid per lookup, under a monthly limit you set. Finding creators for a niche costs about $0.02, a page of 20 businesses $0.07, a brand-mention check across a dozen communities about $0.10.
+No monthly plan: the software is free, and data is paid per lookup, under a monthly limit you set. Finding creators for a niche costs about $0.02, a page of 20 businesses $0.07, a brand-mention check across a dozen communities about $0.12, up to three times that when Google has to be asked again.
 
 ⭐ **If OpenReach is useful to you, a star helps other people find it.**
 
@@ -62,7 +62,7 @@ No monthly plan: the software is free, and data is paid per lookup, under a mont
   </tr>
   <tr>
     <td width="26%">🗺️ Lead finder</td>
-    <td>Businesses on Google Maps for any search and place, with phone, website, rating, reviews and hours. Filter rules with all/any groups: no website, under 20 reviews, rated under 4, a word in the name… Lead searches run many queries across many places, or a grid over a whole city, in the background. Emails from the business's homepage or an email directory</td>
+    <td>Businesses on Google Maps for any search and place, with phone, website, rating, reviews and hours. Filter rules with all/any groups: no website, under 20 reviews, rated under 4, a word in the name… Lead searches run many queries across many places, or a grid over a whole city, in the background. Emails from the business's homepage</td>
   </tr>
   <tr>
     <td width="26%">📣 Brand mentions</td>
@@ -103,7 +103,7 @@ docker compose up -d --build
 
 One image runs everything: Postgres, the API with its MCP server and background worker, the dashboard and the site. Database migrations run when the API starts.
 
-**On a cloud server with your own domain**, point your domain, `app.` and `api.` at the server, set `OPENREACH_DOMAIN`, `APP_URL`, `WEB_URL`, `PUBLIC_API_URL` and `POSTGRES_PASSWORD` in `.env`, then run `docker compose --profile https up -d --build` for automatic HTTPS.
+**On a cloud server with your own domain**, point your domain, `app.` and `api.` at the server, set `OPENREACH_DOMAIN`, `APP_URL`, `WEB_URL`, `PUBLIC_API_URL`, `POSTGRES_PASSWORD` and `CLIENT_IP_HEADER=x-real-ip` in `.env`, then run `docker compose --profile https up -d --build` for automatic HTTPS.
 
 **Optional keys** in `.env` raise the free community APIs' limits: `GITHUB_TOKEN`, `STACKEXCHANGE_KEY`, and `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` (a Reddit app; without it, Reddit is searched through Google results).
 
@@ -137,7 +137,7 @@ Every skill prices paid steps with `dry_run` first and passes the limit you agre
 
 ## 🔎 Data
 
-Social, Maps, search and email data come from [YepAPI](https://yepapi.com?ref=openreach). You add your own key when you set up your account, and each lookup is billed to it. Hacker News, GitHub and Stack Exchange are searched through their free official APIs, and Reddit through its official API when you register an app.
+Social, Maps, search and email data come from [HybridAPI](https://www.hybridapi.com/?ref=openreach) (formerly YepAPI; older keys still work). You add your own key when you set up your account, and each lookup is billed to it. Hacker News, GitHub and Stack Exchange are searched through their free official APIs, and Reddit through its official API when you register an app.
 
 ## 🛠️ Development
 
@@ -151,7 +151,7 @@ pnpm typecheck
 pnpm test
 ```
 
-The tests need no database, network or API keys. `apps/api/test` runs the real API against an in-memory Postgres (PGlite) with the real migrations and a stand-in for the data provider and the community APIs (`apps/api/src/testing/fake-yepapi.ts`). For local work without a data key, run the stand-in with `pnpm --filter @openreach/api fake-yepapi` and set `YEPAPI_BASE_URL` and `COMMUNITY_API_BASE_URL` to `http://localhost:4399`.
+The tests need no database, network or API keys. `apps/api/test` runs the real API against an in-memory Postgres (PGlite) with the real migrations and a stand-in for the data provider and the community APIs (`apps/api/src/testing/fake-yepapi.ts`). For local work without a data key, run the stand-in with `pnpm --filter @openreach/api fake-yepapi` and set `HYBRIDAPI_BASE_URL` and `COMMUNITY_API_BASE_URL` to `http://localhost:4399`.
 
 ```
 apps/api          Fastify API, MCP server, background worker (pg-boss)
@@ -166,7 +166,7 @@ packages/shared   Source registry, filter rules, creator and lead models
 - Stored data keys are encrypted at rest with AES-256-GCM (`ENCRYPTION_KEY`) and never returned by the API.
 - API keys are stored as SHA-256 hashes and shown once.
 - OAuth for MCP clients: dynamic client registration, PKCE (S256), exact redirect URIs, single-use codes, one-hour access tokens, rotating refresh tokens.
-- Paid lookups are not retried after a server error or a lost connection, since they may already have been billed.
+- A paid call is not repeated after a server error or a lost connection, since it may already have been billed. The one exception is searching communities through Google: a search that fails, or that ignores the community asked for, is tried in up to two other forms. Prices shown include them.
 - In Docker, the app, site and API listen only on the machine itself. The optional Caddy service is the only thing facing the internet.
 
 ## 🤝 Contributing

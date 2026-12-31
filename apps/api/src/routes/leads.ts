@@ -1,12 +1,12 @@
-import { type Lead, PIPELINE } from "@openreach/shared";
-import { and, arrayContains, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { hasOwnWebsite, type Lead, NOT_OWN_SITE, PIPELINE } from "@openreach/shared";
+import { and, arrayContains, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
 import { requireProject, requireUser } from "../lib/context";
 import { conflict, notFound, parse, uuidParam } from "../lib/errors";
-import { EMAIL_USD, findLeadEmails } from "../lib/leads";
+import { dedupeLeads, EMAIL_USD, emailMethod, findLeadEmails } from "../lib/leads";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
 import { getYep } from "../lib/yep";
@@ -63,9 +63,15 @@ export async function leadRoutes(app: FastifyInstance) {
     const where: SQL[] = [eq(schema.leads.projectId, project.id)];
     if (q.status) where.push(eq(schema.leads.status, q.status));
     if (q.tag) where.push(arrayContains(schema.leads.tags, [q.tag]));
-    if (q.searchId) where.push(eq(schema.leads.searchId, q.searchId));
-    if (q.website === "no") where.push(isNull(schema.leads.domain));
-    if (q.website === "yes") where.push(sql`${schema.leads.domain} is not null`);
+    // Every match of a search, also places an earlier search had already saved.
+    if (q.searchId) {
+      const matched = dataDb.select({ id: schema.leadSearchPlaces.placeId }).from(schema.leadSearchPlaces).where(and(eq(schema.leadSearchPlaces.searchId, q.searchId), eq(schema.leadSearchPlaces.matched, true)));
+      where.push(or(eq(schema.leads.searchId, q.searchId), inArray(schema.leads.placeId, matched)) as SQL);
+    }
+    // The same test as hasOwnWebsite: a Facebook page or Linktree doesn't count as a website.
+    const ownSite = sql`(coalesce(${schema.leads.domain}, '') <> '' and ${schema.leads.domain} !~ ${NOT_OWN_SITE.source})`;
+    if (q.website === "no") where.push(sql`not ${ownSite}`);
+    if (q.website === "yes") where.push(ownSite);
     if (q.q) where.push(or(ilike(schema.leads.name, `%${q.q}%`), ilike(schema.leads.category, `%${q.q}%`), ilike(schema.leads.address, `%${q.q}%`), ilike(schema.leads.notes, `%${q.q}%`)) as SQL);
     const column = SORTS[q.sort];
     const [rows, [total]] = await Promise.all([
@@ -73,7 +79,7 @@ export async function leadRoutes(app: FastifyInstance) {
         .select()
         .from(schema.leads)
         .where(and(...where))
-        .orderBy(q.order === "asc" ? asc(column) : sql`${column} desc nulls last`, desc(schema.leads.createdAt))
+        .orderBy(q.order === "asc" ? asc(column) : sql`${column} desc nulls last`, desc(schema.leads.createdAt), desc(schema.leads.id))
         .limit(q.limit)
         .offset(q.offset),
       dataDb.select({ n: sql<number>`count(*)::int` }).from(schema.leads).where(and(...where)),
@@ -87,10 +93,16 @@ export async function leadRoutes(app: FastifyInstance) {
     const input = parse(z.object({ leads: z.array(leadInput).min(1).max(1000), status: status.optional(), tags: tags.default([]) }), request.body);
     const rows = await dataDb
       .insert(schema.leads)
-      .values(input.leads.map((lead) => ({ ...leadColumns(lead), projectId: project.id, status: input.status ?? "new", tags: input.tags, emails: lead.emails ?? [] })))
+      .values(dedupeLeads(input.leads).map((lead) => ({ ...leadColumns(lead), projectId: project.id, status: input.status ?? "new", tags: input.tags, emails: lead.emails ?? [] })))
       .onConflictDoUpdate({
         target: [schema.leads.projectId, schema.leads.placeId],
-        set: { ...leadUpsertSet, tags: sql`(select array(select distinct unnest(${schema.leads.tags} || excluded.tags)))` },
+        set: {
+          ...leadUpsertSet,
+          tags: sql`(select array(select distinct unnest(${schema.leads.tags} || excluded.tags)))`,
+          emails: sql`(select array(select distinct unnest(${schema.leads.emails} || excluded.emails)))`,
+          // A given status moves a lead on from "new"; it never undoes outreach already tracked.
+          ...(input.status ? { status: sql`case when ${schema.leads.status} = 'new' then excluded.status else ${schema.leads.status} end` } : {}),
+        },
       })
       .returning({ id: schema.leads.id });
     return reply.status(201).send({ ok: true, data: { saved: rows.length } });
@@ -138,10 +150,10 @@ export async function leadRoutes(app: FastifyInstance) {
   app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/leads/emails", async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
-    const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(100), method: z.enum(["website", "directory"]).default("website") }), request.body);
-    const rows = (await dataDb.select().from(schema.leads).where(and(eq(schema.leads.projectId, project.id), inArray(schema.leads.id, input.ids)))).filter((row) => row.domain);
-    const price = EMAIL_USD[input.method].max;
-    const estimate = { min: 0, max: Math.round(rows.length * price * 100) / 100 };
+    const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(100), method: emailMethod, again: z.boolean().default(false) }), request.body);
+    // Leads that already have an email are left out, unless asked for again: each one checked is paid.
+    const rows = (await dataDb.select().from(schema.leads).where(and(eq(schema.leads.projectId, project.id), inArray(schema.leads.id, input.ids)))).filter((row) => hasOwnWebsite(row) && (input.again || !row.emails.length));
+    const estimate = { min: 0, max: Math.round(rows.length * EMAIL_USD * 100) / 100 };
     if (request.query.dryRun === "1") return { ok: true, data: { estimate, leads: rows.length, dryRun: true } };
     assertWithinCeiling(estimate, ceilingOf(request.query.maxCostUsd));
     const yep = await getYep({ userId: user.id, projectId: project.id, feature: "leads" });
@@ -150,7 +162,7 @@ export async function leadRoutes(app: FastifyInstance) {
     const failed: string[] = [];
     await mapLimit(rows, 4, async (row) => {
       try {
-        const res = await findLeadEmails(yep, row.data, input.method);
+        const res = await findLeadEmails(yep, row.data);
         costUsd += res.costUsd;
         if (!res.emails.length) return;
         found += 1;
@@ -195,7 +207,7 @@ export async function leadRoutes(app: FastifyInstance) {
     const where: SQL[] = [eq(schema.leadSearchPlaces.searchId, search.id)];
     if (q.matched !== "all") where.push(eq(schema.leadSearchPlaces.matched, q.matched === "yes"));
     const places = q.limit
-      ? await dataDb.select().from(schema.leadSearchPlaces).where(and(...where)).orderBy(asc(schema.leadSearchPlaces.createdAt)).limit(q.limit).offset(q.offset)
+      ? await dataDb.select().from(schema.leadSearchPlaces).where(and(...where)).orderBy(asc(schema.leadSearchPlaces.createdAt), asc(schema.leadSearchPlaces.placeId)).limit(q.limit).offset(q.offset)
       : [];
     return { ok: true, data: { ...search, places: places.map((place) => ({ ...place.data, matched: place.matched })) } };
   });

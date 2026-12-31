@@ -1,10 +1,11 @@
-import { DEFAULT_CONVERSATION_SOURCES, DEFAULT_MENTION_SOURCES, type Lead, PLATFORM_IDS, SOURCE_IDS } from "@openreach/shared";
+import { DEFAULT_CONVERSATION_SOURCES, DEFAULT_MENTION_SOURCES, type Lead, PLATFORM_IDS, SOURCE_IDS, websiteDomain } from "@openreach/shared";
 import type { YepApi } from "@openreach/yepapi";
 import { z } from "zod";
 import { analyseCreator, ANALYSE_USD, discoverCreators, discoveryCalls, similarInstagram } from "../lib/creators";
-import { dedupeLeads, EMAIL_USD, findLeadEmails, MAPS_PAGE_USD, searchPlaces } from "../lib/leads";
-import { AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, SERP_ATTEMPTS, type SearchRequest } from "../lib/mention-search";
+import { EMAIL_USD, emailMethod, findLeadEmails, MAPS_PAGE_USD, searchPlaces } from "../lib/leads";
+import { affordableForAi, AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, SERP_ATTEMPTS, type SearchRequest } from "../lib/mention-search";
 import { mapLimit } from "../lib/pool";
+import { errorMessage, isFatalForRun } from "../lib/yep";
 
 /**
  * The market a lookup runs in: a project's, or one chosen for a standalone tool (id null).
@@ -65,24 +66,31 @@ function searchEstimate(request: SearchRequest, ai: boolean): Estimate {
   return ai ? { min: round(plan.serpUsd + AI_MIN_USD), max: null, formula } : { min: plan.serpUsd, max: plan.serpUsdMax, formula };
 }
 
+/** Runs a plan for a lookup. An error that stops every call (bad key, no credits) is thrown unless something was already found. */
+async function searchCommunities(yep: YepApi, request: SearchRequest, maxCostUsd?: number) {
+  const outcome = await runSearches(yep, planSearches(request), request, { isFatal: isFatalForRun, maxCostUsd });
+  if (outcome.fatal && !outcome.mentions.length) throw outcome.fatal;
+  const warnings = outcome.fatal ? [`Stopped early: ${errorMessage(outcome.fatal)}`, ...outcome.warnings] : outcome.warnings;
+  return { ...outcome, warnings };
+}
+
 async function communitySearch(yep: YepApi, request: SearchRequest, ai: boolean, product: string | null | undefined, maxCostUsd?: number) {
-  const plan = planSearches(request);
-  const outcome = await runSearches(yep, plan, request);
+  // The AI pass keeps the room its first batch needs.
+  const outcome = await searchCommunities(yep, request, maxCostUsd == null ? undefined : maxCostUsd - (ai ? AI_MIN_USD : 0));
   let mentions = outcome.mentions;
   let costUsd = outcome.costUsd;
   const warnings = [...outcome.warnings];
-  if (ai && mentions.length) {
+  if (ai && mentions.length && !outcome.fatal) {
     // Token-priced: score only as many batches as the ceiling leaves room for, best results first.
-    const room = maxCostUsd == null ? Infinity : Math.floor((maxCostUsd - costUsd) / AI_MIN_USD);
-    const scored = mentions.slice(0, Math.max(0, Math.min(mentions.length, room * 25)));
+    const scored = mentions.slice(0, affordableForAi(mentions.length, costUsd, maxCostUsd));
     if (scored.length < mentions.length) warnings.push(`AI scoring covered the first ${scored.length} results to stay under the spending limit.`);
     const scoring = await aiScore(yep, scored, { mode: request.mode, terms: request.terms, product });
     costUsd += scoring.costUsd;
-    if (scoring.failed) warnings.push(`${scoring.failed} AI scoring batch${scoring.failed === 1 ? "" : "es"} failed; those results keep their keyword scores.`);
+    if (scoring.failed) warnings.push(`${scoring.failed} AI scoring batch${scoring.failed === 1 ? "" : "es"} failed; those results keep their keyword scores.${scoring.hint}`);
     mentions = [...applyVerdicts(scored, scoring.verdicts), ...mentions.slice(scored.length)];
     if (request.mode === "topic") mentions.sort((a, b) => b.intent - a.intent);
   }
-  return { mentions, costUsd: round(costUsd), warnings, searches: plan.searches.length, partial: warnings.length > 0 };
+  return { mentions, costUsd: round(costUsd), warnings, searches: outcome.searchesDone, partial: warnings.length > 0 };
 }
 
 export const lookups: Lookup[] = [
@@ -104,7 +112,7 @@ export const lookups: Lookup[] = [
     estimate: (i) => flat(discoveryCalls(i.platform, i.pages) * 0.01, `${discoveryCalls(i.platform, i.pages)} searches × $0.01`),
     run: async (yep, i, p) => {
       const found = await discoverCreators(yep, i.platform, i.query, { pages: i.pages, country: i.country ?? p.country, language: i.language ?? p.language });
-      return { data: { platform: i.platform, query: i.query, ...found }, costUsd: found.costUsd };
+      return { data: { platform: i.platform, query: i.query, ...found }, costUsd: found.costUsd, partial: found.partial };
     },
   }),
   define({
@@ -190,32 +198,31 @@ export const lookups: Lookup[] = [
         bias,
         params: { includedType: i.includedType, minRating: i.minRating, openNow: i.openNow, priceLevels: i.priceLevels, region: i.country ?? p.country, language: i.language ?? p.language },
       });
-      return { data: { query: i.query, location: i.location ?? null, pages: res.pages, leads: dedupeLeads(res.leads) }, costUsd: res.costUsd };
+      return { data: { query: i.query, location: i.location ?? null, pages: res.pages, leads: res.leads, warnings: res.error ? [`Only the first ${res.pages === 1 ? "page" : `${res.pages} pages`} loaded: ${errorMessage(res.error)}`] : [] }, costUsd: res.costUsd, partial: Boolean(res.error) };
     },
   }),
   define({
     name: "lead_emails",
     title: "Find emails for leads",
     description:
-      "Contact emails for up to 25 businesses that have their own website. method=website reads the homepage ($0.01 each); method=directory asks a business-email directory for people at the domain ($0.03 each). Leads without a website are skipped for free.",
+      "Contact emails for up to 25 businesses that have their own website, read from the homepage ($0.01 each). Leads without a website are skipped for free.",
     feature: "leads",
     ttl: 30 * DAY,
     input: z.object({
       leads: z.array(z.object({ placeId: z.string().min(1).max(300), name: z.string().max(300).default(""), website: z.string().max(2000).nullable().optional(), domain: z.string().max(253).nullable().optional() })).min(1).max(25),
-      method: z.enum(["website", "directory"]).default("website"),
+      method: emailMethod,
     }),
     estimate: (i) => {
       const withSite = i.leads.filter((l) => l.domain || l.website).length;
-      const price = EMAIL_USD[i.method];
-      return { min: 0, max: round(withSite * price.max), formula: `${withSite} leads with a website × $${price.max.toFixed(2)}` };
+      return { min: 0, max: round(withSite * EMAIL_USD), formula: `${withSite} leads with a website × $${EMAIL_USD.toFixed(2)}` };
     },
     run: async (yep, i) => {
       let costUsd = 0;
       const failed: string[] = [];
       const results = await mapLimit(i.leads, 4, async (l) => {
-        const lead = { placeId: l.placeId, name: l.name, website: l.website ?? null, domain: l.domain ?? (l.website ? new URL(/^https?:/.test(l.website) ? l.website : `https://${l.website}`).hostname.replace(/^www\./, "") : null) } as Lead;
+        const lead = { placeId: l.placeId, name: l.name, website: l.website ?? null, domain: l.domain ?? websiteDomain(l.website) } as Lead;
         try {
-          const res = await findLeadEmails(yep, lead, i.method);
+          const res = await findLeadEmails(yep, lead);
           costUsd += res.costUsd;
           return { placeId: l.placeId, emails: res.emails };
         } catch (error) {
@@ -291,9 +298,9 @@ export const lookups: Lookup[] = [
     estimate: (i) => searchEstimate({ mode: "topic", terms: i.topics, sources: ["reddit"], phrasings: i.phrasings, depth: i.depth, since: since(i.days) }, false),
     run: async (yep, i) => {
       const request: SearchRequest = { mode: "topic", terms: i.topics, sources: ["reddit"], phrasings: i.phrasings, depth: i.depth, since: since(i.days) };
-      const outcome = await runSearches(yep, planSearches(request), request);
+      const outcome = await searchCommunities(yep, request);
       const subreddits = rankCommunities(outcome.mentions.filter((m) => m.community?.startsWith("r/")));
-      return { data: { topics: i.topics, subreddits, threads: outcome.mentions.slice(0, 100), warnings: outcome.warnings }, costUsd: outcome.costUsd };
+      return { data: { topics: i.topics, subreddits, threads: outcome.mentions.slice(0, 100), warnings: outcome.warnings }, costUsd: outcome.costUsd, partial: outcome.warnings.length > 0 };
     },
   }),
 ];

@@ -1,3 +1,4 @@
+import { RE2JS } from "re2js";
 import { z } from "zod";
 
 /**
@@ -45,10 +46,10 @@ const ruleValue = z.union([z.string().max(500), z.number(), z.boolean(), z.array
 
 const ruleSchema = z.object({ field: z.string().min(1).max(60), op: z.enum(RULE_OPS), value: ruleValue.optional() });
 
+const groupOf = (item: z.ZodType<Rule | RuleGroup>): z.ZodType<RuleGroup> => z.object({ match: z.enum(["all", "any"]), rules: z.array(item).max(30) });
+
 /** Groups nest at most 3 deep and hold at most 30 rules each, which is far more than a filter needs. */
-export const ruleGroupSchema: z.ZodType<RuleGroup> = z.lazy(() =>
-  z.object({ match: z.enum(["all", "any"]), rules: z.array(z.union([ruleSchema, ruleGroupSchema])).max(30) }),
-);
+export const ruleGroupSchema = groupOf(z.union([ruleSchema, groupOf(z.union([ruleSchema, groupOf(ruleSchema)]))]));
 
 export const isGroup = (item: Rule | RuleGroup): item is RuleGroup => "rules" in item;
 
@@ -59,13 +60,15 @@ const lower = (value: unknown) => String(value ?? "").toLowerCase();
 const asList = (value: unknown): string[] => (Array.isArray(value) ? value.map(lower) : isBlank(value) ? [] : [lower(value)]);
 const asNumber = (value: unknown) => (typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN);
 
-// Patterns come from users, so compile each once and refuse ones that do not compile.
-const patterns = new Map<string, RegExp | null>();
-function pattern(source: string): RegExp | null {
+// Patterns come from users and run on the API's event loop, so they use RE2: matching time grows with the
+// text, never exponentially. It has no lookarounds or backreferences; such patterns, like ones that do not
+// compile, match nothing. Each is compiled once.
+const patterns = new Map<string, RE2JS | null>();
+function pattern(source: string): RE2JS | null {
   if (!patterns.has(source)) {
-    let compiled: RegExp | null = null;
+    let compiled: RE2JS | null = null;
     try {
-      compiled = source.length <= 200 ? new RegExp(source, "i") : null;
+      compiled = source.length <= 200 ? RE2JS.compile(source, RE2JS.CASE_INSENSITIVE) : null;
     } catch {
       compiled = null;
     }
@@ -107,7 +110,7 @@ function test(op: RuleOp, actual: unknown, expected: RuleValue | undefined, type
     }
     case "matches": {
       const regex = pattern(String(expected ?? ""));
-      return regex ? asList(actual).some((item) => regex.test(item)) : false;
+      return regex ? asList(actual).some((item) => regex.matcher(item).find()) : false;
     }
     case "in":
     case "not_in": {

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Me } from "./auth";
+import type { Me, SignInOptions } from "./auth";
 
 export type Project = {
   id: string;
@@ -20,6 +20,8 @@ export type Project = {
   language: string;
   createdAt: string;
 };
+
+export const useSignInOptions = () => useQuery({ queryKey: ["sign-in-options"], queryFn: () => api<SignInOptions>("/sign-in-options"), staleTime: 60_000 });
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me"), staleTime: 60_000 });
 

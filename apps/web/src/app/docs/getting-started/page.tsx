@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { DocArticle } from '@/components/doc-page';
 import { getDoc } from '@/content/docs';
 import { pageMeta } from '@/lib/metadata';
-import { SIGN_UP_URL, YEPAPI_URL } from '@/lib/site';
+import { SIGN_UP_URL, HYBRIDAPI_URL } from '@/lib/site';
 
 const slug = 'getting-started';
 const doc = getDoc(slug);
@@ -17,17 +17,18 @@ export default function GettingStartedPage() {
       </p>
       <p>
         OpenReach is open-source software. Data such as creator profiles, Google Maps results and search results comes from our data provider,
-        YepAPI: you add your own key, and YepAPI bills each lookup to it. A monthly limit in Settings caps what you spend.
+        HybridAPI: you add your own key, and HybridAPI bills each lookup to it. A monthly limit in Settings caps what you spend.
       </p>
 
-      <h2 id="yepapi-account">1. Create a YepAPI account</h2>
+      <h2 id="hybridapi-account">1. Create a HybridAPI account</h2>
       <p>
         Sign up at{' '}
-        <a href={YEPAPI_URL} rel="noopener">
-          yepapi.com
+        <a href={HYBRIDAPI_URL} rel="noopener">
+          hybridapi.com
         </a>
-        . For a limited time, new accounts get <strong>$5 in free credit</strong>, so you can try every OpenReach tool before adding any money. Then
-        create an API key in your YepAPI account.
+        . For a limited time, new accounts get <strong>$5 in free credit</strong>, so you can try every OpenReach tool before adding any money. Only the
+        optional AI check waits for your first top-up there. HybridAPI was called YepAPI until December 2026; keys from then still work. Then
+        create an API key in your HybridAPI account.
       </p>
 
       <h2 id="openreach-account">2. Create an OpenReach account</h2>
@@ -35,10 +36,10 @@ export default function GettingStartedPage() {
         <a href={SIGN_UP_URL}>Sign up for OpenReach</a>. The account is free.
       </p>
 
-      <h2 id="paste-key">3. Paste your YepAPI key</h2>
+      <h2 id="paste-key">3. Paste your HybridAPI key</h2>
       <p>
-        Add your YepAPI key in Settings. OpenReach checks it for free and stores it encrypted. From then on, every lookup is sent to YepAPI with your
-        key and billed to your YepAPI account.
+        Add your HybridAPI key in Settings. OpenReach checks it for free and stores it encrypted. From then on, every lookup is sent to HybridAPI with your
+        key and billed to your HybridAPI account.
       </p>
 
       <h2 id="project">4. Create a project for your product</h2>
@@ -77,7 +78,7 @@ export default function GettingStartedPage() {
       </p>
 
       <h2 id="credits">When credits run out</h2>
-      <p>Lookups stop until you add credit in your YepAPI account. Everything you have saved keeps working. OpenReach cannot top up for you and never charges you.</p>
+      <p>Lookups stop until you add credit in your HybridAPI account. Everything you have saved keeps working. OpenReach cannot top up for you and never charges you.</p>
     </DocArticle>
   );
 }

@@ -13,7 +13,7 @@ import {
   subredditOf,
   wordOf,
 } from "@openreach/shared";
-import type { GoogleSerpResult, YepApi } from "@openreach/yepapi";
+import { type GoogleSerpResult, isYepApiError, type YepApi } from "@openreach/yepapi";
 import { API_NAMES, apiAvailable, CommunityApiError, type CommunityHit, searchApi } from "./community";
 import { mapLimit } from "./pool";
 
@@ -38,10 +38,14 @@ export type SearchRequest = {
   phrasings?: number;
   /** Only pages newer than this (scheduled runs). */
   since?: Date;
+  /** Overrides `since` for some sources: a monitor's sources can be searched up to different times. */
+  sinceBySource?: Record<string, Date>;
 };
 
+const sinceOf = (request: SearchRequest, sourceId: string) => request.sinceBySource?.[sourceId] ?? request.since;
+
 /**
- * `retries`: other forms of the same Google search, run in order only while YepAPI's Google has
+ * `retries`: other forms of the same Google search, run in order only while HybridAPI's Google has
  * dropped the operator (results are not on the source); see `honoured`.
  */
 export type PlannedSearch = { source: Source; query: string; retries?: string[]; via: "api" | "serp"; term: string };
@@ -53,7 +57,7 @@ export const SERP_ATTEMPTS = 3;
 export type SearchPlan = { searches: PlannedSearch[]; serpSearches: number; apiSearches: number; serpUsd: number; serpUsdMax: number };
 
 const SERP_USD_PER_PAGE = 0.01;
-/** Results scored per AI request. YepAPI bills at least $0.01 a request. */
+/** Results scored per AI request. HybridAPI bills at least $0.01 a request. */
 export const AI_BATCH = 25;
 export const AI_MIN_USD = 0.01;
 
@@ -73,11 +77,12 @@ export function planSearches(request: SearchRequest): SearchPlan {
         if (viaApi) {
           searches.push({ source, query, via: "api", term });
         } else {
-          // site: first, for results from the source only. YepAPI's Google drops operators on some
+          // site: first, for results from the source only. HybridAPI's Google drops operators on some
           // calls (whole page on the source, or none of it), so a dropped one is tried once more in
           // another order and then as the words plus the source's name. Words unquoted: with
           // quotes Google drops site:. after: holds on every form.
-          const after = request.since ? afterOperator(request.since) : "";
+          const from = sinceOf(request, source.id);
+          const after = from ? afterOperator(from) : "";
           const site = `site:${siteOf(source)}`;
           const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
           searches.push({ source, query: join(site, query, excludes, after), retries: [join(query, excludes, after, site), join(query, wordOf(source), excludes, after)], via: "serp", term });
@@ -148,37 +153,69 @@ export function honoured(source: Source, results: GoogleSerpResult[]): boolean {
 
 const fromApi = (search: PlannedSearch, hit: CommunityHit): Raw => ({ ...hit, sourceId: search.source.id, term: search.term });
 
-export type SearchOutcome = { mentions: Mention[]; costUsd: number; warnings: string[]; searchesDone: number };
+export type SearchOutcome = {
+  mentions: Mention[];
+  costUsd: number;
+  warnings: string[];
+  searchesDone: number;
+  /** Searches that got no answer in any form. */
+  failed: number;
+  /** Sources whose every search was answered. */
+  completeSources: string[];
+  /** What stopped the run early; `mentions` still holds everything paid for before it. */
+  fatal: unknown;
+};
 
 /**
  * Runs a plan. Each search that fails is reported in `warnings` and the rest go on, except errors
- * that would fail every paid call the same way (bad key, no credits, budget), which `isFatal` names.
+ * that would fail every paid call the same way (bad key, no credits, budget), which `isFatal` names:
+ * those stop the run and come back as `fatal`, with what was found until then.
+ * `maxCostUsd`: the first try of every search is always made; other forms of a search only while they fit under it.
  */
 export async function runSearches(
   yep: YepApi,
   plan: SearchPlan,
   request: SearchRequest,
-  hooks: { isFatal?: (error: unknown) => boolean; onProgress?: (done: number) => Promise<void> | void; shouldStop?: () => boolean } = {},
+  hooks: { isFatal?: (error: unknown) => boolean; onProgress?: (done: number) => Promise<void> | void; shouldStop?: () => boolean; maxCostUsd?: number } = {},
 ): Promise<SearchOutcome> {
   const depth = request.depth ?? 10;
   const raw: Raw[] = [];
   const warnings = new Set<string>();
   let costUsd = 0;
   let done = 0;
+  let failed = 0;
   let fatal: unknown = null;
+  const incomplete = new Set(plan.searches.map((search) => search.source.id));
+  const pending = new Map<string, number>();
+  for (const { source } of plan.searches) pending.set(source.id, (pending.get(source.id) ?? 0) + 1);
+  const perCall = Math.ceil(depth / 10) * SERP_USD_PER_PAGE;
+  // Every first try is counted from the start, so a retry never takes the money of a search still to come.
+  let committed = plan.serpSearches * perCall;
+  const answeredSearch = (id: string) => {
+    const left = (pending.get(id) ?? 1) - 1;
+    pending.set(id, left);
+    if (left === 0) incomplete.delete(id);
+  };
 
   await mapLimit(plan.searches, 4, async (search) => {
     if (fatal || hooks.shouldStop?.()) return;
     try {
       if (search.via === "api" && search.source.api) {
-        const hits = await searchApi(search.source.api, search.query, { since: request.since, limit: 30 });
+        const hits = await searchApi(search.source.api, search.query, { since: sinceOf(request, search.source.id), limit: 30 });
         raw.push(...hits.map((hit) => fromApi(search, hit)));
       } else {
         // Results on the source are kept from every try; the next form runs after a dropped operator
         // or an upstream failure. The search fails only when every form failed.
         let failure: unknown = null;
         let answered = false;
-        for (const query of [search.query, ...(search.retries ?? [])]) {
+        for (const [attempt, query] of [search.query, ...(search.retries ?? [])].entries()) {
+          if (attempt > 0) {
+            if (hooks.maxCostUsd != null && committed + perCall > hooks.maxCostUsd + 1e-9) {
+              warnings.add("Some searches were not tried again in another form, to stay under the spending limit.");
+              break;
+            }
+            committed += perCall;
+          }
           try {
             const res = await yep.serp.google({ query, depth });
             costUsd += res.costUsd;
@@ -193,20 +230,22 @@ export async function runSearches(
         }
         if (!answered) throw failure;
       }
+      answeredSearch(search.source.id);
     } catch (error) {
       if (hooks.isFatal?.(error)) {
         fatal = error;
         return;
       }
+      failed += 1;
       warnings.add(error instanceof CommunityApiError ? `${API_NAMES[error.api]}: ${error.message}` : `${search.source.name}: ${(error as Error).message}`);
     } finally {
       done += 1;
       await hooks.onProgress?.(done);
     }
   });
-  if (fatal) throw Object.assign(fatal as object, { partialCostUsd: costUsd });
 
-  return { mentions: scoreMentions(raw, request), costUsd: Math.round(costUsd * 100) / 100, warnings: [...warnings], searchesDone: done };
+  const completeSources = [...pending.keys()].filter((id) => !incomplete.has(id));
+  return { mentions: scoreMentions(raw, request), costUsd: Math.round(costUsd * 100) / 100, warnings: [...warnings], searchesDone: done, failed, completeSources, fatal };
 }
 
 /** Accounts that post automatically: dependency bots on GitHub, moderators' bots on Reddit. */
@@ -260,10 +299,11 @@ export async function aiScore(
   yep: YepApi,
   mentions: Mention[],
   context: { mode: SearchMode; terms: string[]; product?: string | null },
-): Promise<{ verdicts: Map<string, AiVerdict>; costUsd: number; failed: number }> {
+): Promise<{ verdicts: Map<string, AiVerdict>; costUsd: number; failed: number; hint: string }> {
   const verdicts = new Map<string, AiVerdict>();
   let costUsd = 0;
   let failed = 0;
+  let hint = "";
   const batches: Mention[][] = [];
   for (let i = 0; i < mentions.length; i += AI_BATCH) batches.push(mentions.slice(i, i + AI_BATCH));
   const task =
@@ -298,12 +338,18 @@ export async function aiScore(
           note: typeof entry.note === "string" ? entry.note.slice(0, 160) : undefined,
         });
       }
-    } catch {
+    } catch (error) {
       failed += 1;
+      // The free sign-up credit covers data only: a new account is refused here while its searches work.
+      if (isYepApiError(error) && (error.isInsufficientBalance || error.isAccountFrozen)) hint = " HybridAPI unlocks AI models after your first top-up.";
     }
   });
-  return { verdicts, costUsd: Math.round(costUsd * 100) / 100, failed };
+  return { verdicts, costUsd: Math.round(costUsd * 100) / 100, failed, hint };
 }
+
+/** How many of `results` can be AI-scored with what a ceiling leaves after `spent`. */
+export const affordableForAi = (results: number, spent: number, maxCostUsd: number | null | undefined) =>
+  maxCostUsd == null ? results : Math.max(0, Math.min(results, Math.floor((maxCostUsd - spent) / AI_MIN_USD + 1e-9) * AI_BATCH));
 
 /** Applies AI verdicts: irrelevant results go, intent and sentiment are replaced. */
 export function applyVerdicts(mentions: Mention[], verdicts: Map<string, AiVerdict>): (Mention & { aiNote?: string })[] {

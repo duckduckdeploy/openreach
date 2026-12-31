@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { signIn, signUp } from "@/lib/auth";
+import { useSignInOptions } from "@/lib/hooks";
 import { Button, ErrorNote, Field, Input } from "./ui";
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
@@ -16,6 +17,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
   const isSignUp = mode === "sign-up";
+  const closed = useSignInOptions().data?.signUp === false;
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,6 +35,17 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       setPending(false);
     }
   }
+
+  if (isSignUp && closed)
+    return (
+      <div className="space-y-2 rounded-lg border border-line bg-surface p-5 text-sm">
+        <h1 className="font-display text-lg font-semibold">New accounts are turned off</h1>
+        <p className="text-muted">Ask whoever runs this OpenReach to let you in.</p>
+        <Link href="/sign-in" className="font-medium underline underline-offset-2">
+          Sign in
+        </Link>
+      </div>
+    );
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-lg border border-line bg-surface p-5">
@@ -52,12 +65,19 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       <Button type="submit" variant="primary" loading={pending} className="w-full">
         {isSignUp ? "Create account" : "Sign in"}
       </Button>
-      <p className="text-center text-[13px] text-muted">
+      {!isSignUp && (
+        <p className="text-center text-[13px]">
+          <Link href="/forgot-password" className="text-muted underline underline-offset-2 hover:text-ink">
+            Forgot your password?
+          </Link>
+        </p>
+      )}
+      {!closed && <p className="text-center text-[13px] text-muted">
         {isSignUp ? "Already have an account? " : "New here? "}
         <Link href={`${isSignUp ? "/sign-in" : "/sign-up"}${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-medium text-ink underline underline-offset-2">
           {isSignUp ? "Sign in" : "Create an account"}
         </Link>
-      </p>
+      </p>}
     </form>
   );
 }

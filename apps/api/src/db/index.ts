@@ -21,4 +21,10 @@ export const db = drizzle(pool, { schema: coreSchema });
 export const dataPool = new pg.Pool({ connectionString: dataDatabaseUrl(), max: 10 });
 export const dataDb = drizzle(dataPool, { schema: dataSchema });
 
+// A dropped idle connection (Postgres restarting) is an "error" event, which ends the process when
+// nobody listens. The pool has already let the connection go and opens a new one for the next query.
+for (const [name, each] of [["core", pool], ["data", dataPool]] as const) {
+  each.on("error", (error) => console.error(`Lost an idle ${name} database connection:`, error.message));
+}
+
 export { schema };

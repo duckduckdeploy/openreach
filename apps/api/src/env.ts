@@ -17,7 +17,7 @@ const schema = z.object({
   ENCRYPTION_KEY: z
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, "ENCRYPTION_KEY must be 32 bytes, base64-encoded"),
-  YEPAPI_BASE_URL: z.string().url().default("https://api.yepapi.com"),
+  HYBRIDAPI_BASE_URL: z.string().url().default("https://api.hybridapi.com"),
   // Set to "false" to run the HTTP server without the background worker.
   RUN_WORKER: z.enum(["true", "false"]).default("true"),
   // Proxies in front of the API whose X-Forwarded-For is trusted for the client's address. 0 by
@@ -27,14 +27,20 @@ const schema = z.object({
   // A header your edge proxy sets to the visitor's address and visitors cannot set themselves,
   // e.g. cf-connecting-ip behind Cloudflare or x-real-ip from nginx. Sign-in rate limits use it.
   CLIENT_IP_HEADER: z.string().regex(/^[a-z0-9-]+$/i).optional(),
+  // Who may create an account: anyone ("open"), or nobody once the first account exists ("closed").
+  SIGN_UP: z.enum(["open", "closed"]).default("open"),
+  // Optional: an SMTP server (smtps://user:password@host:465) for password reset emails. Unset: reset
+  // links come from scripts/reset-password.ts.
+  SMTP_URL: z.string().url().optional(),
+  MAIL_FROM: z.string().min(3).default("OpenReach <openreach@localhost>"),
   // Lead searches per user: how many may run at once, and the most Maps calls one search may make.
   LEAD_SEARCH_MAX_ACTIVE_PER_USER: z.coerce.number().int().min(1).max(100).default(2),
   LEAD_SEARCH_MAX_CALLS: z.coerce.number().int().min(1).max(100_000).default(500),
 
-  // Optional: free tools on the public website, run with the site's own YepAPI key (services/public-tools.ts).
+  // Optional: free tools on the public website, run with the site's own HybridAPI key (services/public-tools.ts).
   // Unset: off. Spending stops at the monthly budget and, each day, at the daily one; each visitor
   // gets PUBLIC_TOOLS_PER_DAY runs a day.
-  PUBLIC_TOOLS_YEPAPI_KEY: z.string().min(10).optional(),
+  PUBLIC_TOOLS_HYBRIDAPI_KEY: z.string().min(10).optional(),
   PUBLIC_TOOLS_MONTHLY_USD: z.coerce.number().min(0).default(30),
   PUBLIC_TOOLS_DAILY_USD: z.coerce.number().min(0).default(2),
   PUBLIC_TOOLS_PER_DAY: z.coerce.number().int().min(1).max(1000).default(5),
@@ -53,7 +59,15 @@ const schema = z.object({
   COMMUNITY_API_BASE_URL: z.string().url().optional(),
 });
 
-const parsed = schema.safeParse(process.env);
+// HybridAPI was called YepAPI until December 2026; settings saved under the old names still count.
+const RENAMED = { HYBRIDAPI_BASE_URL: "YEPAPI_BASE_URL", PUBLIC_TOOLS_HYBRIDAPI_KEY: "PUBLIC_TOOLS_YEPAPI_KEY" };
+export function withOldNames(source: Record<string, string | undefined>) {
+  const result = { ...source };
+  for (const [name, old] of Object.entries(RENAMED)) result[name] ??= source[old];
+  return result;
+}
+
+const parsed = schema.safeParse(withOldNames(process.env));
 if (!parsed.success) {
   const lines = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
   console.error(`Invalid environment:\n${lines.join("\n")}\nSee .env.example.`);

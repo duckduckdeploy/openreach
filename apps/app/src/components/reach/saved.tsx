@@ -1,15 +1,17 @@
 "use client";
 
 import { type Creator, type Lead, PIPELINE, PIPELINE_LABELS, PLATFORM_IDS, PLATFORMS, type PipelineStatus } from "@openreach/shared";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Mail, RefreshCw, StickyNote, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog, SidePanel } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
-import { ExportButton } from "@/components/research/lookup-ui";
+import { ExportButton, MoreRows } from "@/components/research/lookup-ui";
 import { Button, Card, CardHeader, EmptyState, ErrorNote, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
 import { api, dateOnly } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
+import { fetchAll, inChunks } from "@/lib/pages";
+import { type PriceRange, priceRange, useDryRun } from "@/lib/price";
 import { StatusSelect } from "./bits";
 import { creatorColumns, creatorCsv } from "./creators";
 import { leadColumns, leadCsv } from "./leads";
@@ -45,10 +47,15 @@ function NotesPanel({ row, title, onClose, onSave, saving }: { row: Row<unknown>
 
 function useSavedList<T>(project: Project, kind: "creators" | "leads", query: Record<string, string | undefined>) {
   const queryClient = useQueryClient();
-  const key = [kind, project.id, query];
-  const list = useQuery({
-    queryKey: key,
-    queryFn: () => api<{ total: number } & Record<string, Row<T>[] | number>>(`/projects/${project.id}/${kind}`, { query: { ...query, limit: 1000 } }),
+  const path = `/projects/${project.id}/${kind}`;
+  const list = useInfiniteQuery({
+    queryKey: [kind, project.id, query],
+    queryFn: ({ pageParam }) => api<{ total: number } & Record<string, Row<T>[] | number>>(path, { query: { ...query, limit: 1000, offset: pageParam } }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + (page[kind] as Row<T>[]).length, 0);
+      return (last[kind] as Row<T>[]).length && loaded < last.total ? loaded : undefined;
+    },
     placeholderData: keepPreviousData,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: [kind, project.id] });
@@ -57,15 +64,15 @@ function useSavedList<T>(project: Project, kind: "creators" | "leads", query: Re
     onSuccess: refresh,
   });
   const bulk = useMutation({
-    mutationFn: (body: { ids: string[]; status?: PipelineStatus; addTags?: string[] }) => api(`/projects/${project.id}/${kind}/bulk`, { method: "POST", body }),
+    mutationFn: (body: { ids: string[]; status?: PipelineStatus; addTags?: string[] }) => inChunks(body.ids, (ids) => api(`${path}/bulk`, { method: "POST", body: { ...body, ids } })),
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: (ids: string[]) => api(`/projects/${project.id}/${kind}/delete`, { method: "POST", body: { ids } }),
+    mutationFn: (all: string[]) => inChunks(all, (ids) => api(`${path}/delete`, { method: "POST", body: { ids } })),
     onSuccess: refresh,
   });
-  const rows = (list.data?.[kind] as Row<T>[] | undefined) ?? [];
-  return { list, rows, total: list.data?.total ?? 0, patch, bulk, remove, refresh };
+  const rows = list.data?.pages.flatMap((page) => page[kind] as Row<T>[]) ?? [];
+  return { list, rows, total: list.data?.pages[0]?.total ?? 0, all: () => fetchAll<Row<T>>(path, kind, query), patch, bulk, remove, refresh };
 }
 
 function BulkBar({ count, onStatus, onTag, onDelete, pending, children }: { count: number; onStatus: (status: PipelineStatus) => void; onTag: (tags: string[]) => void; onDelete: () => void; pending: boolean; children?: React.ReactNode }) {
@@ -147,7 +154,9 @@ export function SavedCreators({ project }: { project: Project }) {
     onSuccess: saved.refresh,
   });
 
-  const ids = [...selected];
+  // Only rows on screen: a selection hidden by a filter must not be changed or removed.
+  const ids = saved.rows.filter((r) => selected.has(r.id)).map((r) => r.id);
+  const analysePrice = useDryRun<PriceRange>(ids.length ? { path: `/projects/${project.id}/creators/analyse`, body: { ids: ids.slice(0, 25) } } : null);
   const merged = saved.rows.map((r) => ({ ...r.data, _row: r }));
   const columns: Column<(typeof merged)[number]>[] = [
     ...creatorColumns().map((c) => c as unknown as Column<(typeof merged)[number]>),
@@ -179,12 +188,12 @@ export function SavedCreators({ project }: { project: Project }) {
                 </Select>
               }
             />
-            <ExportButton filename={`${project.name}-creators.csv`} rows={() => saved.rows.map((r) => ({ ...creatorCsv([r.data])[0], status: PIPELINE_LABELS[r.status], notes: r.notes, tags: r.tags.join("; ") }))} />
+            <ExportButton filename={`${project.name}-creators.csv`} rows={async () => (await saved.all()).map((r) => ({ ...creatorCsv([r.data])[0], status: PIPELINE_LABELS[r.status], notes: r.notes, tags: r.tags.join("; ") }))} />
           </div>
         }
       />
       <BulkBar
-        count={selected.size}
+        count={ids.length}
         pending={saved.bulk.isPending}
         onStatus={(s) => saved.bulk.mutate({ ids, status: s })}
         onTag={(tags) => saved.bulk.mutate({ ids, addTags: tags })}
@@ -192,6 +201,7 @@ export function SavedCreators({ project }: { project: Project }) {
       >
         <Button size="sm" loading={analyse.isPending} onClick={() => analyse.mutate(ids.slice(0, 25))} title="Fresh followers, views, engagement and contacts">
           <RefreshCw className="size-3.5" aria-hidden /> Re-analyse {Math.min(25, ids.length)}
+          {analysePrice.estimate && ` · ${priceRange(analysePrice.estimate)}`}
         </Button>
       </BulkBar>
       <ErrorNote error={saved.list.error ?? saved.patch.error ?? saved.bulk.error ?? analyse.error} />
@@ -211,6 +221,7 @@ export function SavedCreators({ project }: { project: Project }) {
           empty="No saved creators match."
         />
       )}
+      <MoreRows shown={saved.rows.length} total={saved.total} loading={saved.list.isFetchingNextPage} onMore={() => void saved.list.fetchNextPage()} />
       <NotesPanel
         row={notesFor}
         title={notesFor ? (notesFor.data.name ?? notesFor.data.handle) : ""}
@@ -221,7 +232,7 @@ export function SavedCreators({ project }: { project: Project }) {
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={`Remove ${selected.size} creators?`}
+        title={`Remove ${ids.length} creators?`}
         confirmLabel="Remove"
         danger
         pending={saved.remove.isPending}
@@ -241,6 +252,8 @@ export function SavedCreators({ project }: { project: Project }) {
   );
 }
 
+const withEmails = (r: Row<Lead>): Lead => ({ ...r.data, emails: r.emails?.length ? r.emails : r.data.emails });
+
 /** The project's lead list: businesses saved by hand or by lead searches. */
 export function SavedLeads({ project, searchId }: { project: Project; searchId?: string }) {
   const [status, setStatus] = useState("");
@@ -255,8 +268,10 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
     onSuccess: saved.refresh,
   });
 
-  const ids = [...selected];
-  const merged = saved.rows.map((r) => ({ ...r.data, emails: r.emails?.length ? r.emails : r.data.emails, _row: r }));
+  // Only rows on screen: a selection hidden by a filter must not be changed or removed.
+  const ids = saved.rows.filter((r) => selected.has(r.id)).map((r) => r.id);
+  const emailPrice = useDryRun<PriceRange>(ids.length ? { path: `/projects/${project.id}/leads/emails`, body: { ids: ids.slice(0, 100), method: "website" } } : null);
+  const merged = saved.rows.map((r) => ({ ...withEmails(r), _row: r }));
   const columns: Column<(typeof merged)[number]>[] = [
     ...leadColumns().map((c) => c as unknown as Column<(typeof merged)[number]>),
     ...workColumns<Lead>(
@@ -284,21 +299,22 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
                 </Select>
               }
             />
-            <ExportButton filename={`${project.name}-leads.csv`} rows={() => merged.map((r) => ({ ...leadCsv([r])[0], status: PIPELINE_LABELS[r._row.status], notes: r._row.notes, tags: r._row.tags.join("; ") }))} />
+            <ExportButton filename={`${project.name}-leads.csv`} rows={async () => (await saved.all()).map((r) => ({ ...leadCsv([withEmails(r)])[0], status: PIPELINE_LABELS[r.status], notes: r.notes, tags: r.tags.join("; ") }))} />
           </div>
         }
       />
       <BulkBar
-        count={selected.size}
+        count={ids.length}
         pending={saved.bulk.isPending}
         onStatus={(s) => saved.bulk.mutate({ ids, status: s })}
         onTag={(tags) => saved.bulk.mutate({ ids, addTags: tags })}
         onDelete={() => setConfirmDelete(true)}
       >
-        <Button size="sm" loading={emails.isPending} onClick={() => emails.mutate(ids.slice(0, 100))} title="Reads each selected business's homepage for a contact email">
+        <Button size="sm" loading={emails.isPending} disabled={emailPrice.estimate?.max === 0} onClick={() => emails.mutate(ids.slice(0, 100))} title="Reads each selected business's homepage for a contact email. Leads without a website, or with an email already, are skipped.">
           <Mail className="size-3.5" aria-hidden /> Find emails
+          {emailPrice.estimate && (emailPrice.estimate.max === 0 ? " · none to look up" : ` · ${priceRange(emailPrice.estimate)}`)}
         </Button>
-        {emails.data && <span className="text-muted">Found emails for {emails.data.withEmails} of {emails.data.checked} with a website.</span>}
+        {emails.data && <span className="text-muted">Found emails for {emails.data.withEmails} of {emails.data.checked} checked.</span>}
       </BulkBar>
       <ErrorNote error={saved.list.error ?? saved.patch.error ?? saved.bulk.error ?? emails.error} />
       {saved.list.isPending ? (
@@ -310,6 +326,7 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
       ) : (
         <DataTable rows={merged} columns={columns} rowKey={(r) => r._row.id} caption="Leads" selection={{ selected, onChange: setSelected, label: (r) => r.name }} empty="No leads match." />
       )}
+      <MoreRows shown={saved.rows.length} total={saved.total} loading={saved.list.isFetchingNextPage} onMore={() => void saved.list.fetchNextPage()} />
       <NotesPanel
         row={notesFor}
         title={notesFor?.data.name ?? ""}
@@ -320,7 +337,7 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={`Remove ${selected.size} leads?`}
+        title={`Remove ${ids.length} leads?`}
         confirmLabel="Remove"
         danger
         pending={saved.remove.isPending}

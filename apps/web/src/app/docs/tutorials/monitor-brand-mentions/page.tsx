@@ -12,7 +12,7 @@ export default function MonitorMentionsPage() {
   return (
     <DocArticle slug={slug} brands={['reddit', 'ycombinator', 'github', 'stackoverflow', 'quora']}>
       <p>
-        You will set up a brand monitor that checks your communities every day, then work through the feed: reply where it helps, mark what you have
+        You will set up a brand monitor that checks your communities every week, then work through the feed: reply where it helps, mark what you have
         done, ignore the rest.
       </p>
 
@@ -27,7 +27,8 @@ export default function MonitorMentionsPage() {
         <Step title="Create the monitor">
           <p>
             Open <Ui>Brand mentions</Ui> and press <Ui>Create a brand monitor</Ui>. The default communities cover Reddit, Hacker News, GitHub, Stack
-            Overflow, Quora, X, LinkedIn, Product Hunt, review sites and more; add or remove any. Pick daily or weekly.
+            Overflow, Quora, X, LinkedIn, Product Hunt, review sites and more; add or remove any. It checks weekly unless you pick another schedule; daily costs about
+            seven times as much a month.
           </p>
           <p>The first run starts at once and looks back a few weeks. After that, each run reads only what is new.</p>
         </Step>

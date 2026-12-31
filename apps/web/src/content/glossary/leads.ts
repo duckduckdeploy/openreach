@@ -136,7 +136,7 @@ export const terms: GlossaryTerm[] = [
       'Sources include the business’s own website, public directories and email-finder services.',
     ],
     why: ['A lead without a contact or without the facts needed to qualify it cannot be worked. Enrichment turns a raw list into one sales can use.'],
-    openreach: { body: 'For businesses with their own website, OpenReach can read the homepage for a published contact email, or ask an email directory for people at that domain.', ...localLeads },
+    openreach: { body: 'For businesses with their own website, OpenReach can read the homepage for a published contact email.', ...localLeads },
     related: ['data-enrichment', 'email-finder', 'firmographics', 'technographics', 'lead-list'],
   },
   {

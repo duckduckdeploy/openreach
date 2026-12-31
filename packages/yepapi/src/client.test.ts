@@ -39,7 +39,7 @@ describe('request construction', () => {
     });
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
-      url: 'https://api.yepapi.com/v1/serp/google',
+      url: 'https://api.hybridapi.com/v1/serp/google',
       method: 'POST',
       headers: { 'x-api-key': KEY, 'Content-Type': 'application/json' },
     });
@@ -137,7 +137,7 @@ describe('request construction', () => {
     const { fetch, requests } = fakeFetch(reply(200, [{ id: 'openai/gpt-4o-mini' }]));
     const yep = createYepApi({ apiKey: KEY, fetch });
     const res = await yep.ai.models();
-    expect(requests[0]).toMatchObject({ url: 'https://api.yepapi.com/v1/ai/models', method: 'GET' });
+    expect(requests[0]).toMatchObject({ url: 'https://api.hybridapi.com/v1/ai/models', method: 'GET' });
     expect(requests[0]?.headers['x-api-key']).toBe(KEY);
     expect(requests[0]?.body).toBeUndefined();
     expect(res.data).toEqual([{ id: 'openai/gpt-4o-mini' }]);
@@ -256,7 +256,7 @@ describe('error mapping', () => {
     });
   });
 
-  it('does not treat a bare 403 without a YepAPI envelope as a frozen account', async () => {
+  it('does not treat a bare 403 without a HybridAPI envelope as a frozen account', async () => {
     const { fetch } = fakeFetch({ status: 403, text: '<html>Attention Required! | Cloudflare</html>' });
     const yep = createYepApi({ apiKey: KEY, fetch, maxRetries: 0 });
     const error = await rejection(yep.domain.whois({ domain: 'a.com' }));
@@ -520,7 +520,7 @@ describe('searchLocations', () => {
     );
     const res = await searchLocations('austin', 'US', fetch);
     expect(requests[0]).toMatchObject({
-      url: 'https://docs.yepapi.com/api/locations?q=austin&country=US',
+      url: 'https://docs.hybridapi.com/api/locations?q=austin&country=US',
       method: 'GET',
     });
     expect(requests[0]?.headers['x-api-key']).toBeUndefined();

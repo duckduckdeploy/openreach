@@ -14,7 +14,7 @@ export type Market = {
   country: string;
   language: string;
   /**
-   * A city, state or region inside the country, for the lookups YepAPI serves below country level:
+   * A city, state or region inside the country, for the lookups HybridAPI serves below country level:
    * keyword volume, live Google results and autocomplete. Everything else stays country-level.
    */
   area?: Area;
@@ -162,7 +162,7 @@ export const toolLinks = {
 
 /**
  * The location fields of a lookup's input. `area`: the city or state when one is chosen, for the
- * lookups YepAPI serves below country level (live results, autocomplete).
+ * lookups HybridAPI serves below country level (live results, autocomplete).
  */
 export const lookupMarket = (market: Market, { area = false }: { area?: boolean } = {}) => ({
   locationCode: area && market.area ? market.area.code : market.locationCode,

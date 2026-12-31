@@ -13,11 +13,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
+    "@types/node": "^26",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.4",
-    "@types/node": "^26"
+    "vitest": "^5.0.4"
   },
   "dependencies": {
+    "re2js": "^2.13.1",
     "zod": "^4.6.7"
   }
 }

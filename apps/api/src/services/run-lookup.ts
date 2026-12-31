@@ -1,8 +1,8 @@
 import { AppError, notFound, parse } from "../lib/errors";
-import { cached, getYep } from "../lib/yep";
+import { cached, freeResult, getYep } from "../lib/yep";
 import { type Estimate, lookupByName, type Market } from "./lookups";
 
-export type LookupOptions = { refresh?: boolean; dryRun?: boolean; maxCostUsd?: number };
+export type LookupOptions = { refresh?: boolean; dryRun?: boolean; cachedOnly?: boolean; maxCostUsd?: number };
 
 /**
  * Refuses a lookup whose worst-case price is above the ceiling. Lookups with no upper price
@@ -32,6 +32,11 @@ export async function runLookup(userId: string, project: Market, name: string, r
 
   // The project's market is part of the cache key because it fills in omitted location fields.
   const cacheParams = { input, market: [project.locationCode, project.country, project.language] };
+  // Free lookups have nothing to ask about, so they run either way.
+  if (options.cachedOnly && estimate.max !== 0) {
+    const free = await freeResult(userId, name, cacheParams);
+    return free ? { name, estimate, ...free } : { name, estimate, notCached: true as const };
+  }
   const result = await cached(userId, name, cacheParams, lookup.ttl, options.refresh ?? false, async () => {
     // Checked only when the lookup is about to pay: a cached answer is free under any ceiling.
     assertWithinCeiling(estimate, options.maxCostUsd);

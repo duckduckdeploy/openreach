@@ -9,9 +9,21 @@ import { Button, cx, Input, Select, WithIcon } from "@/components/ui";
 import { api } from "@/lib/api";
 import { COUNTRIES } from "@/lib/countries";
 import type { Project } from "@/lib/hooks";
+import { askFor } from "@/lib/intent";
+import { priceRange, useLookupPrice } from "@/lib/price";
 import { LANGUAGES, type Market, marketFor, marketFromParams, marketParams, projectMarket, saveMarketCookie } from "@/lib/scope";
 
 type ParamValue = string | number | boolean | null | undefined;
+type Patch = Record<string, ParamValue>;
+
+function patched(params: Iterable<[string, string]>, patch: Patch) {
+  const next = new URLSearchParams([...params]);
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined || value === null || value === "" || value === false) next.delete(key);
+    else next.set(key, value === true ? "1" : String(value));
+  }
+  return next;
+}
 
 /**
  * Moves a research page to another view by changing its URL. The URL is the whole view: every
@@ -22,14 +34,9 @@ export function useToolNav() {
   const router = useRouter();
   const pathname = usePathname();
   return useCallback(
-    (patch: Record<string, ParamValue>, { replace = false, reset = false }: { replace?: boolean; reset?: boolean } = {}) => {
+    (patch: Patch, { replace = false, reset = false }: { replace?: boolean; reset?: boolean } = {}) => {
       // reset: start from the market only, dropping the previous view's filters and tabs.
-      const next = new URLSearchParams();
-      for (const [key, value] of params.entries()) if (!reset || ["country", "lang", "loc"].includes(key)) next.set(key, value);
-      for (const [key, value] of Object.entries(patch)) {
-        if (value === undefined || value === null || value === "" || value === false) next.delete(key);
-        else next.set(key, value === true ? "1" : String(value));
-      }
+      const next = patched([...params.entries()].filter(([key]) => !reset || ["country", "lang", "loc"].includes(key)), patch);
       const query = next.toString();
       const href = `${pathname}${query ? `?${query}` : ""}`;
       if (replace) router.replace(href, { scroll: false });
@@ -37,6 +44,34 @@ export function useToolNav() {
     },
     [params, router, pathname],
   );
+}
+
+export type Draft = ReturnType<typeof useDraft>;
+
+/**
+ * Settings of a paid search, held back until the user presses its button: the page searches for what is
+ * in the URL, so putting each change there at once would pay for every click on the way. `view` is the
+ * URL with the changes, for the controls and the price. A new URL (a search, the back button) drops them;
+ * filters (`rules`) are free and go to the URL directly, so they do not.
+ */
+export function useDraft() {
+  const params = useSearchParams();
+  const nav = useToolNav();
+  const pathname = usePathname();
+  const applied = patched(params.entries(), { rules: null }).toString();
+  const [state, setState] = useState<{ applied: string; patch: Patch }>({ applied, patch: {} });
+  const patch = state.applied === applied ? state.patch : {};
+  const view = patched(params.entries(), patch);
+  return {
+    view,
+    changed: patched(view.entries(), { rules: null }).toString() !== applied,
+    set: (next: Patch) => setState({ applied, patch: { ...patch, ...next } }),
+    /** Runs the search: the one navigation that may pay. */
+    search: (next: Patch) => {
+      askFor(`${pathname}?${patched(params.entries(), { ...patch, ...next })}`);
+      nav({ ...patch, ...next });
+    },
+  };
 }
 
 /** Text in a field that follows the URL: typing changes it; a link or the back button resets it. */
@@ -50,10 +85,11 @@ export function useUrlText(value: string) {
   return [text, setText] as const;
 }
 
-/** The market a research page shows: the one in its URL, else the project's. */
-export function useMarket(project: Pick<Project, "locationCode" | "locationName" | "country" | "language">): Market {
+/** The market a research page shows: the one in its URL (or a draft of it), else the project's. */
+export function useMarket(project: Pick<Project, "locationCode" | "locationName" | "country" | "language">, draft?: Draft): Market {
   const params = useSearchParams();
-  const fromUrl = useMemo(() => marketFromParams(params), [params]);
+  const text = (draft?.view ?? params).toString();
+  const fromUrl = useMemo(() => marketFromParams(new URLSearchParams(text)), [text]);
   const area = useAreaName(fromUrl?.area?.code);
   return useMemo(() => {
     const market = fromUrl ?? projectMarket(project);
@@ -72,23 +108,17 @@ function useAreaName(code: number | undefined) {
   return query.data?.find((row) => row.code === code)?.name;
 }
 
-/** Changes the market of the view and remembers it for the other tools. */
-export function useChangeMarket() {
-  const nav = useToolNav();
-  return useCallback(
-    (market: Market) => {
-      saveMarketCookie(market);
-      nav({ ...marketParams(market), loc: market.area?.code ?? null });
-    },
-    [nav],
-  );
+/** Changes the market of the next search and remembers it for the other tools. */
+export function changeMarket(draft: Draft, market: Market) {
+  saveMarketCookie(market);
+  draft.set({ ...marketParams(market), loc: market.area?.code ?? null });
 }
 
 const field = "h-11 text-[14px]";
 
 /**
  * Country, city or state (where the page uses one) and language, side by side. Choosing one
- * reloads the view in that market and saves it as the preference other tools start from.
+ * sets the market of the next search and saves it as the preference other tools start from.
  */
 export function MarketFields({ market, onChange, areas }: { market: Market; onChange: (market: Market) => void; areas?: boolean }) {
   return (
@@ -148,6 +178,16 @@ export function MarketFields({ market, onChange, areas }: { market: Market; onCh
   );
 }
 
+function SearchPrice({ scopeId, name, input, text, note }: { scopeId: string; name: string; input: (text: string) => object | null; text: string; note?: string }) {
+  const price = useLookupPrice(scopeId, name, input(text));
+  return (
+    <span className="ml-auto text-[13px] text-muted" role="status">
+      {note && <span className="mr-3">{note}</span>}
+      {price.checking ? "Checking price…" : price.estimate ? <span title="Paid from your HybridAPI credits. Repeating a recent search is free.">Costs {priceRange(price.estimate)}</span> : null}
+    </span>
+  );
+}
+
 /**
  * The one row every research tool starts from: what to look up, then the market, then the button.
  * Submitting puts the search in the URL; the page runs everything for it from there.
@@ -165,6 +205,8 @@ export function SearchBar({
   extra,
   button = "Analyse",
   pending,
+  price,
+  changed,
   children,
   inputProps,
 }: {
@@ -185,6 +227,10 @@ export function SearchBar({
   extra?: ReactNode;
   button?: string;
   pending?: boolean;
+  /** The lookup this search pays for, given the text typed so far, or null when there is nothing to price. */
+  price?: { scopeId: string; name: string; input: (text: string) => object | null };
+  /** Settings were changed since the results on screen. */
+  changed?: boolean;
   /** A second line under the row: settings and notes. */
   children?: ReactNode;
   inputProps?: Partial<React.InputHTMLAttributes<HTMLInputElement>>;
@@ -222,7 +268,12 @@ export function SearchBar({
           {button}
         </Button>
       </div>
-      {children && <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 px-1">{children}</div>}
+      {(children || price) && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 px-1">
+          {children}
+          {price && trimmed && <SearchPrice {...price} text={trimmed} note={changed && value ? `Settings changed: press ${button} to search again.` : undefined} />}
+        </div>
+      )}
     </form>
   );
 }

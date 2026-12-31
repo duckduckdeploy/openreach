@@ -10,7 +10,7 @@ const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], var
 
 export const metadata: Metadata = {
   title: { default: "OpenReach", template: "%s · OpenReach" },
-  description: "Open-source customer and influencer finder. Bring your own YepAPI key.",
+  description: "Open-source customer and influencer finder. Bring your own HybridAPI key.",
   robots: { index: false, follow: false },
 };
 

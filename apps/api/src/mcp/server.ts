@@ -6,7 +6,7 @@ import { z } from "zod";
 import { resolveUser } from "../lib/context";
 import { leadSearchInput } from "../services/lead-search";
 import { lookups } from "../services/lookups";
-import { monitorInput } from "../services/monitors";
+import { monitorInput, monitorPatch } from "../services/monitors";
 import { issuer, SCOPE } from "../services/oauth";
 
 type Json = Record<string, unknown>;
@@ -19,7 +19,7 @@ const projectId = z.string().uuid().optional().describe("Project ID from list_pr
 const maxCost = z
   .number()
   .positive()
-  .describe("Spending ceiling in USD for this call, agreed with the user. The call is refused if its worst-case price is higher. Spend comes from the user's own YepAPI balance.");
+  .describe("Spending ceiling in USD for this call, agreed with the user. The call is refused if its worst-case price is higher. Spend comes from the user's own HybridAPI balance.");
 const dryRun = z.boolean().optional().describe("Return the price estimate only. Spends nothing.");
 
 const COORDINATE_KEY = /^(lat|lng|latitude|longitude)$/;
@@ -89,7 +89,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
     { name: "openreach", version: "0.1.0" },
     {
       instructions:
-        "OpenReach finds customers, leads and creators for the user's products: influencers on YouTube, TikTok and Instagram, businesses on Google Maps, brand mentions and people asking for help in communities. Paid tools spend the user's own YepAPI credits: state the price before you run them, pass max_cost_usd, and prefer dry_run to check a price. Results are cached, so repeating a lookup is free until the cache expires. Never contact anyone on the user's behalf: OpenReach finds and organises, the user reaches out. Start with list_projects.",
+        "OpenReach finds customers, leads and creators for the user's products: influencers on YouTube, TikTok and Instagram, businesses on Google Maps, brand mentions and people asking for help in communities. Paid tools spend the user's own HybridAPI credits: state the price before you run them, pass max_cost_usd, and prefer dry_run to check a price. Results are cached, so repeating a lookup is free until the cache expires. Never contact anyone on the user's behalf: OpenReach finds and organises, the user reaches out. Start with list_projects.",
     },
   );
 
@@ -121,11 +121,11 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   }
 
   // ── Account and projects ────────────────────────────────────────────────
-  tool("whoami", "The signed-in user and whether a YepAPI key is connected.", {}, () => rest("GET", "/me"), true);
-  tool("get_balance", "Remaining YepAPI balance for the user's key, whether auto top-up is on, and this month's paid calls, spend and monthly limit. Free.", {}, () => rest("GET", "/balance"), true);
+  tool("whoami", "The signed-in user and whether a HybridAPI key is connected.", {}, () => rest("GET", "/me"), true);
+  tool("get_balance", "Remaining HybridAPI balance for the user's key, whether auto top-up is on, and this month's paid calls, spend and monthly limit. Free.", {}, () => rest("GET", "/balance"), true);
   tool(
     "get_usage",
-    "What OpenReach has spent with the user's YepAPI key this month, by feature and by day, with the 10 latest calls. Free.",
+    "What OpenReach has spent with the user's HybridAPI key this month, by feature and by day, with the 10 latest calls. Free.",
     {},
     async () => {
       const usage = (await rest("GET", "/usage")) as Json;
@@ -247,7 +247,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
       status: z.enum(PIPELINE).optional(),
       tag: z.string().optional(),
       search: z.string().optional(),
-      website: z.enum(["yes", "no"]).optional().describe("Only leads with (yes) or without (no) a website"),
+      website: z.enum(["yes", "no"]).optional().describe("Only leads with (yes) or without (no) their own website; a Facebook page or Linktree doesn't count"),
       search_id: z.string().uuid().optional().describe("Only leads a given lead search found"),
       limit: z.number().int().min(1).max(1000).optional(),
     },
@@ -271,9 +271,9 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "find_saved_lead_emails",
-    "Find contact emails for up to 100 saved leads that have a website and store them on the leads. method=website reads the homepage ($0.01 each); method=directory asks a business-email directory ($0.03 each). Use dry_run for the price.",
-    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(100), method: z.enum(["website", "directory"]).optional(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
-    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/emails${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids, method: a.method }),
+    "Find contact emails for up to 100 saved leads that have a website and no email yet, and store them on the leads. Reads each homepage, $0.01 a lead. Use dry_run for the price.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(100), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/emails${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids }),
   );
   tool(
     "start_lead_search",
@@ -307,24 +307,24 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "create_monitor",
-    "Create a monitor that searches communities on a schedule. kind=brand finds pages naming the terms; kind=topic finds people asking about the terms (problems or categories), ranked by intent. Each run reads only pages newer than the last run. Use dry_run for the price of a run and of a month; run_now starts the first run.",
-    { project_id: projectId, ...monitorInput.shape, dry_run: dryRun, run_now: z.boolean().optional() },
+    "Create a monitor that searches communities on a schedule. kind=brand finds pages naming the terms; kind=topic finds people asking about the terms (problems or categories), ranked by intent. Each run reads only pages newer than the last run. Weekly unless schedule says otherwise; daily costs about seven times as much a month. Use dry_run for the price of a run and of a month; run_now starts the first run, which spends at most max_cost_usd.",
+    { project_id: projectId, ...monitorInput.shape, dry_run: dryRun, run_now: z.boolean().optional(), max_cost_usd: maxCost.optional() },
     async (a) => {
-      const { project_id, dry_run, run_now, ...body } = a;
-      return rest("POST", `/projects/${await resolveProject(project_id)}/monitors${query({ dryRun: dry_run ? 1 : undefined, run: run_now ? 1 : undefined })}`, body);
+      const { project_id, dry_run, run_now, max_cost_usd, ...body } = a;
+      return rest("POST", `/projects/${await resolveProject(project_id)}/monitors${query({ dryRun: dry_run ? 1 : undefined, run: run_now ? 1 : undefined, maxCostUsd: max_cost_usd })}`, body);
     },
   );
   tool(
     "update_monitor",
     "Change a monitor's terms, sources, schedule or AI scoring, or pause it (active: false). Free.",
-    { monitor_id: z.string().uuid(), ...monitorInput.omit({ kind: true }).partial().shape },
+    { monitor_id: z.string().uuid(), ...monitorPatch.shape },
     async ({ monitor_id, ...body }) => rest("PATCH", `/monitors/${monitor_id}`, body),
   );
   tool(
     "run_monitor",
-    "Run a monitor now, in the background. Paid at the price list_monitors shows per run; pass max_cost_usd. Check progress with get_monitor_run.",
-    { monitor_id: z.string().uuid(), max_cost_usd: maxCost.optional() },
-    async (a) => rest("POST", `/monitors/${a.monitor_id}/runs${query({ maxCostUsd: a.max_cost_usd })}`),
+    "Run a monitor now, in the background. Paid; use dry_run for the price and pass max_cost_usd. Check progress with get_monitor_run.",
+    { monitor_id: z.string().uuid(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/monitors/${a.monitor_id}/runs${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`),
   );
   tool("get_monitor_run", "A monitor run's status, searches done, pages found and added, spend and warnings. Free.", { run_id: z.string().uuid() }, async (a) => rest("GET", `/monitor-runs/${a.run_id}`), true);
   tool(

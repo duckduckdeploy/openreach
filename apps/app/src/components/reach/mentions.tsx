@@ -7,8 +7,8 @@ import { useSearchParams } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import { Segmented } from "@/components/kit";
 import { DataTable } from "@/components/research/data-table";
-import { ExportButton, RunPrompt, ViewErrors, ViewMeta } from "@/components/research/lookup-ui";
-import { SearchBar, useToolNav, useUrlText } from "@/components/research/search-bar";
+import { ExportButton, RunPrompt, ViewStatus, ViewMeta } from "@/components/research/lookup-ui";
+import { type Draft, SearchBar, useDraft, useUrlText } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, cx, Input } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
@@ -214,27 +214,34 @@ const DAYS = [
 
 type Days = (typeof DAYS)[number]["id"];
 
-/** Shared settings row of the community tools: sources and period, kept in the URL. */
-function SearchSettings({ defaults, days, extra }: { defaults: string[]; days: Days; extra?: ReactNode }) {
-  const params = useSearchParams();
-  const nav = useToolNav();
+const sourcesOf = (params: URLSearchParams, defaults: string[]) => (params.get("sources") ? list(params.get("sources")) : defaults);
+
+/** Shared settings row of the community tools: sources and period. They apply to the next search. */
+function SearchSettings({ draft, defaults, days, extra }: { draft: Draft; defaults: string[]; days: Days; extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const sources = params.get("sources") ? list(params.get("sources")) : defaults;
+  const sources = sourcesOf(draft.view, defaults);
   return (
     <>
-      <Segmented label="Period" value={DAYS.find((d) => d.id === params.get("days"))?.id ?? days} onChange={(value) => nav({ days: value === days ? null : value })} options={DAYS.map((d) => ({ ...d }))} />
+      <Segmented label="Period" value={DAYS.find((d) => d.id === draft.view.get("days"))?.id ?? days} onChange={(value) => draft.set({ days: value === days ? null : value })} options={DAYS.map((d) => ({ ...d }))} />
       {extra}
       <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open}>
         <Hash className="size-3.5" aria-hidden /> {sources.length} sources
       </Button>
       {open && (
-        <div className="w-full border-t border-line pt-3">
-          <SourcePicker value={sources} onChange={(ids) => nav({ sources: ids.sort().join(",") === [...defaults].sort().join(",") ? null : ids.join(",") }, { replace: true })} />
+        <div className="order-last w-full border-t border-line pt-3">
+          <SourcePicker value={sources} onChange={(ids) => draft.set({ sources: [...ids].sort().join(",") === [...defaults].sort().join(",") ? null : ids.join(",") })} />
         </div>
       )}
     </>
   );
 }
+
+/** Parts of a search that failed, so a short list is not taken for the whole answer. */
+const Warnings = ({ items }: { items: string[] }) => items.map((warning) => (
+  <p key={warning} className="border-b border-line px-4 py-2 text-[13px] text-warn">
+    {warning}
+  </p>
+));
 
 type SearchResult = { mentions: FeedItem[]; communities: Community[]; warnings: string[] };
 
@@ -245,7 +252,7 @@ function Results({ data, lookup, title, showIntent }: { data: SearchResult; look
     return needle ? data.mentions.filter((m) => `${m.title} ${m.snippet} ${m.community}`.toLowerCase().includes(needle)) : data.mentions;
   }, [data.mentions, filter]);
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader
           title={`${data.mentions.length} ${title}`}
@@ -257,11 +264,7 @@ function Results({ data, lookup, title, showIntent }: { data: SearchResult; look
             </div>
           }
         />
-        {data.warnings.map((warning) => (
-          <p key={warning} className="border-b border-line px-4 py-2 text-[13px] text-warn">
-            {warning}
-          </p>
-        ))}
+        <Warnings items={data.warnings} />
         {shown.length ? (
           <ul>
             {shown.map((item) => (
@@ -285,17 +288,19 @@ const daysOf = (params: URLSearchParams, fallback: number) => Number(params.get(
 /** Brand mentions: pages that name the brand, across the chosen communities. */
 export function BrandMentions({ project }: { project: Project }) {
   const params = useSearchParams();
-  const nav = useToolNav();
+  const draft = useDraft();
   const terms = list(params.get("q"));
-  const sources = params.get("sources") ? list(params.get("sources")) : DEFAULT_MENTION_SOURCES;
   const exclude = list(params.get("not"));
   const [excludeText, setExcludeText] = useUrlText(exclude.join(", "));
-  const lookup = useLookupQuery<SearchResult>(project.id, "brand_mentions", terms.length ? { terms: terms.slice(0, 5), excludes: exclude, sources, days: daysOf(params, 30) } : null);
+  const input = (names: string[], from: URLSearchParams) => (names.length ? { terms: names.slice(0, 5), excludes: exclude, sources: sourcesOf(from, DEFAULT_MENTION_SOURCES), days: daysOf(from, 30) } : null);
+  const lookup = useLookupQuery<SearchResult>(project.id, "brand_mentions", input(terms, params));
   return (
     <>
       <SearchBar
         value={terms.join(", ")}
-        onSearch={(q) => nav({ q, not: excludeText.trim() || null })}
+        onSearch={(q) => draft.search({ q, not: excludeText.trim() || null })}
+        price={{ scopeId: project.id, name: "brand_mentions", input: (text) => input(list(text), draft.view) }}
+        changed={draft.changed}
         label="Brand names"
         icon={Search}
         placeholder="Your brand, e.g. Acme, acme.io (up to 5, comma separated)"
@@ -303,14 +308,14 @@ export function BrandMentions({ project }: { project: Project }) {
         pending={lookup.loading}
         extra={<Input value={excludeText} onChange={(event) => setExcludeText(event.target.value)} placeholder="Leave out words, e.g. jobs" aria-label="Words to leave out" className="h-11 w-full text-[14px] sm:w-52" />}
       >
-        <SearchSettings defaults={DEFAULT_MENTION_SOURCES} days="30" />
+        <SearchSettings draft={draft} defaults={DEFAULT_MENTION_SOURCES} days="30" />
       </SearchBar>
       {!terms.length && (
         <RunPrompt title="Where people talk about your product">
           Reddit, Hacker News, GitHub, Stack Overflow, Quora, X, LinkedIn, Product Hunt, review sites and more. Only pages that actually name your brand are kept.
         </RunPrompt>
       )}
-      <ViewErrors lookups={[lookup]} />
+      <ViewStatus lookups={[lookup]} />
       {lookup.data && <Results data={lookup.data} lookup={lookup} title="mentions" />}
     </>
   );
@@ -319,18 +324,20 @@ export function BrandMentions({ project }: { project: Project }) {
 /** The customer finder: people asking for what you sell, ranked by intent. */
 export function CustomerFinder({ project }: { project: Project }) {
   const params = useSearchParams();
-  const nav = useToolNav();
+  const draft = useDraft();
   const problems = list(params.get("q"));
   const competitors = list(params.get("vs"));
-  const sources = params.get("sources") ? list(params.get("sources")) : DEFAULT_CONVERSATION_SOURCES;
-  const ai = params.get("ai") === "1";
   const [vsText, setVsText] = useUrlText(competitors.join(", "));
-  const lookup = useLookupQuery<SearchResult>(project.id, "find_conversations", problems.length ? { problems: problems.slice(0, 3), competitors: competitors.slice(0, 5), sources, days: daysOf(params, 365), aiScoring: ai } : null);
+  const input = (asked: string[], versus: string[], from: URLSearchParams) =>
+    asked.length ? { problems: asked.slice(0, 3), competitors: versus.slice(0, 5), sources: sourcesOf(from, DEFAULT_CONVERSATION_SOURCES), days: daysOf(from, 365), aiScoring: from.get("ai") === "1" } : null;
+  const lookup = useLookupQuery<SearchResult>(project.id, "find_conversations", input(problems, competitors, params));
   return (
     <>
       <SearchBar
         value={problems.join(", ")}
-        onSearch={(q) => nav({ q, vs: vsText.trim() || null })}
+        onSearch={(q) => draft.search({ q, vs: vsText.trim() || null })}
+        price={{ scopeId: project.id, name: "find_conversations", input: (text) => input(list(text), list(vsText), draft.view) }}
+        changed={draft.changed}
         label="Problems your product solves"
         icon={Users}
         placeholder="The problem in a buyer's words, e.g. crm for small business"
@@ -339,11 +346,12 @@ export function CustomerFinder({ project }: { project: Project }) {
         extra={<Input value={vsText} onChange={(event) => setVsText(event.target.value)} placeholder="Competitors, e.g. HubSpot" aria-label="Competitors" className="h-11 w-full text-[14px] sm:w-52" />}
       >
         <SearchSettings
+          draft={draft}
           defaults={DEFAULT_CONVERSATION_SOURCES}
           days="365"
           extra={
             <label className="inline-flex items-center gap-2 text-[13px] text-muted">
-              <input type="checkbox" className="size-3.5 accent-(--color-accent)" checked={ai} onChange={(event) => nav({ ai: event.target.checked })} />
+              <input type="checkbox" className="size-3.5 accent-(--color-accent)" checked={draft.view.get("ai") === "1"} onChange={(event) => draft.set({ ai: event.target.checked })} />
               AI check: drop posts that aren't real requests
             </label>
           }
@@ -354,7 +362,7 @@ export function CustomerFinder({ project }: { project: Project }) {
           Threads like “best tool for…”, “looking for…” and “alternative to…” across Reddit, Quora, Hacker News, Stack Overflow, Indie Hackers and more, scored by how ready the person is to buy.
         </RunPrompt>
       )}
-      <ViewErrors lookups={[lookup]} />
+      <ViewStatus lookups={[lookup]} />
       {lookup.data && <Results data={lookup.data} lookup={lookup} title="conversations" showIntent />}
     </>
   );
@@ -365,18 +373,20 @@ type SubredditResult = { subreddits: Community[]; threads: FeedItem[]; warnings:
 /** The subreddit finder: where a topic is discussed most. */
 export function SubredditFinder({ project }: { project: Project }) {
   const params = useSearchParams();
-  const nav = useToolNav();
+  const draft = useDraft();
   const topics = list(params.get("q"));
-  const lookup = useLookupQuery<SubredditResult>(project.id, "find_subreddits", topics.length ? { topics: topics.slice(0, 5) } : null);
+  const input = (asked: string[]) => (asked.length ? { topics: asked.slice(0, 5) } : null);
+  const lookup = useLookupQuery<SubredditResult>(project.id, "find_subreddits", input(topics));
   return (
     <>
-      <SearchBar value={topics.join(", ")} onSearch={(q) => nav({ q })} label="Topics" icon={Hash} placeholder="Topics your audience discusses, e.g. freelance invoicing, home espresso" button="Find subreddits" pending={lookup.loading} />
+      <SearchBar value={topics.join(", ")} onSearch={(q) => draft.search({ q })} price={{ scopeId: project.id, name: "find_subreddits", input: (text) => input(list(text)) }} label="Topics" icon={Hash} placeholder="Topics your audience discusses, e.g. freelance invoicing, home espresso" button="Find subreddits" pending={lookup.loading} />
       {!topics.length && <RunPrompt title="The best subreddits for your audience">Subreddits ranked by how often your topics come up, how many replies those threads get and how recent they are.</RunPrompt>}
-      <ViewErrors lookups={[lookup]} />
+      <ViewStatus lookups={[lookup]} />
       {lookup.data && (
         <div className="space-y-6">
           <Card>
             <CardHeader title={`${lookup.data.subreddits.length} subreddits`} description={<ViewMeta lookups={[lookup]} />} />
+            <Warnings items={lookup.data.warnings} />
             <CommunityTable rows={lookup.data.subreddits} empty="No subreddits found for these topics." />
           </Card>
           <Card>

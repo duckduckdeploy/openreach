@@ -23,6 +23,9 @@
       "esbuild",
       "sharp",
       "@tailwindcss/oxide"
-    ]
+    ],
+    "overrides": {
+      "vite@>=8.3.0 <8.3.7": "^8.3.7"
+    }
   }
 }

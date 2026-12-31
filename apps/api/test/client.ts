@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
 
 export const APP_ORIGIN = "http://localhost:3300";
-export const YEP_KEY = "yep_sk_test_0123456789";
+export const YEP_KEY = "ha_sk_test_0123456789";
 
 let app: Promise<FastifyInstance> | undefined;
 
@@ -84,7 +84,7 @@ export async function signUp(name = "Tester"): Promise<{ api: Client; cookie: st
   return { api, cookie, email, userId: me.user.id };
 }
 
-/** A signed-up user with a YepAPI key and one project in the US market. */
+/** A signed-up user with a HybridAPI key and one project in the US market. */
 export async function readyUser(project: Record<string, unknown> = {}) {
   const user = await signUp();
   await user.api.ok("PUT", "/settings/yepapi-key", { apiKey: YEP_KEY });

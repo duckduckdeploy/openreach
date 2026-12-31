@@ -202,7 +202,7 @@ export default function RedditAdvancedSearchPage() {
 
       <Callout tone="cost" title="What it costs">
         <p>
-          A community search is $0.01 per source and phrasing through Google, on your own YepAPI key.
+          A community search is $0.01 per source and phrasing through Google, on your own HybridAPI key.
         </p>
       </Callout>
     </DocArticle>

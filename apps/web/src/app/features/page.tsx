@@ -1,5 +1,5 @@
 import { CtaBand } from '@/components/cta-band';
-import { YepapiOffer } from '@/components/yepapi-offer';
+import { HybridapiOffer } from '@/components/hybridapi-offer';
 import { FeatureGrid } from '@/components/feature-grid';
 import { JsonLd } from '@/components/json-ld';
 import { SectionHeader, StatusNote } from '@/components/section';
@@ -10,7 +10,7 @@ import { breadcrumbList } from '@/lib/schema';
 export const metadata = pageMeta({
   title: 'Lead Generation Software Features',
   description:
-    'OpenReach features: an influencer CRM, lead generation across whole cities, brand mention alerts, social listening and a marketing MCP server.',
+    'OpenReach features: an influencer CRM, lead generation across whole cities, brand mention monitoring, social listening and a marketing MCP server.',
   path: '/features',
 });
 
@@ -42,7 +42,7 @@ export default function FeaturesPage() {
         </div>
       </section>
       <div className="mb-20 md:mb-28">
-        <YepapiOffer />
+        <HybridapiOffer />
       </div>
       <CtaBand />
     </>

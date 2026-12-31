@@ -1,7 +1,7 @@
 import type { GlossaryTerm } from './types';
 
 const monitor = { href: '/tools/brand-monitoring', label: 'Check your brand mentions' };
-const alerts = { href: '/features/brand-mention-alerts', label: 'See brand mention alerts' };
+const alerts = { href: '/features/brand-mention-alerts', label: 'See brand mention monitoring' };
 
 export const terms: GlossaryTerm[] = [
   {

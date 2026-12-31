@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { ButtonLink } from '@/components/button';
 import { CtaBand } from '@/components/cta-band';
 import { JsonLd } from '@/components/json-ld';
-import { YepapiOffer } from '@/components/yepapi-offer';
+import { HybridapiOffer } from '@/components/hybridapi-offer';
 import { ToolCards } from '@/components/tool-cards';
 import { TOOL_GROUPS, tools } from '@/content/tools';
 import { pageMeta } from '@/lib/metadata';
@@ -54,7 +54,7 @@ export default function ToolsPage() {
         </div>
       </section>
       <div className="mb-20 md:mb-28">
-        <YepapiOffer />
+        <HybridapiOffer />
       </div>
       <CtaBand />
     </>

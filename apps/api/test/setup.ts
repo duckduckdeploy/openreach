@@ -1,12 +1,12 @@
 /**
  * Runs before every integration test file, in that file's module context:
- *  - a fake YepAPI on a random port (src/testing/fake-yepapi.ts), which also answers for the free
+ *  - a fake HybridAPI on a random port (src/testing/fake-yepapi.ts), which also answers for the free
  *    community APIs (Hacker News, GitHub, Stack Exchange)
  *  - the environment the API validates at import time
  *  - `../src/db` replaced by two in-memory Postgres databases (PGlite), core and project data,
  *    each with its real migrations applied
  *  - `../src/jobs/queue` replaced by a recorder, so tests run job handlers themselves
- *  - YepAPI's keyless location lookup answered locally
+ *  - HybridAPI's keyless location lookup answered locally
  */
 import { fileURLToPath } from "node:url";
 import { LOCATIONS_URL } from "@openreach/yepapi";
@@ -22,7 +22,7 @@ Object.assign(process.env, {
   DATABASE_URL: "postgres://unused-in-tests",
   AUTH_SECRET: "test-secret-that-is-long-enough-for-better-auth",
   ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
-  YEPAPI_BASE_URL: fake.url,
+  HYBRIDAPI_BASE_URL: fake.url,
   APP_URL: "http://localhost:3300",
   API_URL: "http://localhost:4300",
   WEB_URL: "http://localhost:3301",
@@ -66,7 +66,7 @@ vi.mock("../src/jobs/queue", async () => {
   };
 });
 
-// A small slice of YepAPI's public location list, so no test reaches the network.
+// A small slice of HybridAPI's public location list, so no test reaches the network.
 const LOCATIONS = [
   { code: 2840, name: "United States", country: "US", type: "Country", serp: true, volume: true },
   { code: 2276, name: "Germany", country: "DE", type: "Country", serp: true, volume: true },

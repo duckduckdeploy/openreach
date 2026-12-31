@@ -19,6 +19,9 @@ const config: NextConfig = {
       },
     ];
   },
+  // A community search can take minutes and is paid for as it goes. The default of 30 seconds would show an
+  // error while the API keeps searching.
+  experimental: { proxyTimeout: 5 * 60_000 },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },

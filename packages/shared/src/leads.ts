@@ -59,8 +59,8 @@ export function websiteDomain(url: string | null | undefined): string | null {
   }
 }
 
-/** Hosts that are a profile on someone else's platform, not the business's own site. */
-const NOT_OWN_SITE = /(^|\.)(facebook\.com|instagram\.com|linktr\.ee|tiktok\.com|x\.com|twitter\.com|yelp\.com|business\.site|wa\.me|linkedin\.com|youtube\.com)$/;
+/** Hosts that are a profile on someone else's platform, not the business's own site. The API also runs this pattern in Postgres, so keep to syntax both understand. */
+export const NOT_OWN_SITE = /(^|\.)(facebook\.com|instagram\.com|linktr\.ee|tiktok\.com|x\.com|twitter\.com|yelp\.com|business\.site|wa\.me|linkedin\.com|youtube\.com)$/;
 
 export const hasOwnWebsite = (lead: Pick<Lead, "domain">) => Boolean(lead.domain && !NOT_OWN_SITE.test(lead.domain));
 

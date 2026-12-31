@@ -13,4 +13,13 @@ export const signIn = (email: string, password: string) =>
 export const signUp = (name: string, email: string, password: string) =>
   api("/auth/sign-up/email", { method: "POST", body: { name, email, password } });
 
+/** What this install offers on the sign-in pages. */
+export type SignInOptions = { signUp: boolean; resetByEmail: boolean };
+
+export const requestPasswordReset = (email: string) => api("/auth/request-password-reset", { method: "POST", body: { email } });
+
+export const resetPassword = (token: string, newPassword: string) => api("/auth/reset-password", { method: "POST", body: { token, newPassword } });
+
+export const deleteAccount = (password: string) => api("/auth/delete-user", { method: "POST", body: { password } });
+
 export const signOut = () => api("/auth/sign-out", { method: "POST", body: {} });

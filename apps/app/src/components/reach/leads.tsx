@@ -6,15 +6,19 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Segmented } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
-import { ExportButton, RunPrompt, ViewErrors, ViewMeta } from "@/components/research/lookup-ui";
-import { SearchBar, useChangeMarket, useMarket, useToolNav, useUrlText } from "@/components/research/search-bar";
+import { ExportButton, RunPrompt, ViewStatus, ViewMeta } from "@/components/research/lookup-ui";
+import { changeMarket, SearchBar, useDraft, useMarket, useToolNav, useUrlText } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, cx, ErrorNote, Input, WithIcon } from "@/components/ui";
 import type { Project } from "@/lib/hooks";
 import { useLookup, useLookupQuery } from "@/lib/lookup";
+import { priceRange, useLookupPrice } from "@/lib/price";
+import type { Market } from "@/lib/scope";
 import { Count, OutLink, SaveToProject } from "./bits";
 import { RulesBuilder, rulesFromParam, rulesToParam } from "./rules";
 
-type LeadResult = { query: string; location: string | null; pages: number; leads: Lead[] };
+type LeadResult = { query: string; location: string | null; pages: number; leads: Lead[]; warnings?: string[] };
+
+const pagesOf = (params: URLSearchParams) => Math.min(3, Math.max(1, Number(params.get("pages")) || 1));
 
 export function Rating({ rating, reviews }: { rating: number | null; reviews: number | null }) {
   if (rating == null) return <span className="text-faint">no rating</span>;
@@ -128,17 +132,18 @@ export function LeadFinder({ project }: { project: Project }) {
   const params = useSearchParams();
   const nav = useToolNav();
   const market = useMarket(project);
-  const changeMarket = useChangeMarket();
+  const draft = useDraft();
+  const nextMarket = useMarket(project, draft);
   const query = params.get("q")?.trim() ?? "";
   const where = params.get("where")?.trim() ?? "";
   const [whereText, setWhereText] = useUrlText(where);
-  const pages = Math.min(3, Math.max(1, Number(params.get("pages")) || 1));
   const rules = useMemo(() => rulesFromParam(params.get("rules")), [params]);
   const [showFilters, setShowFilters] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [emails, setEmails] = useState<Map<string, string[]>>(new Map());
 
-  const search = useLookupQuery<LeadResult>(project.id, "find_leads", query ? { query, location: where || undefined, pages, country: market.country, language: market.language } : null);
+  const input = (what: string, place: string, from: URLSearchParams, m: Market) => (what ? { query: what, location: place || undefined, pages: pagesOf(from), country: m.country, language: m.language } : null);
+  const search = useLookupQuery<LeadResult>(project.id, "find_leads", input(query, where, params, market));
   const findEmails = useLookup<{ results: { placeId: string; emails: string[] }[]; failed: string[] }>(project.id, "lead_emails");
 
   const all = useMemo(() => (search.data?.leads ?? []).map((l) => (emails.has(l.placeId) ? { ...l, emails: emails.get(l.placeId) } : l)), [search.data, emails]);
@@ -146,9 +151,11 @@ export function LeadFinder({ project }: { project: Project }) {
   const chosen = rows.filter((l) => selected.has(l.placeId));
   const withSite = (chosen.length ? chosen : rows).filter((l) => hasOwnWebsite(l) && !emails.has(l.placeId));
 
+  const emailInput = { leads: withSite.slice(0, 25).map((l) => ({ placeId: l.placeId, name: l.name, website: l.website, domain: l.domain })), method: "website" };
+  const emailPrice = useLookupPrice(project.id, "lead_emails", withSite.length ? emailInput : null);
+
   async function lookUpEmails() {
-    const batch = withSite.slice(0, 25).map((l) => ({ placeId: l.placeId, name: l.name, website: l.website, domain: l.domain }));
-    const result = await findEmails.runAsync({ leads: batch, method: "website" }).catch(() => null);
+    const result = await findEmails.runAsync(emailInput).catch(() => null);
     if (!result) return;
     setEmails((previous) => {
       const next = new Map(previous);
@@ -163,12 +170,14 @@ export function LeadFinder({ project }: { project: Project }) {
     <>
       <SearchBar
         value={query}
-        onSearch={(q) => nav({ q, where: whereText.trim() || null })}
+        onSearch={(q) => draft.search({ q, where: whereText.trim() || null })}
+        price={{ scopeId: project.id, name: "find_leads", input: (text) => input(text, whereText.trim(), draft.view, nextMarket) }}
+        changed={draft.changed}
         label="Type of business"
         icon={Search}
         placeholder="What to find, e.g. plumber, dentist, vegan restaurant"
-        market={market}
-        onMarket={changeMarket}
+        market={nextMarket}
+        onMarket={(next) => changeMarket(draft, next)}
         button="Find leads"
         pending={search.loading}
         extra={
@@ -177,7 +186,7 @@ export function LeadFinder({ project }: { project: Project }) {
           </WithIcon>
         }
       >
-        <Segmented label="Pages" value={String(pages)} onChange={(value) => nav({ pages: value === "1" ? null : value })} options={[1, 2, 3].map((n) => ({ id: String(n), label: `${n * 20} places` }))} />
+        <Segmented label="Pages" value={String(pagesOf(draft.view))} onChange={(value) => draft.set({ pages: value === "1" ? null : value })} options={[1, 2, 3].map((n) => ({ id: String(n), label: `${n * 20} places` }))} />
         <span className="text-xs text-muted">Google Maps returns up to 60 places per search. For a whole city or many places, use a lead search in a project.</span>
       </SearchBar>
 
@@ -186,7 +195,7 @@ export function LeadFinder({ project }: { project: Project }) {
           Search a type of business in a place, then filter: no website, few reviews, a low rating, a word in the name. Filters are free; save the list to a project or export it.
         </RunPrompt>
       )}
-      <ViewErrors lookups={[search]} />
+      <ViewStatus lookups={[search]} />
       {search.data && (
         <Card>
           <CardHeader
@@ -199,12 +208,18 @@ export function LeadFinder({ project }: { project: Project }) {
                 </Button>
                 <Button size="sm" loading={findEmails.isPending} disabled={!withSite.length} onClick={() => void lookUpEmails()} title="Reads each business's homepage for a contact email">
                   <Mail className="size-3.5" aria-hidden /> Find emails{withSite.length ? ` (${Math.min(25, withSite.length)})` : ""}
+                  {emailPrice.estimate && ` · ${priceRange(emailPrice.estimate)}`}
                 </Button>
                 <SaveToProject scopeId={project.id} kind="leads" rows={() => (chosen.length ? chosen : rows)} label={chosen.length ? `Save ${chosen.length}` : "Save all"} />
                 <ExportButton filename={`leads-${query}${where ? `-${where}` : ""}.csv`} rows={() => leadCsv(chosen.length ? chosen : rows)} />
               </div>
             }
           />
+          {search.data.warnings?.map((warning) => (
+            <p key={warning} className="border-b border-line px-4 py-2 text-[13px] text-warn">
+              {warning}
+            </p>
+          ))}
           {showFilters && (
             <div className="border-b border-line px-4 py-3">
               <LeadFilters rules={rules} onChange={setRules} />

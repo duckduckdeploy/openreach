@@ -8,7 +8,7 @@ import { useBalance } from "@/components/balance";
 import { ConfirmDialog } from "@/components/kit";
 import { Badge, Button, Card, CardHeader, ErrorNote, Field, Input, PageHeader, Spinner, Stat, Table } from "@/components/ui";
 import { api, dateTime, num, usd } from "@/lib/api";
-import type { Me } from "@/lib/auth";
+import { deleteAccount, type Me } from "@/lib/auth";
 import { useMe } from "@/lib/hooks";
 
 type Usage = {
@@ -67,8 +67,8 @@ function YepKeyCard({ settings }: { settings: Me["settings"] }) {
   return (
     <Card>
       <CardHeader
-        title="YepAPI key"
-        description="OpenReach runs every lookup with your own key. You pay YepAPI directly; OpenReach adds nothing."
+        title="HybridAPI key"
+        description="OpenReach runs every lookup with your own key. You pay HybridAPI directly; OpenReach adds nothing."
         action={settings.hasYepapiKey ? <Badge tone="pos">Connected</Badge> : <Badge tone="warn">Not set</Badge>}
       />
       <div className="space-y-4 p-4">
@@ -86,7 +86,7 @@ function YepKeyCard({ settings }: { settings: Me["settings"] }) {
         >
           <div className="min-w-64 flex-1">
             <Field label={settings.hasYepapiKey ? "Replace key" : "API key"}>
-              <Input value={value} onChange={(event) => setValue(event.target.value)} type="password" autoComplete="off" placeholder="yep_sk_…" required />
+              <Input value={value} onChange={(event) => setValue(event.target.value)} type="password" autoComplete="off" placeholder="ha_sk_…" required />
             </Field>
           </div>
           <Button type="submit" variant="primary" loading={save.isPending} disabled={!value.trim()}>
@@ -102,10 +102,10 @@ function YepKeyCard({ settings }: { settings: Me["settings"] }) {
         <div className="rounded-md border border-line bg-sunken px-3 py-2.5 text-xs leading-relaxed text-muted">
           <p className="font-semibold text-ink">No key yet? Start with $5 of free credit.</p>
           <p className="mt-1">
-            <a href="https://yepapi.com?ref=openreach" target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">
-              Sign up at YepAPI
+            <a href="https://www.hybridapi.com/?ref=openreach" target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">
+              Sign up at HybridAPI
             </a>
-            : for a limited time, new accounts get $5 in free credit, enough to try every tool. Copy the API key from your YepAPI dashboard and paste it above.
+            : for a limited time, new accounts get $5 in free credit, enough to try every tool. The optional AI check needs a first top-up there. Copy the API key from your HybridAPI dashboard and paste it above. HybridAPI was called YepAPI until December 2026: keys that start with yep_sk_ still work.
           </p>
         </div>
         <p className="text-xs text-muted">The key is encrypted at rest and never shown again.</p>
@@ -114,7 +114,7 @@ function YepKeyCard({ settings }: { settings: Me["settings"] }) {
         open={confirmRemove}
         onClose={() => setConfirmRemove(false)}
         onConfirm={() => remove.mutate()}
-        title="Remove your YepAPI key?"
+        title="Remove your HybridAPI key?"
         confirmLabel="Remove key"
         danger
         pending={remove.isPending}
@@ -184,7 +184,7 @@ function ApiKeysCard() {
 
   return (
     <Card>
-      <CardHeader title="OpenReach API keys" description="For the REST API and for connecting AI agents over MCP. Anything a key runs is billed to your YepAPI key." />
+      <CardHeader title="OpenReach API keys" description="For the REST API and for connecting AI agents over MCP. Anything a key runs is billed to your HybridAPI key." />
       <div className="space-y-4 p-4">
         <form
           className="flex flex-wrap items-end gap-2"
@@ -290,7 +290,7 @@ function UsageCard() {
     <Card>
       <CardHeader
         title="Usage this month"
-        description="What OpenReach has spent with your key, and what is left on your YepAPI account."
+        description="What OpenReach has spent with your key, and what is left on your HybridAPI account."
         action={
           <Button size="sm" onClick={() => void balance.refetch()} loading={balance.isFetching} disabled={balance.isPending && !balance.isFetching}>
             {!balance.isFetching && <RefreshCw className="size-3.5" aria-hidden />} Check balance
@@ -300,14 +300,14 @@ function UsageCard() {
       <div className="space-y-4 p-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat
-            label="YepAPI balance"
+            label="HybridAPI balance"
             value={usd(balance.data?.balanceUsd)}
             sub={
               balance.data?.available === false
-                ? "YepAPI does not report it here; see your YepAPI dashboard"
+                ? "HybridAPI does not report it here; see your HybridAPI dashboard"
                 : balance.data
-                  ? `Live from YepAPI, checked ${dateTime(balance.data.checkedAt)}${balance.data.autoTopup ? " · auto top-up on" : ""}`
-                  : "Live from YepAPI"
+                  ? `Live from HybridAPI, checked ${dateTime(balance.data.checkedAt)}${balance.data.autoTopup ? " · auto top-up on" : ""}`
+                  : "Live from HybridAPI"
             }
           />
           <Stat label="Spent" value={usd(total.costUsd)} />
@@ -442,6 +442,38 @@ function ConnectedAppsCard() {
   );
 }
 
+/** Deletes the account and everything in it, after the password. */
+function DeleteAccountCard() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const remove = useMutation({
+    mutationFn: () => deleteAccount(password),
+    // A full load, so nothing of the account stays in memory.
+    onSuccess: () => window.location.assign("/sign-in"),
+  });
+  const close = () => {
+    setOpen(false);
+    setPassword("");
+    remove.reset();
+  };
+  return (
+    <Card>
+      <CardHeader title="Delete account" description="Removes your account with its projects, lists, monitors, API keys and usage history. Export anything you want to keep first." />
+      <div className="p-4">
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          Delete account
+        </Button>
+      </div>
+      <ConfirmDialog open={open} onClose={close} onConfirm={() => remove.mutate()} title="Delete your account?" confirmLabel="Delete everything" danger pending={remove.isPending} error={remove.error}>
+        <p>All your projects and saved data are deleted at once. This cannot be undone. Your HybridAPI account is separate and stays.</p>
+        <Field label="Your password">
+          <Input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+        </Field>
+      </ConfirmDialog>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const me = useMe();
   if (!me.data) return <Spinner />;
@@ -455,6 +487,7 @@ export default function SettingsPage() {
         {me.data.links && <AgentCard links={me.data.links} />}
         <ConnectedAppsCard />
         <ApiKeysCard />
+        <DeleteAccountCard />
       </div>
     </>
   );

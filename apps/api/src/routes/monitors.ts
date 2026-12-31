@@ -9,10 +9,12 @@ import { notFound, parse, uuidParam } from "../lib/errors";
 import { rankCommunities } from "../lib/mention-search";
 import { firstRunAt } from "../lib/pool";
 import { getYep } from "../lib/yep";
-import { createMonitor, defaultSources, estimateMonitor, failMonitorRun, monitorInput, requireMonitor, startMonitorRun } from "../services/monitors";
+import { createMonitor, defaultSources, estimateMonitor, failMonitorRun, monitorInput, monitorPatch, requireMonitor, startMonitorRun } from "../services/monitors";
 import { assertWithinCeiling } from "../services/run-lookup";
 
 const mentionStatus = z.enum(MENTION_STATUSES);
+
+const ceilingOf = (raw: string | undefined) => parse(z.object({ maxCostUsd: z.coerce.number().positive().finite().optional() }), { maxCostUsd: raw || undefined }).maxCostUsd;
 
 async function requireRun(userId: string, runId: string) {
   const id = uuidParam(runId, "Run");
@@ -41,7 +43,7 @@ export async function monitorRoutes(app: FastifyInstance) {
           dataDb
             .select({ monitorId: schema.mentions.monitorId, total: sql<number>`count(*)::int`, unread: sql<number>`count(*) filter (where ${schema.mentions.status} = 'new')::int` })
             .from(schema.mentions)
-            .where(inArray(schema.mentions.monitorId, ids))
+            .where(and(inArray(schema.mentions.monitorId, ids), eq(schema.mentions.relevant, true)))
             .groupBy(schema.mentions.monitorId),
           dataDb
             .selectDistinctOn([schema.monitorRuns.monitorId])
@@ -61,18 +63,21 @@ export async function monitorRoutes(app: FastifyInstance) {
     };
   });
 
-  /** Creates a monitor. ?dryRun=1 returns the price of a run and of a month without saving. ?run=1 starts the first run right away. */
-  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; run?: string } }>("/projects/:projectId/monitors", async (request, reply) => {
+  /** Creates a monitor. ?dryRun=1 returns the price of a run and of a month without saving. ?run=1 starts the first run right away; ?maxCostUsd= then refuses one that costs more, before anything is saved. */
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; run?: string; maxCostUsd?: string } }>("/projects/:projectId/monitors", async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(monitorInput, request.body);
-    const draft = { ...input, sources: input.sources ?? defaultSources(input.kind), lastRunAt: null };
-    if (request.query.dryRun === "1") return { ok: true, data: { estimate: estimateMonitor(draft), dryRun: true } };
+    const draft = { ...input, sources: input.sources ?? defaultSources(input.kind), lastRunAt: null, searchedUntil: null };
+    const estimate = estimateMonitor(draft);
+    if (request.query.dryRun === "1") return { ok: true, data: { estimate, dryRun: true } };
+    const maxCostUsd = ceilingOf(request.query.maxCostUsd);
+    if (request.query.run === "1") assertWithinCeiling(estimate.run, maxCostUsd);
     const monitor = await createMonitor(project.id, input);
     let run = null;
     if (request.query.run === "1") {
       await getYep({ userId: user.id, projectId: project.id, feature: monitor.kind === "brand" ? "mentions" : "conversations" });
-      run = await startMonitorRun(monitor, user.id, "manual");
+      run = await startMonitorRun(monitor, user.id, "manual", maxCostUsd);
       const runId = run.id;
       await dispatch("monitor.run", { runId }, (message) => failMonitorRun(runId, message));
     }
@@ -89,14 +94,17 @@ export async function monitorRoutes(app: FastifyInstance) {
   app.patch<{ Params: { monitorId: string } }>("/monitors/:monitorId", async (request) => {
     const user = await requireUser(request);
     const { monitor } = await requireMonitor(user.id, request.params.monitorId);
-    const input = parse(monitorInput.omit({ kind: true }).partial(), request.body);
+    const input = parse(monitorPatch, request.body);
     const schedule = input.schedule ?? monitor.schedule;
     const active = input.active ?? monitor.active;
     // A changed schedule, or switching on, starts a fresh period; switching off clears it.
     const nextRunAt = !active ? null : input.schedule !== undefined && input.schedule !== monitor.schedule ? firstRunAt(schedule) : input.active && !monitor.active ? firstRunAt(schedule) : undefined;
+    // New words have never been searched for, so every source starts again from the first look back.
+    const widened = [...(input.terms ?? []).filter((t) => !monitor.terms.includes(t)), ...(input.competitors ?? []).filter((c) => !monitor.competitors.includes(c))].length > 0;
+    const searchedUntil = widened ? {} : input.sources && !monitor.searchedUntil && monitor.lastRunAt ? Object.fromEntries(monitor.sources.map((s) => [s, monitor.lastRunAt!.toISOString()])) : undefined;
     const [row] = await dataDb
       .update(schema.monitors)
-      .set({ ...input, nextRunAt, updatedAt: new Date() })
+      .set({ ...input, searchedUntil, nextRunAt, updatedAt: new Date() })
       .where(eq(schema.monitors.id, monitor.id))
       .returning();
     return { ok: true, data: { ...row, estimate: estimateMonitor(row!) } };
@@ -110,15 +118,16 @@ export async function monitorRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  /** Runs a monitor now, in the background (202). Paid; ?maxCostUsd= refuses a run whose price is higher. */
-  app.post<{ Params: { monitorId: string }; Querystring: { maxCostUsd?: string } }>("/monitors/:monitorId/runs", async (request, reply) => {
+  /** Runs a monitor now, in the background (202). Paid; ?dryRun=1 for the price, ?maxCostUsd= is the most it may spend. */
+  app.post<{ Params: { monitorId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/monitors/:monitorId/runs", async (request, reply) => {
     const user = await requireUser(request);
     const { monitor, project } = await requireMonitor(user.id, request.params.monitorId);
-    const { maxCostUsd } = parse(z.object({ maxCostUsd: z.coerce.number().positive().finite().optional() }), { maxCostUsd: request.query.maxCostUsd || undefined });
+    const maxCostUsd = ceilingOf(request.query.maxCostUsd);
     const estimate = estimateMonitor(monitor);
+    if (request.query.dryRun === "1") return { ok: true, data: { estimate: estimate.run, dryRun: true } };
     assertWithinCeiling(estimate.run, maxCostUsd);
     await getYep({ userId: user.id, projectId: project.id, feature: monitor.kind === "brand" ? "mentions" : "conversations" });
-    const run = await startMonitorRun(monitor, user.id, "manual");
+    const run = await startMonitorRun(monitor, user.id, "manual", maxCostUsd);
     await dispatch("monitor.run", { runId: run.id }, (message) => failMonitorRun(run.id, message));
     return reply.status(202).send({ ok: true, data: { ...run, estimate: estimate.run } });
   });
@@ -158,7 +167,7 @@ export async function monitorRoutes(app: FastifyInstance) {
       }),
       request.query,
     );
-    const where: SQL[] = [eq(schema.mentions.projectId, project.id)];
+    const where: SQL[] = [eq(schema.mentions.projectId, project.id), eq(schema.mentions.relevant, true)];
     if (q.monitorId) where.push(eq(schema.mentions.monitorId, q.monitorId));
     if (q.kind) where.push(sql`${schema.mentions.monitorId} in (select id from monitors where kind = ${q.kind} and project_id = ${project.id})`);
     if (q.status === "open") where.push(inArray(schema.mentions.status, ["new", "read"]));
@@ -174,7 +183,7 @@ export async function monitorRoutes(app: FastifyInstance) {
           ? [sql`${schema.mentions.publishedAt} desc nulls last`, desc(schema.mentions.createdAt)]
           : [desc(schema.mentions.createdAt), desc(schema.mentions.intent)];
     const [rows, [total]] = await Promise.all([
-      dataDb.select().from(schema.mentions).where(and(...where)).orderBy(...order).limit(q.limit).offset(q.offset),
+      dataDb.select().from(schema.mentions).where(and(...where)).orderBy(...order, desc(schema.mentions.id)).limit(q.limit).offset(q.offset),
       dataDb.select({ n: sql<number>`count(*)::int` }).from(schema.mentions).where(and(...where)),
     ]);
     return { ok: true, data: { total: total?.n ?? 0, mentions: rows } };

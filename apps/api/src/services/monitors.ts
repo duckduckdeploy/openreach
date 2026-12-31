@@ -1,27 +1,39 @@
-import { DEFAULT_CONVERSATION_SOURCES, DEFAULT_MENTION_SOURCES, RUNS_PER_MONTH, SOURCE_IDS } from "@openreach/shared";
+import { DEFAULT_CONVERSATION_SOURCES, DEFAULT_MENTION_SOURCES, type Mention, RUNS_PER_MONTH, SOURCE_IDS } from "@openreach/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import type { MonitorKind } from "../db/data-schema";
 import { notFound, runInProgress } from "../lib/errors";
-import { AI_MIN_USD, aiBatches, aiScore, applyVerdicts, planSearches, runSearches, type SearchRequest } from "../lib/mention-search";
+import { affordableForAi, AI_MIN_USD, aiBatches, type AiVerdict, aiScore, planSearches, runSearches, type SearchRequest } from "../lib/mention-search";
 import { firstRunAt } from "../lib/pool";
 import { errorMessage, getYep, isFatalForRun } from "../lib/yep";
 
 type Monitor = typeof schema.monitors.$inferSelect;
 
-export const monitorInput = z.object({
+const monitorFields = z.object({
   kind: z.enum(["brand", "topic"]),
   name: z.string().trim().min(1).max(120).optional(),
   terms: z.array(z.string().trim().min(2).max(120)).min(1).max(5),
-  excludes: z.array(z.string().trim().min(2).max(60)).max(20).default([]),
-  competitors: z.array(z.string().trim().min(2).max(60)).max(5).default([]),
+  excludes: z.array(z.string().trim().min(2).max(60)).max(20),
+  competitors: z.array(z.string().trim().min(2).max(60)).max(5),
   sources: z.array(z.enum(SOURCE_IDS as [string, ...string[]])).min(1).max(SOURCE_IDS.length).optional(),
-  depth: z.union([z.literal(10), z.literal(20)]).default(10),
-  aiScoring: z.boolean().default(false),
-  schedule: z.enum(["manual", "daily", "weekly", "monthly"]).default("daily"),
-  active: z.boolean().default(true),
+  depth: z.union([z.literal(10), z.literal(20)]),
+  aiScoring: z.boolean(),
+  schedule: z.enum(["manual", "daily", "weekly", "monthly"]),
+  active: z.boolean(),
 });
+
+export const monitorInput = monitorFields.extend({
+  excludes: monitorFields.shape.excludes.default([]),
+  competitors: monitorFields.shape.competitors.default([]),
+  depth: monitorFields.shape.depth.default(10),
+  aiScoring: monitorFields.shape.aiScoring.default(false),
+  schedule: monitorFields.shape.schedule.default("weekly"),
+  active: monitorFields.shape.active.default(true),
+});
+
+/** Changes to a monitor. Without defaults: they would fill in, and so reset, every setting left out. */
+export const monitorPatch = monitorFields.omit({ kind: true }).partial();
 
 export type MonitorInput = z.infer<typeof monitorInput>;
 
@@ -31,8 +43,19 @@ const OVERLAP_DAYS = 3;
 
 export const defaultSources = (kind: MonitorKind) => (kind === "brand" ? DEFAULT_MENTION_SOURCES : DEFAULT_CONVERSATION_SOURCES);
 
-export function searchRequest(monitor: Pick<Monitor, "kind" | "terms" | "excludes" | "competitors" | "sources" | "depth" | "lastRunAt">, now = new Date()): SearchRequest {
-  const lookback = monitor.lastRunAt ? new Date(monitor.lastRunAt.getTime() - OVERLAP_DAYS * 86_400_000) : new Date(now.getTime() - FIRST_LOOKBACK_DAYS[monitor.kind] * 86_400_000);
+type Searchable = Pick<Monitor, "kind" | "terms" | "excludes" | "competitors" | "sources" | "depth" | "lastRunAt" | "searchedUntil">;
+
+/** When a source was last searched in full; undefined for one never searched. */
+function searchedUntil(monitor: Pick<Monitor, "lastRunAt" | "searchedUntil">, source: string): string | undefined {
+  return monitor.searchedUntil ? monitor.searchedUntil[source] : monitor.lastRunAt?.toISOString();
+}
+
+export function searchRequest(monitor: Searchable, now = new Date()): SearchRequest {
+  const first = new Date(now.getTime() - FIRST_LOOKBACK_DAYS[monitor.kind] * 86_400_000);
+  const since = (source: string) => {
+    const until = searchedUntil(monitor, source);
+    return until ? new Date(Date.parse(until) - OVERLAP_DAYS * 86_400_000) : first;
+  };
   return {
     mode: monitor.kind,
     terms: monitor.terms,
@@ -41,12 +64,13 @@ export function searchRequest(monitor: Pick<Monitor, "kind" | "terms" | "exclude
     sources: monitor.sources,
     depth: monitor.depth,
     phrasings: 3,
-    since: lookback,
+    since: first,
+    sinceBySource: Object.fromEntries(monitor.sources.map((source) => [source, since(source)])),
   };
 }
 
 /** Price of one run and of a month on the schedule. AI scoring is token-priced, so it adds a minimum and no maximum. */
-export function estimateMonitor(monitor: Pick<Monitor, "kind" | "terms" | "excludes" | "competitors" | "sources" | "depth" | "aiScoring" | "schedule" | "lastRunAt">) {
+export function estimateMonitor(monitor: Searchable & Pick<Monitor, "aiScoring" | "schedule">) {
   const plan = planSearches(searchRequest(monitor));
   const run = { min: plan.serpUsd + (monitor.aiScoring ? AI_MIN_USD : 0), max: monitor.aiScoring ? null : plan.serpUsdMax };
   const perMonth = RUNS_PER_MONTH[monitor.schedule];
@@ -93,19 +117,16 @@ export async function createMonitor(projectId: string, input: MonitorInput) {
   return row!;
 }
 
-export async function startMonitorRun(monitor: Monitor, userId: string, trigger: "manual" | "schedule") {
-  const active = await dataDb
-    .select({ id: schema.monitorRuns.id })
-    .from(schema.monitorRuns)
-    .where(and(eq(schema.monitorRuns.monitorId, monitor.id), inArray(schema.monitorRuns.status, ["queued", "running"])))
-    .limit(1);
-  if (active.length) throw runInProgress("This monitor is already running.");
+export async function startMonitorRun(monitor: Monitor, userId: string, trigger: "manual" | "schedule", maxCostUsd?: number) {
   const plan = planSearches(searchRequest(monitor));
   const [run] = await dataDb
     .insert(schema.monitorRuns)
-    .values({ monitorId: monitor.id, projectId: monitor.projectId, userId, trigger, searchesTotal: plan.searches.length })
+    .values({ monitorId: monitor.id, projectId: monitor.projectId, userId, trigger, maxCostUsd: maxCostUsd ?? null, searchesTotal: plan.searches.length })
+    // A unique index allows one active run per monitor, so two started together cannot both pay.
+    .onConflictDoNothing()
     .returning();
-  return run!;
+  if (!run) throw runInProgress("This monitor is already running.");
+  return run;
 }
 
 export async function failMonitorRun(runId: string, message: string) {
@@ -117,8 +138,9 @@ export async function failMonitorRun(runId: string, message: string) {
 
 /**
  * One monitor run: every source search for the terms since the last run, then (optionally) the AI
- * pass on pages not seen before, then new pages added to the feed. Pages seen again keep their
- * status and get fresh reply counts.
+ * pass on pages not scored before, then new pages added to the feed. Pages seen again keep their
+ * status and get fresh reply counts. A run that is cancelled or stops early keeps what it paid for,
+ * and only sources searched in full move on to a later start next time.
  */
 export async function processMonitorRun(runId: string) {
   const [run] = await dataDb.select().from(schema.monitorRuns).where(eq(schema.monitorRuns.id, runId)).limit(1);
@@ -154,6 +176,7 @@ export async function processMonitorRun(runId: string) {
   try {
     const outcome = await runSearches(yep, planSearches(request), request, {
       isFatal: isFatalForRun,
+      maxCostUsd: run.maxCostUsd == null ? undefined : run.maxCostUsd - (monitor.aiScoring ? AI_MIN_USD : 0),
       shouldStop: () => cancelled,
       onProgress: async (done) => {
         // Progress and the cancel check, every few searches rather than after each one.
@@ -169,7 +192,8 @@ export async function processMonitorRun(runId: string) {
     });
     costUsd += outcome.costUsd;
     warnings.push(...outcome.warnings);
-    let found = outcome.mentions;
+    const found = outcome.mentions;
+    const stopped = outcome.fatal ? errorMessage(outcome.fatal) : outcome.failed > 0 && outcome.failed === outcome.searchesDone ? `Every search failed. ${outcome.warnings[0] ?? ""}`.trim() : null;
 
     const known = found.length
       ? new Set(
@@ -182,19 +206,35 @@ export async function processMonitorRun(runId: string) {
         )
       : new Set<string>();
     const fresh = found.filter((m) => !known.has(m.url));
-    const notes = new Map<string, string>();
-    if (monitor.aiScoring && fresh.length && !cancelled) {
-      const scoring = await aiScore(yep, fresh, { mode: monitor.kind, terms: monitor.terms, product: project.description });
-      costUsd += scoring.costUsd;
-      if (scoring.failed) warnings.push(`${scoring.failed} of ${aiBatches(fresh.length)} AI scoring batches failed.`);
-      const scored = applyVerdicts(fresh, scoring.verdicts);
-      const kept = new Set(scored.map((m) => m.url));
-      for (const m of scored) if (m.aiNote) notes.set(m.url, m.aiNote);
-      // Results the AI judged off-topic are not stored at all.
-      found = [...found.filter((m) => known.has(m.url)), ...scored.filter((m) => kept.has(m.url))];
+    const verdicts = new Map<string, AiVerdict>();
+    const unscored = new Set<string>();
+    if (monitor.aiScoring) {
+      // Pages an earlier run found but could not score are scored along with the new ones.
+      const earlier = (await dataDb.select().from(schema.mentions).where(and(eq(schema.mentions.monitorId, monitor.id), eq(schema.mentions.aiPending, true))).limit(500)).map(
+        (m): Mention => ({ ...m, publishedAt: m.publishedAt?.toISOString() ?? null, term: m.term ?? undefined }),
+      );
+      const waiting = [...fresh, ...earlier];
+      const affordable = cancelled || stopped ? [] : waiting.slice(0, affordableForAi(waiting.length, costUsd, run.maxCostUsd));
+      if (affordable.length) {
+        const scoring = await aiScore(yep, affordable, { mode: monitor.kind, terms: monitor.terms, product: project.description });
+        costUsd += scoring.costUsd;
+        if (scoring.failed) warnings.push(`${scoring.failed} of ${aiBatches(affordable.length)} AI scoring batches failed; the next run tries those results again.${scoring.hint}`);
+        for (const [url, verdict] of scoring.verdicts) verdicts.set(url, verdict);
+      }
+      if (!cancelled && !stopped && affordable.length < waiting.length) warnings.push(`AI scoring covered ${affordable.length} of ${waiting.length} results to stay under the spending limit; the next run scores the rest.`);
+      for (const m of waiting) if (!verdicts.has(m.url)) unscored.add(m.url);
+      for (const m of earlier) {
+        const verdict = verdicts.get(m.url);
+        if (!verdict) continue;
+        await dataDb
+          .update(schema.mentions)
+          .set({ aiPending: false, relevant: verdict.relevant, aiNote: verdict.note ?? null, intent: verdict.intent ?? m.intent, sentiment: verdict.sentiment ?? m.sentiment, updatedAt: new Date() })
+          .where(and(eq(schema.mentions.monitorId, monitor.id), eq(schema.mentions.url, m.url)));
+      }
     }
 
     let added = 0;
+    let kept = 0;
     for (let i = 0; i < found.length; i += 200) {
       const batch = found.slice(i, i + 200);
       const rows = await dataDb
@@ -212,10 +252,12 @@ export async function processMonitorRun(runId: string) {
             publishedAt: m.publishedAt ? new Date(m.publishedAt) : null,
             comments: m.comments,
             score: m.score,
-            intent: m.intent,
-            sentiment: m.sentiment,
+            intent: verdicts.get(m.url)?.intent ?? m.intent,
+            sentiment: verdicts.get(m.url)?.sentiment ?? m.sentiment,
             signals: m.signals,
-            aiNote: notes.get(m.url) ?? null,
+            aiNote: verdicts.get(m.url)?.note ?? null,
+            relevant: verdicts.get(m.url)?.relevant ?? true,
+            aiPending: unscored.has(m.url),
             term: m.term ?? null,
             firstRunId: runId,
           })),
@@ -228,20 +270,34 @@ export async function processMonitorRun(runId: string) {
             updatedAt: new Date(),
           },
         })
-        .returning({ firstRunId: schema.mentions.firstRunId });
-      added += rows.filter((r) => r.firstRunId === runId).length;
+        .returning({ firstRunId: schema.mentions.firstRunId, relevant: schema.mentions.relevant });
+      kept += rows.filter((r) => r.relevant).length;
+      added += rows.filter((r) => r.relevant && r.firstRunId === runId).length;
     }
 
-    await dataDb.update(schema.monitors).set({ lastRunAt: startedAt }).where(eq(schema.monitors.id, monitor.id));
+    // Sources that failed, or were skipped by a cancel, keep their old time: the next run looks back over the same period.
+    // Words added while it ran were not searched for, so then every source starts over.
+    const [now] = await dataDb.select({ terms: schema.monitors.terms, competitors: schema.monitors.competitors }).from(schema.monitors).where(eq(schema.monitors.id, monitor.id));
+    const sameWords = now && now.terms.every((t) => monitor.terms.includes(t)) && now.competitors.every((c) => monitor.competitors.includes(c));
+    const until: Record<string, string> = {};
+    for (const source of sameWords ? monitor.sources : []) {
+      const time = outcome.completeSources.includes(source) ? startedAt.toISOString() : searchedUntil(monitor, source);
+      if (time) until[source] = time;
+    }
+    await dataDb
+      .update(schema.monitors)
+      .set({ searchedUntil: until, ...(cancelled || stopped ? {} : { lastRunAt: startedAt }) })
+      .where(eq(schema.monitors.id, monitor.id));
     await dataDb
       .update(schema.monitorRuns)
-      .set({ status: cancelled ? "cancelled" : "completed", found: found.length, added, costUsd: Math.round(costUsd * 100) / 100, warnings: warnings.slice(0, 20), finishedAt: new Date() })
+      .set({ status: cancelled ? "cancelled" : stopped ? "failed" : "completed", error: cancelled ? null : stopped, found: kept, added, costUsd: Math.round(costUsd * 100) / 100, warnings: warnings.slice(0, 20), finishedAt: new Date() })
       .where(and(eq(schema.monitorRuns.id, runId), inArray(schema.monitorRuns.status, ["running", "cancelled"])));
   } catch (error) {
-    const partial = (error as { partialCostUsd?: number }).partialCostUsd ?? 0;
     await dataDb
       .update(schema.monitorRuns)
-      .set({ status: "failed", error: errorMessage(error), costUsd: Math.round((costUsd + partial) * 100) / 100, warnings: warnings.slice(0, 20), finishedAt: new Date() })
+      .set({ costUsd: Math.round(costUsd * 100) / 100, warnings: warnings.slice(0, 20) })
       .where(eq(schema.monitorRuns.id, runId));
+    // Leaves a run the user cancelled as cancelled.
+    await failMonitorRun(runId, errorMessage(error));
   }
 }
