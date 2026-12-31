@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { shareImageUrl } from './share-image';
 import { SITE_NAME } from './site';
 
 interface PageMetaInput {
@@ -13,34 +14,10 @@ interface PageMetaInput {
   ogTitle?: string;
 }
 
-/** The section label on a page's social image, from its path. */
-function sectionOf(path: string): string {
-  const first = path.split('/')[1] ?? '';
-  return (
-    {
-      tools: 'Tools',
-      features: 'Features',
-      docs: path.startsWith('/docs/tutorials') ? 'Tutorial' : 'Docs',
-      compare: 'Comparison',
-      pricing: 'Pricing',
-      glossary: 'Glossary',
-      templates: 'Templates',
-    }[first] ?? ''
-  );
-}
-
-/** Every page gets its own social image, drawn by /og from its title and section. */
-export function ogImageUrl(title: string, path: string): string {
-  const params = new URLSearchParams({ t: title.replace(/\s+·\s+OpenReach$/, '') });
-  const section = sectionOf(path);
-  if (section) params.set('s', section);
-  return `/og?${params.toString()}`;
-}
-
 /** Per-page metadata: title, description, canonical, Open Graph and Twitter tags. */
 export function pageMeta({ title, description, path, absoluteTitle, noIndex, ogTitle }: PageMetaInput): Metadata {
   const socialTitle = absoluteTitle ? title : `${title} · ${SITE_NAME}`;
-  const images = [{ url: ogImageUrl(ogTitle ?? title, path), width: 1200, height: 630, alt: ogTitle ?? title }];
+  const images = [{ url: shareImageUrl(ogTitle ?? title, path), width: 1200, height: 630, alt: ogTitle ?? title }];
 
   return {
     title: absoluteTitle ? { absolute: title } : title,

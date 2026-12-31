@@ -6,16 +6,14 @@ import { HatBadge } from '@/components/hat-badge';
 import { JsonLd } from '@/components/json-ld';
 import { plainText } from '@/components/rich-text';
 import { categoryName, getTerm, glossary, glossaryCategories, hatLabels, letterOf, shortName, termsIn, type GlossaryHat } from '@/content/glossary';
+import { glossaryCount as COUNT, glossaryHubTitle } from '@/content/glossary/titles';
 import { pageMeta } from '@/lib/metadata';
 import { breadcrumbList } from '@/lib/schema';
 import { SITE_URL } from '@/lib/site';
 
-/** The count in the title, rounded down to the ten: "160+". */
-const COUNT = `${Math.floor(glossary.length / 10) * 10}+`;
-
 // "marketing terms" and "marketing terminology" (1,000/mo, KD 9) are the hub's head keywords; "marketing glossary" is far smaller.
 export const metadata = pageMeta({
-  title: `Marketing Terms Glossary: ${COUNT} Definitions`,
+  title: glossaryHubTitle,
   description: `${COUNT} marketing terms in plain English: influencer marketing, lead generation, cold email, social listening, Reddit and startup growth.`,
   path: '/glossary',
 });

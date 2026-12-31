@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
+import { isShareCard } from '@/lib/share-image';
 
 /**
  * The social preview image for any page: /og?t=<title>&s=<section>.
  * pageMeta() points every page here, so each page gets its own image in the site's style.
+ * Words that are not one of the site's own titles get the plain image instead.
  */
 export const dynamic = 'force-dynamic';
 
@@ -22,8 +24,12 @@ const C = { cream: '#fbf8f3', ink: '#17130f', muted: '#544c44', pink: '#c81e64',
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const title = (params.get('t') || 'Open-source lead generation tool').slice(0, 140);
-  const section = (params.get('s') || '').slice(0, 40);
+  const asked = params.get('t');
+  const section = params.get('s') ?? '';
+  if ((asked || section) && !isShareCard(asked ?? '', section)) {
+    return new Response(null, { status: 302, headers: { location: '/og', 'cache-control': 'public, max-age=3600' } });
+  }
+  const title = asked || 'Open-source lead generation tool';
 
   const long = title.length;
   const size = long <= 40 ? 80 : long <= 70 ? 66 : 54;
