@@ -6,6 +6,7 @@ import { HatBadge } from '@/components/hat-badge';
 import { JsonLd } from '@/components/json-ld';
 import { plainText } from '@/components/rich-text';
 import { glossaryCategories, termsIn } from '@/content/glossary';
+import { topicTitle } from '@/content/glossary/titles';
 import { pageMeta } from '@/lib/metadata';
 import { breadcrumbList } from '@/lib/schema';
 import { SITE_URL } from '@/lib/site';
@@ -22,16 +23,13 @@ export function generateStaticParams() {
 
 const getCategory = (id: string) => glossaryCategories.find((category) => category.id === id);
 
-/** "Lead generation" becomes "Lead Generation" for the title tag. */
-const titleCase = (text: string) => text.replace(/(^|\s)([a-z])/g, (_, space: string, letter: string) => `${space}${letter.toUpperCase()}`).replace(/\b(And|Of|To)\b/g, (word) => word.toLowerCase());
-
 export async function generateMetadata({ params }: TopicPageProps): Promise<Metadata> {
   const { category: id } = await params;
   const category = getCategory(id);
   if (!category) return {};
   const count = termsIn(category.id).length;
   return pageMeta({
-    title: `${titleCase(category.name)} Terms: ${count} Definitions`,
+    title: topicTitle(category),
     description: `${count} ${category.heading.charAt(0).toLowerCase()}${category.heading.slice(1)} in plain English: ${category.summary.charAt(0).toLowerCase()}${category.summary.slice(1)}`,
     path: `/glossary/topics/${category.id}`,
   });

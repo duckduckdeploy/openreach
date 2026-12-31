@@ -1,5 +1,5 @@
-import { titleCaseName, whatIs } from './index';
-import type { GlossaryTerm } from './types';
+import { glossary, termsIn, titleCaseName, whatIs } from './index';
+import type { GlossaryCategory, GlossaryTerm } from './types';
 
 /**
  * Title tags for glossary terms where the default would hide the form people search, usually the abbreviation or its
@@ -47,3 +47,13 @@ export function glossaryTitle(term: GlossaryTerm) {
   const suffix = term.hat === 'black' ? ' Risks & How to Spot It' : ' Definition & Examples';
   return question.length + suffix.length <= 48 ? `${question}${suffix}` : question;
 }
+
+/** The number of entries, rounded down to the ten: "160+". */
+export const glossaryCount = `${Math.floor(glossary.length / 10) * 10}+`;
+export const glossaryHubTitle = `Marketing Terms Glossary: ${glossaryCount} Definitions`;
+
+/** "Lead generation" becomes "Lead Generation" for the title tag. */
+const titleCase = (text: string) => text.replace(/(^|\s)([a-z])/g, (_, space: string, letter: string) => `${space}${letter.toUpperCase()}`).replace(/\b(And|Of|To)\b/g, (word) => word.toLowerCase());
+
+/** A topic page's title: "Lead Generation Terms: 24 Definitions". */
+export const topicTitle = (category: { id: GlossaryCategory; name: string }) => `${titleCase(category.name)} Terms: ${termsIn(category.id).length} Definitions`;
