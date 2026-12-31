@@ -8,6 +8,13 @@
       "when": 1792951288621,
       "tag": "0000_core",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0001_confirmed_emails",
+      "breakpoints": true
     }
   ]
 }

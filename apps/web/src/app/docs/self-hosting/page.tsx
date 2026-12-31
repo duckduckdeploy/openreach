@@ -186,7 +186,7 @@ export default function SelfHostingPage() {
         mono={[0]}
         rows={[
           ['SIGN_UP', 'Set to closed so nobody can create an account after the first one. Open by default: on a public address, anyone can sign up. To add a person later, open it, let them sign up, and close it again.'],
-          ['SMTP_URL, MAIL_FROM', 'A mail server (smtps://user:password@host:465) and sender for password reset emails. Unset: make a reset link on the server, as below.'],
+          ['SMTP_URL, MAIL_FROM', 'A mail server (smtps://user:password@host:465) and sender. New accounts then confirm their email address before the first sign-in, and password reset links are emailed. Unset: addresses are not checked, and you make a reset link on the server, as below.'],
           ['REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET', 'Search Reddit through its official API, for free, with an app you register at reddit.com/prefs/apps (application-only OAuth). Unset: Reddit is searched through Google results.'],
           ['GITHUB_TOKEN', 'A GitHub token with no scopes, for a higher rate limit on GitHub issue search. Works without one.'],
           ['STACKEXCHANGE_KEY', 'A Stack Apps key, which raises the Stack Exchange quota from 300 to 10,000 requests a day.'],

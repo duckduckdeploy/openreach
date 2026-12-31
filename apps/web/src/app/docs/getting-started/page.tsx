@@ -33,7 +33,7 @@ export default function GettingStartedPage() {
 
       <h2 id="openreach-account">2. Create an OpenReach account</h2>
       <p>
-        <a href={SIGN_UP_URL}>Sign up for OpenReach</a>. The account is free.
+        <a href={SIGN_UP_URL}>Sign up for OpenReach</a>, open the link we email you to confirm your address, then sign in. The account is free.
       </p>
 
       <h2 id="paste-key">3. Paste your HybridAPI key</h2>

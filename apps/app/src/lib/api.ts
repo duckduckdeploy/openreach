@@ -33,12 +33,12 @@ export async function api<T>(path: string, { method = "GET", body, signal, query
   } catch {
     // Non-JSON body (proxy error page); handled below.
   }
-  const envelope = json as { ok?: boolean; data?: T; error?: { code?: string; message?: string; details?: unknown }; message?: string } | null;
+  const envelope = json as { ok?: boolean; data?: T; error?: { code?: string; message?: string; details?: unknown }; code?: string; message?: string } | null;
   if (!response.ok || envelope?.ok === false) {
     const error = envelope?.error;
     throw new ApiError(
       response.status,
-      error?.code ?? "request_failed",
+      error?.code ?? envelope?.code ?? "request_failed",
       error?.message ?? envelope?.message ?? `Request failed (${response.status})`,
       error?.details,
     );
