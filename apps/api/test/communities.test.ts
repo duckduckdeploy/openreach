@@ -50,7 +50,7 @@ describe("brand mentions", () => {
     expect(onTopic("Leaving HubSpot, what next?", "crm for small business", ["HubSpot"])).toBe(true);
   });
 
-  it("moves to the next form when YepAPI fails on one, and warns only when every form failed", async () => {
+  it("moves to the next form when HybridAPI fails on one, and warns only when every form failed", async () => {
     const { api, project } = await readyUser();
     const before = since();
     harness.fake.failures.set("/v1/serp/google", [{ status: 503, code: "UPSTREAM_ERROR" }]);
@@ -233,10 +233,11 @@ describe("lead searches", () => {
     await api.ok("POST", `/projects/${project.id}/leads`, { leads: [{ placeId: "p1", name: "Site Co", website: "https://www.siteco.example/", domain: "siteco.example" }, { placeId: "p2", name: "No Site" }] });
     const list = await api.ok("GET", `/projects/${project.id}/leads`);
     const ids = list.leads.map((l: { id: string }) => l.id);
-    expect(await api.ok("POST", `/projects/${project.id}/leads/emails?dryRun=1`, { ids, method: "directory" })).toMatchObject({ leads: 1, estimate: { max: 0.03 } });
-    const res = await api.ok("POST", `/projects/${project.id}/leads/emails`, { ids, method: "directory" });
-    expect(res).toMatchObject({ checked: 1, withEmails: 1, costUsd: 0.03 });
-    // The directory's low-confidence guess (info@, 30%) is left out.
-    expect((await api.ok("GET", `/projects/${project.id}/leads?q=Site Co`)).leads[0].emails).toEqual(["jane@siteco.example"]);
+    expect(await api.ok("POST", `/projects/${project.id}/leads/emails?dryRun=1`, { ids })).toMatchObject({ leads: 1, estimate: { max: 0.01 } });
+    const res = await api.ok("POST", `/projects/${project.id}/leads/emails`, { ids, method: "website" });
+    expect(res).toMatchObject({ checked: 1, withEmails: 1, costUsd: 0.01 });
+    // The directory is gone from HybridAPI: say so rather than fail lead by lead.
+    expect((await api.post(`/projects/${project.id}/leads/emails`, { ids, method: "directory" })).status).toBe(400);
+    expect((await api.ok("GET", `/projects/${project.id}/leads?q=Site Co`)).leads[0].emails).toEqual(expect.arrayContaining(["hello@siteco.example"]));
   });
 });

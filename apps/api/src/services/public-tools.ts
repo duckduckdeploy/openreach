@@ -11,10 +11,10 @@ import { runLookup } from "./run-lookup";
 /**
  * Free tools on the public website: a few cheap lookups anyone can run without an account.
  *
- * They run as a built-in account that holds the site's own YepAPI key, so they reuse everything a
+ * They run as a built-in account that holds the site's own HybridAPI key, so they reuse everything a
  * user's lookup has: the price check, the shared cache (one visitor's result is free for the next),
  * the usage log and a monthly budget. On top of that, each visitor gets a few runs a day and the
- * whole feature stops for the day at a daily spend. Off unless PUBLIC_TOOLS_YEPAPI_KEY is set.
+ * whole feature stops for the day at a daily spend. Off unless PUBLIC_TOOLS_HYBRIDAPI_KEY is set.
  */
 export const PUBLIC_USER_ID = "public-tools";
 
@@ -76,18 +76,18 @@ export const PUBLIC_TOOLS = Object.keys(TOOLS) as PublicTool[];
 /** The most any single free run may cost. Every capped input above stays under it. */
 const MAX_RUN_USD = 0.15;
 
-export const publicToolsEnabled = () => Boolean(env.PUBLIC_TOOLS_YEPAPI_KEY);
+export const publicToolsEnabled = () => Boolean(env.PUBLIC_TOOLS_HYBRIDAPI_KEY);
 
 /** Creates or refreshes the built-in account with the current key and monthly budget. Run at startup. */
 export async function ensurePublicToolsAccount() {
-  if (!env.PUBLIC_TOOLS_YEPAPI_KEY) return;
+  if (!env.PUBLIC_TOOLS_HYBRIDAPI_KEY) return;
   await db
     .insert(schema.user)
     .values({ id: PUBLIC_USER_ID, name: "Free website tools", email: "public-tools@openreach.invalid", emailVerified: true })
     .onConflictDoNothing();
   const settings = {
-    yepapiKeyEnc: encrypt(env.PUBLIC_TOOLS_YEPAPI_KEY),
-    yepapiKeyHint: env.PUBLIC_TOOLS_YEPAPI_KEY.slice(-4),
+    yepapiKeyEnc: encrypt(env.PUBLIC_TOOLS_HYBRIDAPI_KEY),
+    yepapiKeyHint: env.PUBLIC_TOOLS_HYBRIDAPI_KEY.slice(-4),
     monthlyBudgetUsd: env.PUBLIC_TOOLS_MONTHLY_USD,
   };
   await db

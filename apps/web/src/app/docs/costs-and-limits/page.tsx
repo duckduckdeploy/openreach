@@ -13,13 +13,13 @@ export default function CostsPage() {
   return (
     <DocArticle slug={slug}>
       <p>
-        OpenReach itself charges nothing. Lookups that fetch data are billed by YepAPI to your own key at its prices. These are the prices at the time
-        of writing; YepAPI sets them and can change them.
+        OpenReach itself charges nothing. Lookups that fetch data are billed by HybridAPI to your own key at its prices. These are the prices at the time
+        of writing; HybridAPI sets them and can change them.
       </p>
 
       <h2 id="prices">What each call costs</h2>
       <DocTable
-        caption="YepAPI prices"
+        caption="HybridAPI prices"
         head={['Call', 'Price', 'Used by']}
         mono={[1]}
         rows={[
@@ -27,7 +27,6 @@ export default function CostsPage() {
           ['Google Maps search', '$0.07 per page of 20', 'Lead finder, lead searches'],
           ['Google search', '$0.01 per 10 results', 'Communities searched through Google, Instagram profiles'],
           ['Homepage read', '$0.01', 'Lead emails from a business’s website'],
-          ['Business-email directory', '$0.03 per 10 emails', 'Lead emails from the directory'],
           ['AI check', 'from $0.01 per request', 'Scoring up to 25 mentions or conversations'],
           ['Hacker News, GitHub, Stack Exchange', 'Free', 'Mentions and conversations, through their official APIs'],
         ]}

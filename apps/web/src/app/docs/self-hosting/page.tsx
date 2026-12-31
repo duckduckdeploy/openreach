@@ -92,7 +92,7 @@ export default function SelfHostingPage() {
         <Step title="Set two secrets">
           <CodeBlock label="Terminal" code={secrets} />
           <p>
-            <code>AUTH_SECRET</code> signs sign-in sessions. <code>ENCRYPTION_KEY</code> encrypts the YepAPI keys you
+            <code>AUTH_SECRET</code> signs sign-in sessions. <code>ENCRYPTION_KEY</code> encrypts the HybridAPI keys you
             store; keep a copy somewhere safe, because they cannot be read without it.
           </p>
           <CodeBlock label="Terminal" code={secretsGenerate} />
@@ -192,7 +192,7 @@ export default function SelfHostingPage() {
           ['STACKEXCHANGE_KEY', 'A Stack Apps key, which raises the Stack Exchange quota from 300 to 10,000 requests a day.'],
           ['LEAD_SEARCH_MAX_CALLS', 'The most Google Maps calls one lead search may make. 500 by default.'],
           ['LEAD_SEARCH_MAX_ACTIVE_PER_USER', 'How many lead searches one user may run at once. 2 by default.'],
-          ['PUBLIC_TOOLS_YEPAPI_KEY', 'Turns on the free tools on your site, paid from this key, with daily and monthly caps (PUBLIC_TOOLS_DAILY_USD, PUBLIC_TOOLS_MONTHLY_USD, PUBLIC_TOOLS_PER_DAY).'],
+          ['PUBLIC_TOOLS_HYBRIDAPI_KEY', 'Turns on the free tools on your site, paid from this key, with daily and monthly caps (PUBLIC_TOOLS_DAILY_USD, PUBLIC_TOOLS_MONTHLY_USD, PUBLIC_TOOLS_PER_DAY).'],
           ['API_BIND, APP_BIND, WEB_BIND', 'Which address each service listens on. 127.0.0.1 by default, so only this machine can reach them.'],
           ['POSTGRES_PASSWORD', 'The database password. Set a long random one on a server.'],
         ]}

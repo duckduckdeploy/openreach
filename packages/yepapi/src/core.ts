@@ -151,7 +151,7 @@ function errorFromResponse(
     str(rawError) ??
     (isDict(body) ? undefined : str(rawText.slice(0, 200).trim())) ??
     `HTTP ${status}`;
-  return new YepApiError(redact(`YepAPI ${endpoint} failed: ${detail} (${code})`, cfg.apiKey), {
+  return new YepApiError(redact(`HybridAPI ${endpoint} failed: ${detail} (${code})`, cfg.apiKey), {
     status,
     code,
     endpoint,
@@ -193,7 +193,7 @@ async function attemptOnce(
     text = await response.text();
   } catch (cause) {
     if (req.signal?.aborted) {
-      throw new YepApiError(`YepAPI ${endpoint} was aborted by the caller`, {
+      throw new YepApiError(`HybridAPI ${endpoint} was aborted by the caller`, {
         status: 0,
         code: 'ABORTED',
         endpoint,
@@ -201,7 +201,7 @@ async function attemptOnce(
       });
     }
     if (timedOut) {
-      throw new YepApiError(`YepAPI ${endpoint} timed out after ${timeoutMs} ms`, {
+      throw new YepApiError(`HybridAPI ${endpoint} timed out after ${timeoutMs} ms`, {
         status: 0,
         code: 'TIMEOUT',
         endpoint,
@@ -209,7 +209,7 @@ async function attemptOnce(
       });
     }
     const reason = cause instanceof Error ? cause.message : String(cause);
-    throw new YepApiError(redact(`YepAPI ${endpoint} network error: ${reason}`, cfg.apiKey), {
+    throw new YepApiError(redact(`HybridAPI ${endpoint} network error: ${reason}`, cfg.apiKey), {
       status: 0,
       code: 'NETWORK_ERROR',
       endpoint,
@@ -260,7 +260,7 @@ export async function transport(
 
   for (let attempt = 0; ; attempt++) {
     if (req.signal?.aborted) {
-      throw new YepApiError(`YepAPI ${req.endpoint} was aborted by the caller`, {
+      throw new YepApiError(`HybridAPI ${req.endpoint} was aborted by the caller`, {
         status: 0,
         code: 'ABORTED',
         endpoint: req.endpoint,
@@ -284,7 +284,7 @@ export async function transport(
       try {
         await sleep(delay, req.signal);
       } catch (cause) {
-        throw new YepApiError(`YepAPI ${req.endpoint} was aborted by the caller`, {
+        throw new YepApiError(`HybridAPI ${req.endpoint} was aborted by the caller`, {
           status: 0,
           code: 'ABORTED',
           endpoint: req.endpoint,

@@ -22,14 +22,14 @@ export default function TermsPage() {
         your use of the code, including when you self-host it.
       </p>
 
-      <h2>Your YepAPI key and costs</h2>
+      <h2>Your HybridAPI key and costs</h2>
       <p>
-        OpenReach uses a YepAPI key that you provide. YepAPI bills you directly for the calls made with that key, at
-        YepAPI&apos;s prices; OpenReach does not handle that payment. You are responsible for the usage on your
+        OpenReach uses a HybridAPI key that you provide. HybridAPI bills you directly for the calls made with that key, at
+        HybridAPI&apos;s prices; OpenReach does not handle that payment. You are responsible for the usage on your
         key, including usage by agents or scripts you connect through the API or MCP server.
       </p>
       <p>
-        Prices shown on this site are examples at the time of writing. YepAPI sets its prices and may change them.
+        Prices shown on this site are examples at the time of writing. HybridAPI sets its prices and may change them.
       </p>
 
       <h2>How you use what you find</h2>

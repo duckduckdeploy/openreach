@@ -13,7 +13,7 @@ import {
   subredditOf,
   wordOf,
 } from "@openreach/shared";
-import type { GoogleSerpResult, YepApi } from "@openreach/yepapi";
+import { type GoogleSerpResult, isYepApiError, type YepApi } from "@openreach/yepapi";
 import { API_NAMES, apiAvailable, CommunityApiError, type CommunityHit, searchApi } from "./community";
 import { mapLimit } from "./pool";
 
@@ -45,7 +45,7 @@ export type SearchRequest = {
 const sinceOf = (request: SearchRequest, sourceId: string) => request.sinceBySource?.[sourceId] ?? request.since;
 
 /**
- * `retries`: other forms of the same Google search, run in order only while YepAPI's Google has
+ * `retries`: other forms of the same Google search, run in order only while HybridAPI's Google has
  * dropped the operator (results are not on the source); see `honoured`.
  */
 export type PlannedSearch = { source: Source; query: string; retries?: string[]; via: "api" | "serp"; term: string };
@@ -57,7 +57,7 @@ export const SERP_ATTEMPTS = 3;
 export type SearchPlan = { searches: PlannedSearch[]; serpSearches: number; apiSearches: number; serpUsd: number; serpUsdMax: number };
 
 const SERP_USD_PER_PAGE = 0.01;
-/** Results scored per AI request. YepAPI bills at least $0.01 a request. */
+/** Results scored per AI request. HybridAPI bills at least $0.01 a request. */
 export const AI_BATCH = 25;
 export const AI_MIN_USD = 0.01;
 
@@ -77,7 +77,7 @@ export function planSearches(request: SearchRequest): SearchPlan {
         if (viaApi) {
           searches.push({ source, query, via: "api", term });
         } else {
-          // site: first, for results from the source only. YepAPI's Google drops operators on some
+          // site: first, for results from the source only. HybridAPI's Google drops operators on some
           // calls (whole page on the source, or none of it), so a dropped one is tried once more in
           // another order and then as the words plus the source's name. Words unquoted: with
           // quotes Google drops site:. after: holds on every form.
@@ -299,10 +299,11 @@ export async function aiScore(
   yep: YepApi,
   mentions: Mention[],
   context: { mode: SearchMode; terms: string[]; product?: string | null },
-): Promise<{ verdicts: Map<string, AiVerdict>; costUsd: number; failed: number }> {
+): Promise<{ verdicts: Map<string, AiVerdict>; costUsd: number; failed: number; hint: string }> {
   const verdicts = new Map<string, AiVerdict>();
   let costUsd = 0;
   let failed = 0;
+  let hint = "";
   const batches: Mention[][] = [];
   for (let i = 0; i < mentions.length; i += AI_BATCH) batches.push(mentions.slice(i, i + AI_BATCH));
   const task =
@@ -337,11 +338,13 @@ export async function aiScore(
           note: typeof entry.note === "string" ? entry.note.slice(0, 160) : undefined,
         });
       }
-    } catch {
+    } catch (error) {
       failed += 1;
+      // The free sign-up credit covers data only: a new account is refused here while its searches work.
+      if (isYepApiError(error) && (error.isInsufficientBalance || error.isAccountFrozen)) hint = " HybridAPI unlocks AI models after your first top-up.";
     }
   });
-  return { verdicts, costUsd: Math.round(costUsd * 100) / 100, failed };
+  return { verdicts, costUsd: Math.round(costUsd * 100) / 100, failed, hint };
 }
 
 /** How many of `results` can be AI-scored with what a ceiling leaves after `spent`. */

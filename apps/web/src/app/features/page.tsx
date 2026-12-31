@@ -1,5 +1,5 @@
 import { CtaBand } from '@/components/cta-band';
-import { YepapiOffer } from '@/components/yepapi-offer';
+import { HybridapiOffer } from '@/components/hybridapi-offer';
 import { FeatureGrid } from '@/components/feature-grid';
 import { JsonLd } from '@/components/json-ld';
 import { SectionHeader, StatusNote } from '@/components/section';
@@ -42,7 +42,7 @@ export default function FeaturesPage() {
         </div>
       </section>
       <div className="mb-20 md:mb-28">
-        <YepapiOffer />
+        <HybridapiOffer />
       </div>
       <CtaBand />
     </>

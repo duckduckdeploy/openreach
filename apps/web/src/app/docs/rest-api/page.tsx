@@ -90,11 +90,11 @@ export default function RestApiPage() {
         head={['Route', 'Notes']}
         mono={[0]}
         rows={[
-          ['GET /me', 'User and settings: whether a YepAPI key is set, its hint, the monthly limit.'],
+          ['GET /me', 'User and settings: whether a HybridAPI key is set, its hint, the monthly limit.'],
           ['PUT /settings/yepapi-key', '{ apiKey }. Verified without spending credits. Never returned.'],
           ['DELETE /settings/yepapi-key', 'Remove the key.'],
           ['PUT /settings/budget', '{ monthlyBudgetUsd: number | null }.'],
-          ['GET /balance', 'Live YepAPI balance, with this month’s paid calls, spend and limit. Free.'],
+          ['GET /balance', 'Live HybridAPI balance, with this month’s paid calls, spend and limit. Free.'],
           ['GET /usage', 'This month’s spend in total, by feature and by day, and the latest calls.'],
           ['GET, POST /api-keys; DELETE /api-keys/:id', 'List, create ({ name }; the key is in the reply once) and revoke. Creating needs a signed-in session.'],
           ['GET /sources', 'Every community and how it is searched (a free API or Google). Free.'],
@@ -136,7 +136,7 @@ export default function RestApiPage() {
           ['PATCH /projects/:id/leads/:leadId', '{ status?, notes?, tags?, emails? }.'],
           ['POST /projects/:id/leads/bulk', '{ ids, status?, addTags?, removeTags? }.'],
           ['POST /projects/:id/leads/delete', '{ ids }.'],
-          ['POST /projects/:id/leads/emails', 'Paid. { ids, method: website|directory, again? }. Leads that have an email already are skipped unless again is true. ?dryRun=1, ?maxCostUsd=.'],
+          ['POST /projects/:id/leads/emails', 'Paid. { ids, again? }. Leads that have an email already are skipped unless again is true. ?dryRun=1, ?maxCostUsd=.'],
           ['GET, POST /projects/:id/lead-searches', 'POST { queries, locations?, mode: text|grid, grid?, pages, params?, filters?, autoSave? } starts a search (202). ?dryRun=1 returns its size and price.'],
           ['GET /lead-searches/:searchId', 'Progress and spend, with the places found: ?matched=all|yes|no &limit= &offset=.'],
           ['POST /lead-searches/:searchId/cancel; DELETE /lead-searches/:searchId', 'Cancel a running search, or delete a finished one (saved leads stay).'],

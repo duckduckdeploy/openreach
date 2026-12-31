@@ -1,10 +1,10 @@
 /**
- * Development and test stand-in for YepAPI, and for the free community APIs (Hacker News, GitHub,
+ * Development and test stand-in for HybridAPI, and for the free community APIs (Hacker News, GitHub,
  * Stack Exchange, Reddit) under /hn, /github, /stackexchange and /reddit. Returns made-up data in
  * the response shapes the real services return (the social endpoints as seen live, 2026-10-25), so
  * the app can be run and tested without keys or credits.
  *
- * Any YepAPI key starting with "yep_sk_" is accepted. Nothing here reflects real data.
+ * Any HybridAPI key starting with "ha_sk_" or "yep_sk_" is accepted. Nothing here reflects real data.
  * Tests can read `requests` and queue `failures` to simulate provider errors.
  */
 import { createServer, type Server } from "node:http";
@@ -146,8 +146,6 @@ export function handle(path: string, body: any): unknown {
     }
     case "/v1/scrape":
       return { url: body.url, statusCode: 200, title: "Home", markdown: `# Welcome\nCall us or write to [hello@${new URL(body.url).hostname.replace(/^www\./, "")}](mailto:hello@${new URL(body.url).hostname.replace(/^www\./, "")}). Owner: joe.plumber@gmail.com` };
-    case "/v1/email/domain-search":
-      return { company: { name: body.domain, domain: body.domain }, emails: [{ email: `jane@${body.domain}`, fullName: "Jane Doe", position: "Owner", confidenceScore: 92 }, { email: `info@${body.domain}`, confidenceScore: 30 }] };
 
     case "/v1/youtube/search":
       return youtubeSearch(body);
@@ -240,7 +238,7 @@ export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
       return data === null ? send(404, { message: "not faked" }) : send(200, data);
     }
     const key = req.headers["x-api-key"];
-    if (typeof key !== "string" || !key.startsWith("yep_sk_")) return send(401, { ok: false, error: { code: "INVALID_API_KEY", message: "Invalid API key" } });
+    if (typeof key !== "string" || !/^(ha|yep)_sk_/.test(key)) return send(401, { ok: false, error: { code: "INVALID_API_KEY", message: "Invalid API key" } });
     // Free GET endpoints. Failures can be queued for them too.
     const gets: Record<string, unknown> = {
       "/v1/account/balance": { balanceCents: 500, balanceUsd: 5, autoTopup: false },

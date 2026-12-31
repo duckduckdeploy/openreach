@@ -1,4 +1,4 @@
-/** Codes documented by YepAPI. */
+/** Codes documented by HybridAPI. */
 export type YepApiServerErrorCode =
   | 'INVALID_API_KEY'
   | 'REVOKED_API_KEY'
@@ -42,7 +42,7 @@ export interface YepApiErrorInit {
   upstream?: { status?: number; message?: string };
   retryAfterMs?: number;
   attempts?: number;
-  /** False when the connection failed before the request could reach YepAPI. */
+  /** False when the connection failed before the request could reach HybridAPI. */
   requestSent?: boolean;
   cause?: unknown;
 }
@@ -57,7 +57,7 @@ export class YepApiError extends Error {
   readonly upstream?: { status?: number; message?: string };
   readonly retryAfterMs?: number;
   /**
-   * False when the request never reached YepAPI (connection refused, DNS, unreachable, or the
+   * False when the request never reached HybridAPI (connection refused, DNS, unreachable, or the
    * caller aborted between attempts), so nothing can have been billed. Undefined when that
    * cannot be known.
    */
@@ -86,7 +86,7 @@ export class YepApiError extends Error {
   }
 
   /**
-   * 403 `ACCOUNT_FROZEN`: account frozen pending a billing review. A bare 403 without a YepAPI
+   * 403 `ACCOUNT_FROZEN`: account frozen pending a billing review. A bare 403 without a HybridAPI
    * error envelope (for example a Cloudflare/WAF HTML page, code `HTTP_403`) does not count.
    */
   get isAccountFrozen(): boolean {

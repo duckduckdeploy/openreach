@@ -2,7 +2,7 @@ import { DEFAULT_CONVERSATION_SOURCES, DEFAULT_MENTION_SOURCES, type Lead, PLATF
 import type { YepApi } from "@openreach/yepapi";
 import { z } from "zod";
 import { analyseCreator, ANALYSE_USD, discoverCreators, discoveryCalls, similarInstagram } from "../lib/creators";
-import { EMAIL_USD, findLeadEmails, MAPS_PAGE_USD, searchPlaces } from "../lib/leads";
+import { EMAIL_USD, emailMethod, findLeadEmails, MAPS_PAGE_USD, searchPlaces } from "../lib/leads";
 import { affordableForAi, AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, SERP_ATTEMPTS, type SearchRequest } from "../lib/mention-search";
 import { mapLimit } from "../lib/pool";
 import { errorMessage, isFatalForRun } from "../lib/yep";
@@ -86,7 +86,7 @@ async function communitySearch(yep: YepApi, request: SearchRequest, ai: boolean,
     if (scored.length < mentions.length) warnings.push(`AI scoring covered the first ${scored.length} results to stay under the spending limit.`);
     const scoring = await aiScore(yep, scored, { mode: request.mode, terms: request.terms, product });
     costUsd += scoring.costUsd;
-    if (scoring.failed) warnings.push(`${scoring.failed} AI scoring batch${scoring.failed === 1 ? "" : "es"} failed; those results keep their keyword scores.`);
+    if (scoring.failed) warnings.push(`${scoring.failed} AI scoring batch${scoring.failed === 1 ? "" : "es"} failed; those results keep their keyword scores.${scoring.hint}`);
     mentions = [...applyVerdicts(scored, scoring.verdicts), ...mentions.slice(scored.length)];
     if (request.mode === "topic") mentions.sort((a, b) => b.intent - a.intent);
   }
@@ -205,17 +205,16 @@ export const lookups: Lookup[] = [
     name: "lead_emails",
     title: "Find emails for leads",
     description:
-      "Contact emails for up to 25 businesses that have their own website. method=website reads the homepage ($0.01 each); method=directory asks a business-email directory for people at the domain ($0.03 each). Leads without a website are skipped for free.",
+      "Contact emails for up to 25 businesses that have their own website, read from the homepage ($0.01 each). Leads without a website are skipped for free.",
     feature: "leads",
     ttl: 30 * DAY,
     input: z.object({
       leads: z.array(z.object({ placeId: z.string().min(1).max(300), name: z.string().max(300).default(""), website: z.string().max(2000).nullable().optional(), domain: z.string().max(253).nullable().optional() })).min(1).max(25),
-      method: z.enum(["website", "directory"]).default("website"),
+      method: emailMethod,
     }),
     estimate: (i) => {
       const withSite = i.leads.filter((l) => l.domain || l.website).length;
-      const price = EMAIL_USD[i.method];
-      return { min: 0, max: round(withSite * price.max), formula: `${withSite} leads with a website × $${price.max.toFixed(2)}` };
+      return { min: 0, max: round(withSite * EMAIL_USD), formula: `${withSite} leads with a website × $${EMAIL_USD.toFixed(2)}` };
     },
     run: async (yep, i) => {
       let costUsd = 0;
@@ -223,7 +222,7 @@ export const lookups: Lookup[] = [
       const results = await mapLimit(i.leads, 4, async (l) => {
         const lead = { placeId: l.placeId, name: l.name, website: l.website ?? null, domain: l.domain ?? websiteDomain(l.website) } as Lead;
         try {
-          const res = await findLeadEmails(yep, lead, i.method);
+          const res = await findLeadEmails(yep, lead);
           costUsd += res.costUsd;
           return { placeId: l.placeId, emails: res.emails };
         } catch (error) {

@@ -174,7 +174,7 @@ export default function SellWebsitesPage() {
 
       <Callout tone="cost" title="What it costs">
         <p>
-          $0.07 per Google Maps page of up to 20 businesses and $0.01 per homepage read for an email, on your own YepAPI key. Saving, statuses,
+          $0.07 per Google Maps page of up to 20 businesses and $0.01 per homepage read for an email, on your own HybridAPI key. Saving, statuses,
           notes and export are free.
         </p>
       </Callout>

@@ -15,7 +15,7 @@ import { runLookup } from "../services/run-lookup";
 const locationCache = new Map<string, { at: number; rows: unknown[] }>();
 
 export async function lookupRoutes(app: FastifyInstance) {
-  // Free: YepAPI's public location list. Cached in memory to keep typing snappy.
+  // Free: HybridAPI's public location list. Cached in memory to keep typing snappy.
   app.get<{ Querystring: { q?: string; country?: string } }>("/locations", async (request) => {
     await requireUser(request);
     const { q, country } = parse(z.object({ q: z.string().trim().min(2).max(80), country: z.string().length(2).optional() }), request.query);
@@ -28,8 +28,8 @@ export async function lookupRoutes(app: FastifyInstance) {
     return { ok: true, data: results };
   });
 
-  // Free: remaining prepaid balance on the user's YepAPI account, with this month's paid calls
-  // and spend from usage_log alongside. YepAPI has not always offered the balance endpoint, so a
+  // Free: remaining prepaid balance on the user's HybridAPI account, with this month's paid calls
+  // and spend from usage_log alongside. HybridAPI has not always offered the balance endpoint, so a
   // 404 means "unknown", not an error.
   app.get("/balance", async (request) => {
     const user = await requireUser(request);
@@ -40,8 +40,8 @@ export async function lookupRoutes(app: FastifyInstance) {
       return { ok: true, data: { ...data, available: true, month: await month, checkedAt: new Date() } };
     } catch (error) {
       if (isYepApiError(error) && error.isNotFound) {
-        // Documented, but YepAPI answers 404 for it at times; logged so it can be followed up.
-        request.log.warn({ yepRequestId: error.requestId }, "YepAPI balance endpoint returned 404");
+        // Documented, but HybridAPI answers 404 for it at times; logged so it can be followed up.
+        request.log.warn({ yepRequestId: error.requestId }, "HybridAPI balance endpoint returned 404");
         return { ok: true, data: { balanceUsd: null, balanceCents: null, autoTopup: null, available: false, month: await month, checkedAt: new Date() } };
       }
       month.catch(() => {});
@@ -49,7 +49,7 @@ export async function lookupRoutes(app: FastifyInstance) {
     }
   });
 
-  // Free: every community OpenReach can search, and how (a free API, or Google search through YepAPI).
+  // Free: every community OpenReach can search, and how (a free API, or Google search through HybridAPI).
   app.get("/sources", async (request) => {
     await requireUser(request);
     const sources = SOURCES.map((s) => ({ ...s, via: s.api && apiAvailable(s.api) ? "api" : "google" }));
@@ -72,7 +72,7 @@ export async function lookupRoutes(app: FastifyInstance) {
   });
 
   /**
-   * Runs a paid lookup with the user's YepAPI key.
+   * Runs a paid lookup with the user's HybridAPI key.
    *   ?dryRun=1   return the price estimate only, spend nothing
    *   ?refresh=1  bypass the cache and pay for fresh data
    *   ?cachedOnly=1  return a stored result, or { notCached: true } with the price; never pays

@@ -23,7 +23,7 @@ export const docPages: DocPage[] = [
     title: 'Getting started',
     h1: 'Getting started with OpenReach',
     seoTitle: 'Getting Started with OpenReach',
-    description: 'Get started with OpenReach: create a YepAPI account, paste your key, create a project for your product and run your first search, under a monthly limit.',
+    description: 'Get started with OpenReach: create a HybridAPI account, paste your key, create a project for your product and run your first search, under a monthly limit.',
     section: 'Start here',
   },
   {

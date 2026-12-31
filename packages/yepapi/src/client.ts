@@ -3,7 +3,7 @@ import { YepApiError } from './errors';
 import { computeCost, estimateCost, pricing } from './pricing';
 import type { EndpointData, EndpointParams, YepEndpoint } from './types/index';
 
-export const DEFAULT_BASE_URL = 'https://api.yepapi.com';
+export const DEFAULT_BASE_URL = 'https://api.hybridapi.com';
 
 export interface YepCallInfo {
   endpoint: YepEndpoint;
@@ -11,7 +11,7 @@ export interface YepCallInfo {
   /** HTTP status; 0 when no response was received. */
   status: number;
   /**
-   * 0 for failed calls YepAPI never bills. When the outcome is unknown (client timeout, abort
+   * 0 for failed calls HybridAPI never bills. When the outcome is unknown (client timeout, abort
    * mid-request, 2xx with an unusable body) it is the documented maximum, with `costEstimated`.
    */
   costUsd: number;
@@ -24,9 +24,9 @@ export interface YepCallInfo {
 }
 
 export interface YepApiOptions {
-  /** `yep_sk_...` */
+  /** `ha_sk_...`, or an older `yep_sk_...` */
   apiKey: string;
-  /** Default `https://api.yepapi.com`. */
+  /** Default `https://api.hybridapi.com`. */
   baseUrl?: string;
   /** Default: the global `fetch`. */
   fetch?: FetchLike;
@@ -158,9 +158,6 @@ export interface YepApi {
     userPosts: Method<'/v1/instagram/user-posts'>;
     similar: Method<'/v1/instagram/user-similar'>;
     hashtag: Method<'/v1/instagram/hashtag'>;
-  };
-  email: {
-    domainSearch: Method<'/v1/email/domain-search'>;
   };
 }
 
@@ -347,9 +344,6 @@ export function createYepApi(options: YepApiOptions): YepApi {
       userPosts: method('/v1/instagram/user-posts'),
       similar: method('/v1/instagram/user-similar'),
       hashtag: method('/v1/instagram/hashtag'),
-    },
-    email: {
-      domainSearch: method('/v1/email/domain-search'),
     },
   };
 }

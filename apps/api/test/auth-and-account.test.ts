@@ -32,12 +32,12 @@ describe("sessions", () => {
   });
 });
 
-describe("YepAPI key", () => {
+describe("HybridAPI key", () => {
   it("verifies the key without spending, stores it encrypted and never returns it", async () => {
     const { api, userId } = await signUp();
     const before = harness.fake.requests.length;
     const settings = await api.ok("PUT", "/settings/yepapi-key", { apiKey: YEP_KEY });
-    expect(settings).toMatchObject({ hasYepapiKey: true, yepapiKeyHint: "yep_sk_…6789" });
+    expect(settings).toMatchObject({ hasYepapiKey: true, yepapiKeyHint: "ha_sk_…6789" });
     // The check lists the chat models: free, and only a valid key gets an answer.
     expect(harness.fake.requests.slice(before)).toEqual([{ path: "/v1/ai/models", body: null }]);
 
@@ -50,20 +50,31 @@ describe("YepAPI key", () => {
     expect(removed.hasYepapiKey).toBe(false);
   });
 
-  it("rejects a key YepAPI does not accept", async () => {
+  it("still takes a key from before the rename to HybridAPI", async () => {
+    const { api } = await signUp();
+    expect(await api.ok("PUT", "/settings/yepapi-key", { apiKey: "yep_sk_test_0123456789" })).toMatchObject({ hasYepapiKey: true, yepapiKeyHint: "yep_sk_…6789" });
+  });
+
+  it("reads settings saved under the old names, and prefers the new ones", async () => {
+    const { withOldNames } = await import("../src/env");
+    expect(withOldNames({ YEPAPI_BASE_URL: "https://old.example" }).HYBRIDAPI_BASE_URL).toBe("https://old.example");
+    expect(withOldNames({ YEPAPI_BASE_URL: "https://old.example", HYBRIDAPI_BASE_URL: "https://new.example" }).HYBRIDAPI_BASE_URL).toBe("https://new.example");
+  });
+
+  it("rejects a key HybridAPI does not accept", async () => {
     const { api } = await signUp();
     const res = await api.put("/settings/yepapi-key", { apiKey: "not_a_valid_key" });
     expect(res.status).toBe(400);
     expect(res.body.error?.message).toMatch(/rejected this key/);
   });
 
-  it("tells a frozen account and a YepAPI outage apart from a bad key, and keeps nothing", async () => {
+  it("tells a frozen account and a HybridAPI outage apart from a bad key, and keeps nothing", async () => {
     const { api, userId } = await signUp();
     harness.fake.failures.set("/v1/ai/models", [{ status: 403, code: "ACCOUNT_FROZEN" }]);
     const frozen = await api.put("/settings/yepapi-key", { apiKey: YEP_KEY });
     expect(frozen.body.error?.message).toMatch(/frozen/);
 
-    // A server error is retried once; two in a row are reported as YepAPI's problem, with the status.
+    // A server error is retried once; two in a row are reported as HybridAPI's problem, with the status.
     harness.fake.failures.set("/v1/ai/models", [
       { status: 502, code: "UPSTREAM_ERROR" },
       { status: 502, code: "UPSTREAM_ERROR" },
@@ -81,7 +92,7 @@ describe("YepAPI key", () => {
     harness.fake.failures.delete("/v1/ai/models");
   });
 
-  it("reports the balance as unknown, not as an error, when YepAPI has no balance endpoint", async () => {
+  it("reports the balance as unknown, not as an error, when HybridAPI has no balance endpoint", async () => {
     const { api } = await signUp();
     await api.ok("PUT", "/settings/yepapi-key", { apiKey: YEP_KEY });
     expect(await api.ok("GET", "/balance")).toMatchObject({ balanceUsd: 5, available: true });

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { extractEmails, hasOwnWebsite, type Lead, toLead } from "@openreach/shared";
 import type { MapsCircle, MapsPriceLevel, YepApi } from "@openreach/yepapi";
 import type { LeadSearchParams } from "../db/data-schema";
@@ -65,25 +66,17 @@ export function dedupeLeads(leads: Lead[]): Lead[] {
   return [...seen.values()];
 }
 
-export type EmailMethod = "website" | "directory";
-export const EMAIL_USD: Record<EmailMethod, { min: number; max: number }> = {
-  // /v1/scrape of the homepage, $0.01.
-  website: { min: 0.01, max: 0.01 },
-  // /v1/email/domain-search, $0.03 per 10 emails, 10 at most here.
-  directory: { min: 0.03, max: 0.03 },
-};
+/** /v1/scrape of the homepage. */
+export const EMAIL_USD = 0.01;
+
+/** Kept as a setting because callers send it; the email directory it could also name is gone from HybridAPI. */
+export const emailMethod = z.enum(["website"], { error: 'Emails come from the homepage now: use method "website" or leave it out' }).default("website");
 
 /**
- * Contact emails for a lead with its own website: either what the homepage shows (a mailto or
- * a written address), or the people a business-email directory knows at that domain.
+ * Contact emails for a lead with its own website: what the homepage shows (a mailto or a written address).
  */
-export async function findLeadEmails(yep: YepApi, lead: Lead, method: EmailMethod): Promise<{ emails: string[]; costUsd: number }> {
+export async function findLeadEmails(yep: YepApi, lead: Lead): Promise<{ emails: string[]; costUsd: number }> {
   if (!lead.domain || !hasOwnWebsite(lead)) return { emails: [], costUsd: 0 };
-  if (method === "directory") {
-    const res = await yep.email.domainSearch({ domain: lead.domain, limit: 10 });
-    const emails = (res.data.emails ?? []).filter((e) => (e.confidenceScore ?? 100) >= 50).map((e) => e.email.toLowerCase());
-    return { emails: [...new Set(emails)], costUsd: res.costUsd };
-  }
   const res = await yep.scrape.page({ url: lead.website ?? `https://${lead.domain}`, format: "markdown" });
   const body = String(res.data.markdown ?? res.data.content ?? "");
   // Addresses on the business's own domain first; others (a gmail address) are often the owner's.

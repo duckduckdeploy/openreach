@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { creditExamples } from '@/content/pricing';
-import { YEPAPI_URL } from '@/lib/site';
+import { HYBRIDAPI_URL } from '@/lib/site';
 import { ButtonLink } from './button';
 
 const steps = [
-  { title: 'Sign up at YepAPI', body: 'New accounts get $5 in free credit, for a limited time.' },
-  { title: 'Copy your API key', body: 'It is on your YepAPI dashboard once you sign in.' },
+  { title: 'Sign up at HybridAPI', body: 'New accounts get $5 in free credit, for a limited time.' },
+  { title: 'Copy your API key', body: 'It is on your HybridAPI dashboard once you sign in.' },
   { title: 'Paste it into OpenReach', body: 'During account setup, or later in Settings. Every tool works from there.' },
 ];
 
-interface YepapiOfferProps {
+interface HybridapiOfferProps {
   /** Show what $5 covers (on the pricing page). */
   examples?: boolean;
   /** The band it sits in; pick one that differs from its neighbours. */
@@ -19,9 +19,9 @@ interface YepapiOfferProps {
 
 /**
  * The one place a page talks about the data provider: a plain, no-sales-talk note on how to get search data,
- * with YepAPI's limited-time $5 sign-up credit. Use it once, only on pages about the tools or setup.
+ * with HybridAPI's limited-time $5 sign-up credit. Use it once, only on pages about the tools or setup.
  */
-export function YepapiOffer({ examples = false, tone = 'white' }: YepapiOfferProps) {
+export function HybridapiOffer({ examples = false, tone = 'white' }: HybridapiOfferProps) {
   return (
     <section id="free-credit" aria-labelledby="credit-title" className={`band-${tone} scroll-mt-20 border-y border-line`}>
       <div className="container-page py-20 md:py-24">
@@ -31,8 +31,8 @@ export function YepapiOffer({ examples = false, tone = 'white' }: YepapiOfferPro
             Start with $5 of free search data
           </h2>
           <p className="text-lede mx-auto mt-5">
-            Creator, Google Maps and search data in OpenReach comes from YepAPI. Sign up there and new accounts get $5 in free
-            credit, for a limited time. That is enough to try every tool before you spend anything.
+            Creator, Google Maps and search data in OpenReach comes from HybridAPI. Sign up there and new accounts get $5 in free
+            credit, for a limited time. That is enough to try every tool before you spend anything; only the optional AI check needs a first top-up.
           </p>
         </div>
 
@@ -63,8 +63,8 @@ export function YepapiOffer({ examples = false, tone = 'white' }: YepapiOfferPro
         ) : null}
 
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <ButtonLink href={YEPAPI_URL} size="lg">
-            Sign up at YepAPI
+          <ButtonLink href={HYBRIDAPI_URL} size="lg">
+            Sign up at HybridAPI
             <ArrowUpRight className="size-4" aria-hidden="true" />
           </ButtonLink>
           <ButtonLink href="/docs/getting-started" variant="secondary" size="lg">
@@ -72,7 +72,7 @@ export function YepapiOffer({ examples = false, tone = 'white' }: YepapiOfferPro
           </ButtonLink>
         </div>
         <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-faint">
-          The free credit is YepAPI’s limited-time offer and may end. After it, you pay YepAPI per lookup at its price. OpenReach
+          The free credit is HybridAPI’s limited-time offer and may end. After it, you pay HybridAPI per lookup at its price. OpenReach
           lists every call with its cost and a monthly limit caps what you spend.{' '}
           {examples ? null : (
             <Link href="/pricing" className="underline underline-offset-4 hover:text-ink">

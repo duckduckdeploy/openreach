@@ -1,6 +1,6 @@
 import { LegalPage } from '@/components/legal-page';
 import { pageMeta } from '@/lib/metadata';
-import { YEPAPI_URL } from '@/lib/site';
+import { HYBRIDAPI_URL } from '@/lib/site';
 
 export const metadata = pageMeta({
   title: 'Privacy (draft)',
@@ -20,7 +20,7 @@ export default function PrivacyPage() {
       <h2>What the hosted version stores</h2>
       <ul>
         <li>The account details you give us when you sign up.</li>
-        <li>Your YepAPI key, stored encrypted, so the app can make calls on your behalf.</li>
+        <li>Your HybridAPI key, stored encrypted, so the app can make calls on your behalf.</li>
         <li>
           The work you create in the app: projects, saved creators and leads with your notes and statuses, lead searches,
           monitors and the mentions they find.
@@ -31,13 +31,13 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
-      <h2>YepAPI</h2>
+      <h2>HybridAPI</h2>
       <p>
-        Creator, Google Maps and search data comes from YepAPI. When you run an action, the request is sent to YepAPI using your key. Your
-        billing relationship is with YepAPI, and their handling of your account and payment data is covered by their
+        Creator, Google Maps and search data comes from HybridAPI. When you run an action, the request is sent to HybridAPI using your key. Your
+        billing relationship is with HybridAPI, and their handling of your account and payment data is covered by their
         own policies at{' '}
-        <a href={YEPAPI_URL} rel="noopener">
-          yepapi.com
+        <a href={HYBRIDAPI_URL} rel="noopener">
+          hybridapi.com
         </a>
         . OpenReach does not process payments.
       </p>

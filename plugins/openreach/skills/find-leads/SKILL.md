@@ -10,7 +10,7 @@ description: Build a list of local businesses from Google Maps that fit the user
 - Rough costs:
   - `find_leads` $0.07 per page of 20 places, up to 3 pages
   - `start_lead_search` $0.07 per page searched: queries × places × pages, or grid points × queries × pages
-  - `find_saved_lead_emails` $0.01 per lead (homepage) or $0.03 (email directory)
+  - `find_saved_lead_emails` $0.01 per lead, read from the homepage
 - Before each paid call, run it with `dry_run: true` and say the price. Agree a limit and pass it as `max_cost_usd`. Always confirm a lead search's price before starting it.
 - End with what the paid calls cost in total.
 - Never email or call anyone for the user.
@@ -28,5 +28,5 @@ description: Build a list of local businesses from Google Maps that fit the user
 
    Poll `get_lead_search` until it is completed.
 4. **Clean.** Read the saved leads with `list_leads` (`search_id` from the search). Point out chains and duplicates and remove what the user doesn't want with `update_leads` (status `lost`).
-5. **Emails.** For leads with a website, offer `find_saved_lead_emails` with `method: "website"` first; the directory only for the ones still missing.
+5. **Emails.** For leads with a website, offer `find_saved_lead_emails`.
 6. **Hand over.** A table: name, category, rating, reviews, phone, website, email. Tag the batch with `update_leads` and tell the user the CSV export is in the app's lead list.

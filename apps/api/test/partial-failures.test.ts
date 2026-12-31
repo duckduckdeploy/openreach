@@ -216,3 +216,12 @@ describe("monthly budget", () => {
     await expect(yep.maps.search({ query: "plumber", limit: 20 })).resolves.toBeTruthy();
   });
 });
+
+it("says why the AI check fails on an account that has never topped up, and keeps the results", async () => {
+  const { api, project } = await readyUser();
+  harness.fake.failures.set("/v1/ai/chat", Array.from({ length: 20 }, () => ({ status: 402, code: "NO_CREDITS" })));
+  const res = await api.ok("POST", `/projects/${project.id}/lookups/find_conversations`, { problems: ["crm"], sources: ["hackernews"], aiScoring: true });
+  harness.fake.failures.delete("/v1/ai/chat");
+  expect(res.data.warnings.join(" ")).toMatch(/unlocks AI models after your first top-up/);
+  expect(res.data.mentions.length).toBeGreaterThan(0);
+});

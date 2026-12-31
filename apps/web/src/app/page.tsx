@@ -10,7 +10,7 @@ import { FaqList } from '@/components/faq';
 import { FeatureGrid } from '@/components/feature-grid';
 import { JsonLd } from '@/components/json-ld';
 import { SectionHeader } from '@/components/section';
-import { YepapiOffer } from '@/components/yepapi-offer';
+import { HybridapiOffer } from '@/components/hybridapi-offer';
 import { areas, homeFaqs } from '@/content/home';
 import { selfHostDocker } from '@/content/snippets';
 import { getTool } from '@/content/tools';
@@ -301,7 +301,7 @@ export default function HomePage() {
         </div>
       </Band>
 
-      <YepapiOffer />
+      <HybridapiOffer />
 
       <Band tone="white" labelledBy="faq-title">
         <div className="mx-auto max-w-3xl">

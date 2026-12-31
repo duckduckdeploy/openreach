@@ -1,8 +1,8 @@
 /**
- * Runs each engine once against the real YepAPI and prints a summary, to catch response shapes that
+ * Runs each engine once against the real HybridAPI and prints a summary, to catch response shapes that
  * drifted from what the code expects. Costs about $0.25. Not part of the test suite.
  *
- *   YEPAPI_KEY=yep_sk_… pnpm --filter @openreach/api exec tsx scripts/live-check.ts
+ *   HYBRIDAPI_KEY=ha_sk_… pnpm --filter @openreach/api exec tsx scripts/live-check.ts
  */
 import { createYepApi } from "@openreach/yepapi";
 
@@ -10,8 +10,8 @@ process.env.DATABASE_URL ??= "postgres://unused";
 process.env.AUTH_SECRET ??= "live-check-secret-that-is-long-enough-xx";
 process.env.ENCRYPTION_KEY ??= Buffer.alloc(32, 1).toString("base64");
 
-const key = process.env.YEPAPI_KEY;
-if (!key) throw new Error("Set YEPAPI_KEY");
+const key = process.env.HYBRIDAPI_KEY;
+if (!key) throw new Error("Set HYBRIDAPI_KEY");
 const { analyseCreator, discoverCreators } = await import("../src/lib/creators");
 const { searchPlaces } = await import("../src/lib/leads");
 const { planSearches, rankCommunities, runSearches } = await import("../src/lib/mention-search");

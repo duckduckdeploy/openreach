@@ -218,7 +218,7 @@ export async function processMonitorRun(runId: string) {
       if (affordable.length) {
         const scoring = await aiScore(yep, affordable, { mode: monitor.kind, terms: monitor.terms, product: project.description });
         costUsd += scoring.costUsd;
-        if (scoring.failed) warnings.push(`${scoring.failed} of ${aiBatches(affordable.length)} AI scoring batches failed; the next run tries those results again.`);
+        if (scoring.failed) warnings.push(`${scoring.failed} of ${aiBatches(affordable.length)} AI scoring batches failed; the next run tries those results again.${scoring.hint}`);
         for (const [url, verdict] of scoring.verdicts) verdicts.set(url, verdict);
       }
       if (!cancelled && !stopped && affordable.length < waiting.length) warnings.push(`AI scoring covered ${affordable.length} of ${waiting.length} results to stay under the spending limit; the next run scores the rest.`);

@@ -6,7 +6,7 @@ import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
 import { requireProject, requireUser } from "../lib/context";
 import { conflict, notFound, parse, uuidParam } from "../lib/errors";
-import { dedupeLeads, EMAIL_USD, findLeadEmails } from "../lib/leads";
+import { dedupeLeads, EMAIL_USD, emailMethod, findLeadEmails } from "../lib/leads";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
 import { getYep } from "../lib/yep";
@@ -150,11 +150,10 @@ export async function leadRoutes(app: FastifyInstance) {
   app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/leads/emails", async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
-    const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(100), method: z.enum(["website", "directory"]).default("website"), again: z.boolean().default(false) }), request.body);
+    const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(100), method: emailMethod, again: z.boolean().default(false) }), request.body);
     // Leads that already have an email are left out, unless asked for again: each one checked is paid.
     const rows = (await dataDb.select().from(schema.leads).where(and(eq(schema.leads.projectId, project.id), inArray(schema.leads.id, input.ids)))).filter((row) => hasOwnWebsite(row) && (input.again || !row.emails.length));
-    const price = EMAIL_USD[input.method].max;
-    const estimate = { min: 0, max: Math.round(rows.length * price * 100) / 100 };
+    const estimate = { min: 0, max: Math.round(rows.length * EMAIL_USD * 100) / 100 };
     if (request.query.dryRun === "1") return { ok: true, data: { estimate, leads: rows.length, dryRun: true } };
     assertWithinCeiling(estimate, ceilingOf(request.query.maxCostUsd));
     const yep = await getYep({ userId: user.id, projectId: project.id, feature: "leads" });
@@ -163,7 +162,7 @@ export async function leadRoutes(app: FastifyInstance) {
     const failed: string[] = [];
     await mapLimit(rows, 4, async (row) => {
       try {
-        const res = await findLeadEmails(yep, row.data, input.method);
+        const res = await findLeadEmails(yep, row.data);
         costUsd += res.costUsd;
         if (!res.emails.length) return;
         found += 1;

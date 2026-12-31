@@ -2,7 +2,7 @@ export interface PriceRow {
   action: string;
   /** What one call returns or covers. */
   unit: string;
-  /** YepAPI's price at the time of writing; null when it is not listed. */
+  /** HybridAPI's price at the time of writing; null when it is not listed. */
   price: string | null;
   /** The tool or feature page this action belongs to. */
   href?: string;
@@ -15,7 +15,6 @@ export const priceRows: PriceRow[] = [
   { action: 'Analyse a creator', unit: 'Profile and recent posts: averages, engagement, contacts', price: '$0.02 – $0.03', href: '/tools/engagement-rate-calculator' },
   { action: 'Google Maps search', unit: 'One page of up to 20 businesses', price: '$0.07', href: '/tools/google-maps-scraper' },
   { action: 'Lead email (homepage)', unit: 'A contact email from one business’s website', price: '$0.01', href: '/tools/lead-finder' },
-  { action: 'Lead email (directory)', unit: 'Up to 10 people at one business domain', price: '$0.03', href: '/tools/lead-finder' },
   { action: 'Community search', unit: 'One community through Google, 10 results', price: '$0.01', href: '/tools/brand-monitoring' },
   { action: 'Hacker News, GitHub, Stack Overflow', unit: 'Searched through their free official APIs', price: 'Free', href: '/tools/brand-monitoring' },
   { action: 'Subreddit finder', unit: 'One topic in three phrasings, 20 results each', price: '$0.06', href: '/tools/subreddit-finder' },
@@ -28,7 +27,7 @@ export interface CreditExample {
   detail: string;
 }
 
-/** What the $5 in free credits on a new YepAPI account covers. Each line is an alternative, not a bundle. */
+/** What the $5 in free credits on a new HybridAPI account covers. Each line is an alternative, not a bundle. */
 export const creditExamples: CreditExample[] = [
   { amount: 'about 1,400', what: 'businesses from Google Maps', detail: '70 pages of 20, $0.07 each' },
   { amount: 'about 200', what: 'creators analysed', detail: 'profile and recent posts, $0.02 – $0.03' },
@@ -45,7 +44,7 @@ export const pricingFaqs: Faq[] = [
     question: 'Is OpenReach free?',
     answer: [
       'The software is. The hosted app at openreach.gg costs nothing today and every feature is unlimited. The self-hosted version is open source under the MIT licence, with every feature unlocked.',
-      'What costs money is data: creator profiles, Google Maps results and search results. You pay per lookup at YepAPI’s price, every call is listed with its cost in Settings and usage, and a monthly limit caps what you spend.',
+      'What costs money is data: creator profiles, Google Maps results and search results. You pay per lookup at HybridAPI’s price, every call is listed with its cost in Settings and usage, and a monthly limit caps what you spend.',
     ],
   },
   {
@@ -62,7 +61,7 @@ export const pricingFaqs: Faq[] = [
   {
     question: 'Who do I pay for data?',
     answer: [
-      'The data provider, YepAPI, directly. You add your own key during account setup, and each lookup is billed to it at their pay-per-call price. OpenReach never handles that payment.',
+      'The data provider, HybridAPI, directly. You add your own key during account setup, and each lookup is billed to it at their pay-per-call price. OpenReach never handles that payment.',
     ],
   },
   {
@@ -75,7 +74,7 @@ export const pricingFaqs: Faq[] = [
     question: 'What happens when my credits run out?',
     answer: [
       'Lookups that need data stop until you add credit with the data provider. Everything you have saved keeps working.',
-      'For a limited time, new YepAPI accounts start with $5 in free credit.',
+      'For a limited time, new HybridAPI accounts start with $5 in free credit. It covers data; HybridAPI unlocks AI models, which the optional AI check uses, after a first top-up.',
     ],
   },
   {

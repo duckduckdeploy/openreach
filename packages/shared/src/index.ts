@@ -13,19 +13,19 @@ export type AiModel = {
   name: string;
   provider: string;
   contextWindow: number | null;
-  /** USD per million input tokens, as listed in YepAPI's docs when this file was generated. */
+  /** USD per million input tokens, as listed in HybridAPI's docs when this file was generated. */
   inputPerM: number | null;
   outputPerM: number | null;
   /** Searches the web on every request, with or without the webSearch option. */
   searchGrounded: boolean;
 };
 
-/** Snapshot of YepAPI's chat models. The API's live list takes precedence when it can be read. */
+/** Snapshot of HybridAPI's chat models. The API's live list takes precedence when it can be read. */
 export const MODEL_CATALOG: AiModel[] = catalog;
 
 /**
  * The model that scores mentions and conversations and writes search phrasings. Cheap and reliable
- * with JSON; YepAPI bills at least $0.01 a request, so results are scored in batches.
+ * with JSON; HybridAPI bills at least $0.01 a request, so results are scored in batches.
  */
 export const SCORING_MODEL = "google/gemini-2.5-flash";
 

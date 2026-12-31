@@ -91,7 +91,7 @@ describe("paid lookups", () => {
   it("cachedOnly still runs a search that costs nothing", async () => {
     const { api, project } = await readyUser();
     const result = await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions?cachedOnly=1`, { terms: ["acme"], sources: ["hackernews"] });
-    expect(result.data.items ?? result.data.mentions ?? result.data).toBeTruthy();
+    expect(result.data.mentions.length).toBeGreaterThan(0);
     expect(result.notCached).toBeUndefined();
   });
 
@@ -106,7 +106,7 @@ describe("paid lookups", () => {
     expect((await api.post("/projects", { name: "Nowhere", country: "zz" })).status).toBe(400);
   });
 
-  it("refuses a lookup whose worst case is above max_cost_usd, before calling YepAPI", async () => {
+  it("refuses a lookup whose worst case is above max_cost_usd, before calling HybridAPI", async () => {
     const { api, project } = await readyUser();
     const before = harness.fake.requests.length;
     const res = await api.post(`/projects/${project.id}/lookups/find_leads?maxCostUsd=0.1`, { query: "plumber", pages: 3 });

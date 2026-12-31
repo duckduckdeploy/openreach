@@ -62,7 +62,7 @@ No monthly plan: the software is free, and data is paid per lookup, under a mont
   </tr>
   <tr>
     <td width="26%">🗺️ Lead finder</td>
-    <td>Businesses on Google Maps for any search and place, with phone, website, rating, reviews and hours. Filter rules with all/any groups: no website, under 20 reviews, rated under 4, a word in the name… Lead searches run many queries across many places, or a grid over a whole city, in the background. Emails from the business's homepage or an email directory</td>
+    <td>Businesses on Google Maps for any search and place, with phone, website, rating, reviews and hours. Filter rules with all/any groups: no website, under 20 reviews, rated under 4, a word in the name… Lead searches run many queries across many places, or a grid over a whole city, in the background. Emails from the business's homepage</td>
   </tr>
   <tr>
     <td width="26%">📣 Brand mentions</td>
@@ -137,7 +137,7 @@ Every skill prices paid steps with `dry_run` first and passes the limit you agre
 
 ## 🔎 Data
 
-Social, Maps, search and email data come from [YepAPI](https://yepapi.com?ref=openreach). You add your own key when you set up your account, and each lookup is billed to it. Hacker News, GitHub and Stack Exchange are searched through their free official APIs, and Reddit through its official API when you register an app.
+Social, Maps, search and email data come from [HybridAPI](https://www.hybridapi.com/?ref=openreach) (formerly YepAPI; older keys still work). You add your own key when you set up your account, and each lookup is billed to it. Hacker News, GitHub and Stack Exchange are searched through their free official APIs, and Reddit through its official API when you register an app.
 
 ## 🛠️ Development
 
@@ -151,7 +151,7 @@ pnpm typecheck
 pnpm test
 ```
 
-The tests need no database, network or API keys. `apps/api/test` runs the real API against an in-memory Postgres (PGlite) with the real migrations and a stand-in for the data provider and the community APIs (`apps/api/src/testing/fake-yepapi.ts`). For local work without a data key, run the stand-in with `pnpm --filter @openreach/api fake-yepapi` and set `YEPAPI_BASE_URL` and `COMMUNITY_API_BASE_URL` to `http://localhost:4399`.
+The tests need no database, network or API keys. `apps/api/test` runs the real API against an in-memory Postgres (PGlite) with the real migrations and a stand-in for the data provider and the community APIs (`apps/api/src/testing/fake-yepapi.ts`). For local work without a data key, run the stand-in with `pnpm --filter @openreach/api fake-yepapi` and set `HYBRIDAPI_BASE_URL` and `COMMUNITY_API_BASE_URL` to `http://localhost:4399`.
 
 ```
 apps/api          Fastify API, MCP server, background worker (pg-boss)

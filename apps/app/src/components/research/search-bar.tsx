@@ -183,7 +183,7 @@ function SearchPrice({ scopeId, name, input, text, note }: { scopeId: string; na
   return (
     <span className="ml-auto text-[13px] text-muted" role="status">
       {note && <span className="mr-3">{note}</span>}
-      {price.checking ? "Checking price…" : price.estimate ? <span title="Paid from your YepAPI credits. Repeating a recent search is free.">Costs {priceRange(price.estimate)}</span> : null}
+      {price.checking ? "Checking price…" : price.estimate ? <span title="Paid from your HybridAPI credits. Repeating a recent search is free.">Costs {priceRange(price.estimate)}</span> : null}
     </span>
   );
 }

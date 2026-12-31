@@ -39,8 +39,8 @@ export default function McpToolsPage() {
         head={head}
         mono={[0, 2]}
         rows={[
-          ['whoami', 'The signed-in user and whether a YepAPI key is connected.', 'free'],
-          ['get_balance', 'Remaining YepAPI balance, and this month’s paid calls, spend and limit.', 'free'],
+          ['whoami', 'The signed-in user and whether a HybridAPI key is connected.', 'free'],
+          ['get_balance', 'Remaining HybridAPI balance, and this month’s paid calls, spend and limit.', 'free'],
           ['get_usage', 'This month’s spend by feature and day, with the latest calls.', 'free'],
           ['list_projects', 'Projects with website, description, niche words, competitors and market.', 'free'],
           ['create_project', 'Create a project for a product.', 'free'],
@@ -52,7 +52,7 @@ export default function McpToolsPage() {
       />
 
       <h2 id="lookups">Paid lookups</h2>
-      <p>The lookups share their names with the REST lookup routes. Their inputs are in each tool’s schema. Prices are YepAPI’s at the time of writing.</p>
+      <p>The lookups share their names with the REST lookup routes. Their inputs are in each tool’s schema. Prices are HybridAPI’s at the time of writing.</p>
       <DocTable
         caption="Paid lookup tools"
         head={head}
@@ -63,7 +63,7 @@ export default function McpToolsPage() {
           ['analyse_creators', 'The same for up to 25 creators on one platform.', '$0.02 – $0.03 each'],
           ['similar_creators', 'Instagram’s suggestions of accounts like one you know.', '$0.01'],
           ['find_leads', 'Businesses on Google Maps for a search in a place, up to 3 pages of 20.', '$0.07 per page'],
-          ['lead_emails', 'Contact emails for up to 25 businesses with a website, from the homepage or a directory.', '$0.01 or $0.03 each'],
+          ['lead_emails', 'Contact emails for up to 25 businesses with a website, from the homepage.', '$0.01 each'],
           ['brand_mentions', 'Pages in communities that name your brand, with the communities they come from.', '$0.01 per Google search'],
           ['find_conversations', 'People asking about a problem, ranked by intent, with the communities they cluster in.', '$0.01 per Google search'],
           ['find_subreddits', 'Subreddits ranked by matching threads, replies and recency.', '$0.02 – $0.03 per phrasing'],

@@ -41,14 +41,14 @@ export default function HowItWorksPage() {
         caption="Data sources"
         head={['Data', 'Source', 'Cost']}
         rows={[
-          ['YouTube, TikTok and Instagram creators', 'YepAPI', 'Paid per call, from your key'],
-          ['Businesses on Google Maps', 'Google’s official Places data, through YepAPI', 'Paid per page of 20'],
-          ['Reddit, Quora, X, LinkedIn and most communities', 'Google search results restricted to each site, through YepAPI', 'Paid per search'],
+          ['YouTube, TikTok and Instagram creators', 'HybridAPI', 'Paid per call, from your key'],
+          ['Businesses on Google Maps', 'Google’s official Places data, through HybridAPI', 'Paid per page of 20'],
+          ['Reddit, Quora, X, LinkedIn and most communities', 'Google search results restricted to each site, through HybridAPI', 'Paid per search'],
           ['Hacker News', 'The official Algolia API', 'Free'],
           ['GitHub issues and discussions', 'The official GitHub search API', 'Free'],
           ['Stack Overflow', 'The official Stack Exchange API', 'Free'],
           ['Reddit (self-hosted, optional)', 'Reddit’s official API, with the install’s own app credentials', 'Free'],
-          ['Lead emails', 'A business’s own homepage, or a business-email directory, through YepAPI', 'Paid per lead'],
+          ['Lead emails', 'A business’s own homepage, through HybridAPI', 'Paid per lead'],
         ]}
       />
       <Callout title="What OpenReach never does">
@@ -79,7 +79,7 @@ export default function HowItWorksPage() {
 
       <h2 id="security">Security</h2>
       <ul>
-        <li>YepAPI keys are encrypted at rest and never returned by the API.</li>
+        <li>HybridAPI keys are encrypted at rest and never returned by the API.</li>
         <li>OpenReach API keys are stored as hashes and shown once.</li>
         <li>
           A paid call is not repeated after a server error or a lost connection, since it may already have been billed. The one exception is searching

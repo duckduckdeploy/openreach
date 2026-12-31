@@ -120,7 +120,6 @@ export const features: Feature[] = [
     costs: [
       { action: 'Google Maps search', unit: 'One page of up to 20 businesses', price: '$0.07' },
       { action: 'Lead email (homepage)', unit: 'One business with a website', price: '$0.01' },
-      { action: 'Lead email (directory)', unit: 'Up to 10 people at one domain', price: '$0.03' },
     ],
     costNote: 'A 4 × 4 grid with one query and one page is 16 searches, about $1.12.',
   },
@@ -262,7 +261,7 @@ export const features: Feature[] = [
     costNote: 'A monitor costs the same per run as the search it repeats; its dry run shows the price of a run and of a month.',
     faqs: [
       { question: 'Can the Reddit MCP server post or comment on Reddit?', answer: ['No. It only searches and reads. There is no posting, commenting, voting or messaging tool, so an agent connected to OpenReach cannot do any of those things.'] },
-      { question: 'Does it need a Reddit API key?', answer: ['No. By default Reddit is searched through Google, paid per search from your own YepAPI key. If you self-host, you can add a Reddit app’s client ID and secret and OpenReach uses Reddit’s official API instead, at no data cost.'] },
+      { question: 'Does it need a Reddit API key?', answer: ['No. By default Reddit is searched through Google, paid per search from your own HybridAPI key. If you self-host, you can add a Reddit app’s client ID and secret and OpenReach uses Reddit’s official API instead, at no data cost.'] },
       { question: 'Which AI agents does it work with?', answer: ['Any MCP client: Claude Code, Claude Desktop, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and others. ChatGPT and Claude can sign in with OAuth; the rest use an API key. The [MCP setup guide](/docs/mcp) has the config for each.'] },
       { question: 'How do I find customers on Reddit with it?', answer: ['Ask your agent to run find_conversations for the problems your product solves, then read the highest-intent threads and reply where you can genuinely help. The [Reddit lead generation](/tools/reddit-lead-generation) page explains the approach.'] },
     ],
@@ -318,7 +317,7 @@ export const features: Feature[] = [
     ],
     costNote: 'Results are cached for a day, so asking again about the same niche or channel is free.',
     faqs: [
-      { question: 'Does it use the YouTube Data API?', answer: ['No. YouTube data comes from YepAPI, billed to your own key per call, so there is no Google Cloud project or YouTube quota to set up.'] },
+      { question: 'Does it use the YouTube Data API?', answer: ['No. YouTube data comes from HybridAPI, billed to your own key per call, so there is no Google Cloud project or YouTube quota to set up.'] },
       { question: 'Can it get a YouTuber’s email address?', answer: ['It returns emails written in a channel’s description and flags channels that list a business email. YouTube shows that address only after a CAPTCHA, so OpenReach never returns it; you open the channel’s About page yourself.'] },
       { question: 'Can it contact YouTubers for me?', answer: ['No. OpenReach finds channels, keeps your list and shows their contacts. You write and send each message yourself. The glossary entry on [influencer outreach](/glossary/influencer-outreach) has tips.'] },
       { question: 'Does it work with ChatGPT?', answer: ['Yes, and with Claude, Cursor, VS Code, Codex, Gemini CLI and any other MCP client. See the [MCP setup guide](/docs/mcp).'] },
@@ -375,7 +374,7 @@ export const features: Feature[] = [
       { action: 'Saving, statuses, notes, export', unit: 'Everything in the list', price: 'Free' },
     ],
     faqs: [
-      { question: 'Does it need an Instagram or Meta developer account?', answer: ['No. Instagram data comes from YepAPI, billed per call to your own key. You do not connect an Instagram account or create a Meta app.'] },
+      { question: 'Does it need an Instagram or Meta developer account?', answer: ['No. Instagram data comes from HybridAPI, billed per call to your own key. You do not connect an Instagram account or create a Meta app.'] },
       { question: 'Can it follow, like or DM accounts?', answer: ['No. It only reads public profiles and posts. There is no tool that follows, likes, comments or sends messages.'] },
       { question: 'Why do search results have no follower counts?', answer: ['Instagram’s search often leaves them out. Run analyse_creator or analyse_creators on the accounts you care about to get followers, engagement and contacts.'] },
       { question: 'Which agents does it work with?', answer: ['Claude Code, Claude Desktop, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and any other MCP client. See the [MCP setup guide](/docs/mcp).'] },
@@ -432,7 +431,7 @@ export const features: Feature[] = [
     ],
     costNote: 'Results are cached for a day, so the same search or creator again is free.',
     faqs: [
-      { question: 'Does it need TikTok’s Research API?', answer: ['No. TikTok data comes from YepAPI, paid per call from your own key, with no application to TikTok.'] },
+      { question: 'Does it need TikTok’s Research API?', answer: ['No. TikTok data comes from HybridAPI, paid per call from your own key, with no application to TikTok.'] },
       { question: 'Can it message creators on TikTok?', answer: ['No. It reads public profiles and videos only. You contact creators yourself, through the email or links on their profile.'] },
       { question: 'How is the engagement rate worked out?', answer: ['Average likes plus comments per recent video, divided by followers, over up to 30 videos. The [engagement rate calculator](/tools/engagement-rate-calculator) page explains it.'] },
       { question: 'Which agents does it work with?', answer: ['Any MCP client: Claude Code, Claude Desktop, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and more. See the [MCP setup guide](/docs/mcp).'] },

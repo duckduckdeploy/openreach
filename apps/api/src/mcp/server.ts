@@ -19,7 +19,7 @@ const projectId = z.string().uuid().optional().describe("Project ID from list_pr
 const maxCost = z
   .number()
   .positive()
-  .describe("Spending ceiling in USD for this call, agreed with the user. The call is refused if its worst-case price is higher. Spend comes from the user's own YepAPI balance.");
+  .describe("Spending ceiling in USD for this call, agreed with the user. The call is refused if its worst-case price is higher. Spend comes from the user's own HybridAPI balance.");
 const dryRun = z.boolean().optional().describe("Return the price estimate only. Spends nothing.");
 
 const COORDINATE_KEY = /^(lat|lng|latitude|longitude)$/;
@@ -89,7 +89,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
     { name: "openreach", version: "0.1.0" },
     {
       instructions:
-        "OpenReach finds customers, leads and creators for the user's products: influencers on YouTube, TikTok and Instagram, businesses on Google Maps, brand mentions and people asking for help in communities. Paid tools spend the user's own YepAPI credits: state the price before you run them, pass max_cost_usd, and prefer dry_run to check a price. Results are cached, so repeating a lookup is free until the cache expires. Never contact anyone on the user's behalf: OpenReach finds and organises, the user reaches out. Start with list_projects.",
+        "OpenReach finds customers, leads and creators for the user's products: influencers on YouTube, TikTok and Instagram, businesses on Google Maps, brand mentions and people asking for help in communities. Paid tools spend the user's own HybridAPI credits: state the price before you run them, pass max_cost_usd, and prefer dry_run to check a price. Results are cached, so repeating a lookup is free until the cache expires. Never contact anyone on the user's behalf: OpenReach finds and organises, the user reaches out. Start with list_projects.",
     },
   );
 
@@ -121,11 +121,11 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   }
 
   // ── Account and projects ────────────────────────────────────────────────
-  tool("whoami", "The signed-in user and whether a YepAPI key is connected.", {}, () => rest("GET", "/me"), true);
-  tool("get_balance", "Remaining YepAPI balance for the user's key, whether auto top-up is on, and this month's paid calls, spend and monthly limit. Free.", {}, () => rest("GET", "/balance"), true);
+  tool("whoami", "The signed-in user and whether a HybridAPI key is connected.", {}, () => rest("GET", "/me"), true);
+  tool("get_balance", "Remaining HybridAPI balance for the user's key, whether auto top-up is on, and this month's paid calls, spend and monthly limit. Free.", {}, () => rest("GET", "/balance"), true);
   tool(
     "get_usage",
-    "What OpenReach has spent with the user's YepAPI key this month, by feature and by day, with the 10 latest calls. Free.",
+    "What OpenReach has spent with the user's HybridAPI key this month, by feature and by day, with the 10 latest calls. Free.",
     {},
     async () => {
       const usage = (await rest("GET", "/usage")) as Json;
@@ -271,9 +271,9 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "find_saved_lead_emails",
-    "Find contact emails for up to 100 saved leads that have a website and no email yet, and store them on the leads. method=website reads the homepage ($0.01 each); method=directory asks a business-email directory ($0.03 each). Use dry_run for the price.",
-    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(100), method: z.enum(["website", "directory"]).optional(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
-    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/emails${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids, method: a.method }),
+    "Find contact emails for up to 100 saved leads that have a website and no email yet, and store them on the leads. Reads each homepage, $0.01 a lead. Use dry_run for the price.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(100), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/emails${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids }),
   );
   tool(
     "start_lead_search",

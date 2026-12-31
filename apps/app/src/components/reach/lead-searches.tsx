@@ -167,7 +167,7 @@ function NewSearch({ project, onStarted, onCancel }: { project: Project; onStart
       <ConfirmDialog open={confirm !== null} onClose={() => setConfirm(null)} onConfirm={() => start.mutate()} title="Start this lead search?" confirmLabel={confirm ? `Start · ${priceRange(confirm)}` : "Start"} pending={start.isPending} error={start.error}>
         {confirm && (
           <p>
-            Costs <strong>{priceRange(confirm)}</strong> of your YepAPI credits: {num(confirm.searches)} Maps {confirm.searches === 1 ? "search" : "searches"}{confirm.maxCalls > confirm.searches ? `, up to ${num(confirm.maxCalls)} pages in all` : ""}. It runs in the background; you can leave this page and cancel it any time.
+            Costs <strong>{priceRange(confirm)}</strong> of your HybridAPI credits: {num(confirm.searches)} Maps {confirm.searches === 1 ? "search" : "searches"}{confirm.maxCalls > confirm.searches ? `, up to ${num(confirm.maxCalls)} pages in all` : ""}. It runs in the background; you can leave this page and cancel it any time.
           </p>
         )}
         {draft.rules.rules.length > 0 && <p>Leads: places where {describeRules(draft.rules, LEAD_FIELDS)}.</p>}

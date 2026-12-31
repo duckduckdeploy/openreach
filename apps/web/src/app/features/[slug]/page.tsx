@@ -12,7 +12,7 @@ import { JsonLd } from '@/components/json-ld';
 import { PriceTable } from '@/components/price-table';
 import { RichText } from '@/components/rich-text';
 import { StatusNote } from '@/components/section';
-import { YepapiOffer } from '@/components/yepapi-offer';
+import { HybridapiOffer } from '@/components/hybridapi-offer';
 import { features, getFeature } from '@/content/features';
 import { setupPrompt } from '@/content/snippets';
 import { pageMeta } from '@/lib/metadata';
@@ -270,7 +270,7 @@ export default async function FeaturePage({ params }: FeaturePageProps) {
           </div>
         </section>
 
-        <YepapiOffer />
+        <HybridapiOffer />
 
         {feature.faqs?.length ? (
           <section aria-labelledby="faq-title" className="band-white border-t border-line">

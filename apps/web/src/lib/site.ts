@@ -16,7 +16,7 @@ export const MCP_URL = `${PUBLIC_API_URL}/mcp`;
 
 export const SIGN_UP_URL = `${APP_URL}/sign-up`;
 export const SIGN_IN_URL = `${APP_URL}/sign-in`;
-export const YEPAPI_URL = 'https://yepapi.com?ref=openreach';
+export const HYBRIDAPI_URL = 'https://www.hybridapi.com/?ref=openreach';
 
 export const SITE_NAME = 'OpenReach';
 /** Homepage title tag: keyword first. */
