@@ -145,15 +145,22 @@ describe("monitors", () => {
     expect((await api.ok("GET", `/projects/${project.id}/communities`)).length).toBeGreaterThan(0);
   });
 
-  it("scores only new pages with AI and does not store the ones it rejects", async () => {
+  it("scores each page with AI once, and hides the ones it rejects", async () => {
     const { api, project } = await readyUser();
     const monitor = await api.ok("POST", `/projects/${project.id}/monitors`, { kind: "topic", terms: ["unrelated thing"], sources: ["hackernews"], aiScoring: true, schedule: "manual" });
     expect(monitor.nextRunAt).toBeNull();
     const run = await api.ok("POST", `/monitors/${monitor.id}/runs`);
     await processMonitorRun(run.id);
+    // The fake rejects titles saying "unrelated".
+    const feed = await api.ok("GET", `/projects/${project.id}/mentions`);
+    expect(feed.mentions.every((m: { title: string }) => !/unrelated/i.test(m.title))).toBe(true);
+    // The rejected ones are remembered, so the next run does not pay to score them again.
     const stored = await dataDb.select().from(schema.mentions).where(eq(schema.mentions.monitorId, monitor.id));
-    // The fake rejects titles saying "unrelated"; the Show HN comment survives.
-    expect(stored.every((m) => !/unrelated/i.test(m.title))).toBe(true);
+    expect(stored.some((m) => !m.relevant)).toBe(true);
+    const before = since();
+    const again = await api.ok("POST", `/monitors/${monitor.id}/runs`);
+    await processMonitorRun(again.id);
+    expect(callsTo("/v1/ai/chat", before)).toEqual([]);
   });
 
   it("is started by the scheduler when due, and pausing clears the schedule", async () => {

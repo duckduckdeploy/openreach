@@ -1,14 +1,16 @@
 "use client";
 
 import { DEFAULT_CONVERSATION_SOURCES, DEFAULT_MENTION_SOURCES, type MentionStatus, SOURCES } from "@openreach/shared";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Check, ConfirmDialog, Group, isActive, type RunStatus, RunProgress, SCHEDULES, type Schedule, Segmented, StatusBadge, useRunPoll } from "@/components/kit";
-import { ExportButton } from "@/components/research/lookup-ui";
+import { ExportButton, MoreRows } from "@/components/research/lookup-ui";
 import { Button, Card, CardHeader, EmptyState, ErrorNote, Field, Input, Select, Spinner } from "@/components/ui";
 import { api, dateTime, num } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
+import { fetchAll, inChunks } from "@/lib/pages";
+import { type MonitorEstimate, monitorPrice, useDryRun } from "@/lib/price";
 import { ago } from "./bits";
 import { type FeedItem, mentionCsv, MentionRow, SourcePicker, StatusActions } from "./mentions";
 
@@ -30,7 +32,7 @@ export type Monitor = {
   active: boolean;
   lastRunAt: string | null;
   nextRunAt: string | null;
-  estimate: { searches: number; googleSearches: number; freeSearches: number };
+  estimate: MonitorEstimate & { searches: number; googleSearches: number; freeSearches: number };
   mentions: { total: number; unread: number };
   lastRun: Run | null;
 };
@@ -55,6 +57,17 @@ const COPY: Record<Kind, { noun: string; plural: string; termsLabel: string; ter
 const split = (text: string) => [...new Set(text.split(",").map((t) => t.trim()).filter(Boolean))];
 const SCHEDULE_LABELS: Record<Schedule, string> = { manual: "Manual", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 
+/** The price of a monitor as it is being filled in. */
+function DraftPrice({ projectId, draft }: { projectId: string; draft: object }) {
+  const price = useDryRun<MonitorEstimate>({ path: `/projects/${projectId}/monitors`, body: draft });
+  const text = price.checking ? "Checking price…" : price.estimate ? `Costs ${monitorPrice(price.estimate)}` : "Price unavailable";
+  return (
+    <span className="text-[13px] text-muted" role="status">
+      {text}
+    </span>
+  );
+}
+
 function NewMonitor({ project, kind, onDone }: { project: Project; kind: Kind; onDone: () => void }) {
   const copy = COPY[kind];
   const queryClient = useQueryClient();
@@ -65,12 +78,13 @@ function NewMonitor({ project, kind, onDone }: { project: Project; kind: Kind; o
   const [schedule, setSchedule] = useState<Schedule>(kind === "brand" ? "daily" : "weekly");
   const [aiScoring, setAiScoring] = useState(kind === "topic");
   const [showSources, setShowSources] = useState(false);
+  const draft = { kind, terms: split(terms).slice(0, 5), excludes: split(excludes), competitors: kind === "topic" ? split(competitors).slice(0, 5) : [], sources, schedule, aiScoring };
   const create = useMutation({
     mutationFn: () =>
       api<Monitor>(`/projects/${project.id}/monitors`, {
         method: "POST",
         query: { run: 1 },
-        body: { kind, terms: split(terms).slice(0, 5), excludes: split(excludes), competitors: kind === "topic" ? split(competitors).slice(0, 5) : [], sources, schedule, aiScoring },
+        body: draft,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["monitors", project.id] });
@@ -124,6 +138,7 @@ function NewMonitor({ project, kind, onDone }: { project: Project; kind: Kind; o
           <Button variant="ghost" onClick={onDone}>
             Cancel
           </Button>
+          {draft.terms.length > 0 && sources.length > 0 && <DraftPrice projectId={project.id} draft={draft} />}
           <ErrorNote error={create.error} />
         </div>
       </form>
@@ -157,6 +172,7 @@ function MonitorCard({ monitor, project, onChanged }: { monitor: Monitor; projec
             {monitor.sources.length} sources · {monitor.active ? SCHEDULE_LABELS[monitor.schedule].toLowerCase() : "paused"}
             {monitor.aiScoring ? " · AI check" : ""} · {num(monitor.mentions.total)} found, {num(monitor.mentions.unread)} new
           </p>
+          <p className="mt-0.5 text-xs text-muted">Costs {monitorPrice(monitor.estimate)}</p>
           <p className="mt-0.5 flex items-center gap-2 text-xs text-faint">
             {last ? (
               <>
@@ -204,9 +220,16 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
   const [sort, setSort] = useState<"newest" | "intent">(kind === "topic" ? "intent" : "newest");
 
   const monitors = useQuery({ queryKey: ["monitors", project.id, kind], queryFn: () => api<Monitor[]>(`/projects/${project.id}/monitors`, { query: { kind } }) });
-  const feed = useQuery({
+  const feedPath = `/projects/${project.id}/mentions`;
+  const feedQuery = { kind, status: status || undefined, source: source || undefined, monitorId: monitorId || undefined, minIntent: minIntent || undefined, sort };
+  const feed = useInfiniteQuery({
     queryKey: ["mentions", project.id, kind, status, source, monitorId, minIntent, sort],
-    queryFn: () => api<{ total: number; mentions: FeedRow[] }>(`/projects/${project.id}/mentions`, { query: { kind, status: status || undefined, source: source || undefined, monitorId: monitorId || undefined, minIntent: minIntent || undefined, sort, limit: 200 } }),
+    queryFn: ({ pageParam }) => api<{ total: number; mentions: FeedRow[] }>(feedPath, { query: { ...feedQuery, limit: 200, offset: pageParam } }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.mentions.length, 0);
+      return last.mentions.length && loaded < last.total ? loaded : undefined;
+    },
     placeholderData: keepPreviousData,
   });
   const refresh = () => {
@@ -214,13 +237,14 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
     void queryClient.invalidateQueries({ queryKey: ["mentions", project.id] });
   };
   const setMentionStatus = useMutation({
-    mutationFn: ({ ids, status: next }: { ids: string[]; status: MentionStatus }) => api(`/projects/${project.id}/mentions/status`, { method: "POST", body: { ids, status: next } }),
+    mutationFn: ({ ids, status: next }: { ids: string[]; status: MentionStatus }) => inChunks(ids, (part) => api(`${feedPath}/status`, { method: "POST", body: { ids: part, status: next } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["mentions", project.id] }),
   });
 
   const list = monitors.data ?? [];
   const running = list.filter((m) => isActive(m.lastRun?.status));
-  const rows = feed.data?.mentions ?? [];
+  const rows = feed.data?.pages.flatMap((page) => page.mentions) ?? [];
+  const total = feed.data?.pages[0]?.total ?? 0;
   const unread = rows.filter((m) => m.status === "new");
   const usedSources = [...new Set(list.flatMap((m) => m.sources))];
 
@@ -249,10 +273,10 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
       ))}
 
       {list.length > 0 && (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Card>
             <CardHeader
-              title={`${num(feed.data?.total ?? 0)} ${copy.plural}`}
+              title={`${num(total)} ${copy.plural}`}
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Status" className="h-8 w-32 text-[13px]">
@@ -294,7 +318,7 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
                       <CheckCheck className="size-3.5" aria-hidden /> Mark {unread.length} read
                     </Button>
                   )}
-                  <ExportButton filename={`${project.name}-${copy.plural}.csv`} rows={() => mentionCsv(rows)} />
+                  <ExportButton filename={`${project.name}-${copy.plural}.csv`} rows={async () => mentionCsv(await fetchAll<FeedRow>(feedPath, "mentions", feedQuery))} />
                 </div>
               }
             />
@@ -308,6 +332,7 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
             ) : (
               <p className="px-4 py-10 text-center text-sm text-muted">{feed.isPending ? "Loading…" : "Nothing to review here. New finds appear after each run."}</p>
             )}
+            <MoreRows shown={rows.length} total={total} loading={feed.isFetchingNextPage} onMore={() => void feed.fetchNextPage()} />
           </Card>
           <Card className="self-start">
             <CardHeader title="Monitors" />

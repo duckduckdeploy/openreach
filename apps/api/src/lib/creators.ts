@@ -2,6 +2,7 @@ import { type Creator, type CreatorPost, extractEmails, extractLinks, parseCount
 import type { InstagramPost, InstagramSearchUser, TiktokStats, TiktokUser, TiktokVideo, YepApi, YoutubeSearchItem, YoutubeThumbnail, YoutubeVideoItem } from "@openreach/yepapi";
 import { isYepApiError } from "@openreach/yepapi";
 import { AppError } from "./errors";
+import { errorMessage, isFatalForRun } from "./yep";
 
 /**
  * Creators on YouTube, TikTok and Instagram. Discovery turns a niche keyword into a ranked list of
@@ -17,7 +18,31 @@ const best = (thumbs: YoutubeThumbnail[] | undefined) => {
 const num = (value: unknown) => parseCount(value);
 
 export type DiscoverOptions = { pages: number; country?: string; language?: string };
-export type Discovery = { creators: Creator[]; costUsd: number; notes: string[] };
+/** `partial`: some searches failed; `creators` holds what the others found. */
+export type Discovery = { creators: Creator[]; costUsd: number; notes: string[]; partial?: boolean };
+
+/**
+ * Runs one part of a discovery and keeps what earlier parts paid for when it fails: the failure
+ * becomes a note. `finish` throws it when nothing was found at all.
+ */
+function parts(notes: string[]) {
+  let failure: unknown = null;
+  return {
+    run: async (what: string, part: () => Promise<void>) => {
+      if (failure && isFatalForRun(failure)) return;
+      try {
+        await part();
+      } catch (error) {
+        failure ??= error;
+        notes.push(`${what} did not finish: ${errorMessage(error)}`);
+      }
+    },
+    finish: (creators: Creator[], costUsd: number): Discovery => {
+      if (failure && !creators.length) throw failure;
+      return { creators, costUsd, notes, partial: failure !== null };
+    },
+  };
+}
 
 /** Search calls a discovery makes, for its price: each is $0.01. */
 export const discoveryCalls = (platform: Platform, pages: number) => (platform === "instagram" ? 1 + Math.ceil((pages * 20) / 10) : pages * 2);
@@ -56,17 +81,20 @@ async function discoverYoutube(yep: YepApi, query: string, options: DiscoverOpti
     }
     byId.set(id, creator);
   };
+  const search = parts([]);
   for (const type of ["channel", "video"] as const) {
-    let token: string | undefined;
-    for (let page = 0; page < options.pages; page++) {
-      const res = await yep.youtube.search({ query, type, geo, lang: options.language, token });
-      costUsd += res.costUsd;
-      for (const item of res.data.data ?? []) add(item, type === "video");
-      token = res.data.continuation || undefined;
-      if (!token) break;
-    }
+    await search.run(`YouTube ${type} search`, async () => {
+      let token: string | undefined;
+      for (let page = 0; page < options.pages; page++) {
+        const res = await yep.youtube.search({ query, type, geo, lang: options.language, token });
+        costUsd += res.costUsd;
+        for (const item of res.data.data ?? []) add(item, type === "video");
+        token = res.data.continuation || undefined;
+        if (!token) break;
+      }
+    });
   }
-  return { creators: [...byId.values()], costUsd, notes: [] };
+  return search.finish([...byId.values()], costUsd);
 }
 
 async function resolveYoutubeId(yep: YepApi, handleOrId: string): Promise<{ id: string; costUsd: number }> {
@@ -159,45 +187,50 @@ async function discoverTiktok(yep: YepApi, query: string, options: DiscoverOptio
   const byHandle = new Map<string, Creator>();
   let costUsd = 0;
   let cursor: string | number | undefined;
-  for (let page = 0; page < options.pages; page++) {
-    const res = await yep.tiktok.searchUsers({ keywords: query, cursor, count: "20" });
-    costUsd += res.costUsd;
-    for (const entry of res.data.data?.user_list ?? []) {
-      // Private accounts can't be worked with.
-      if (!entry.user || entry.user.privateAccount) continue;
-      const creator = tiktokCreator(entry.user, entry.stats);
-      if (creator) byHandle.set(creator.handle.toLowerCase(), creator);
+  const search = parts([]);
+  await search.run("TikTok account search", async () => {
+    for (let page = 0; page < options.pages; page++) {
+      const res = await yep.tiktok.searchUsers({ keywords: query, cursor, count: "20" });
+      costUsd += res.costUsd;
+      for (const entry of res.data.data?.user_list ?? []) {
+        // Private accounts can't be worked with.
+        if (!entry.user || entry.user.privateAccount) continue;
+        const creator = tiktokCreator(entry.user, entry.stats);
+        if (creator) byHandle.set(creator.handle.toLowerCase(), creator);
+      }
+      cursor = res.data.data?.cursor;
+      if (!res.data.data?.hasMore) break;
     }
-    cursor = res.data.data?.cursor;
-    if (!res.data.data?.hasMore) break;
-  }
+  });
   cursor = undefined;
-  for (let page = 0; page < options.pages; page++) {
-    const res = await yep.tiktok.search({ keywords: query, cursor, count: "20" });
-    costUsd += res.costUsd;
-    for (const video of res.data.data?.videos ?? []) {
-      const handle = video.author?.unique_id;
-      if (!handle) continue;
-      const key = handle.toLowerCase();
-      const creator = byHandle.get(key) ?? {
-        platform: "tiktok" as const,
-        id: video.author?.id ?? handle,
-        handle,
-        name: video.author?.nickname ?? null,
-        url: tiktokUrl(handle),
-        avatar: video.author?.avatar ?? null,
-        bio: null,
-        followers: null,
-        verified: false,
-      };
-      creator.matchedPosts = (creator.matchedPosts ?? 0) + 1;
-      creator.matchedViews = (creator.matchedViews ?? 0) + (videoStats(video).views ?? 0);
-      byHandle.set(key, creator);
+  await search.run("TikTok video search", async () => {
+    for (let page = 0; page < options.pages; page++) {
+      const res = await yep.tiktok.search({ keywords: query, cursor, count: "20" });
+      costUsd += res.costUsd;
+      for (const video of res.data.data?.videos ?? []) {
+        const handle = video.author?.unique_id;
+        if (!handle) continue;
+        const key = handle.toLowerCase();
+        const creator = byHandle.get(key) ?? {
+          platform: "tiktok" as const,
+          id: video.author?.id ?? handle,
+          handle,
+          name: video.author?.nickname ?? null,
+          url: tiktokUrl(handle),
+          avatar: video.author?.avatar ?? null,
+          bio: null,
+          followers: null,
+          verified: false,
+        };
+        creator.matchedPosts = (creator.matchedPosts ?? 0) + 1;
+        creator.matchedViews = (creator.matchedViews ?? 0) + (videoStats(video).views ?? 0);
+        byHandle.set(key, creator);
+      }
+      cursor = res.data.data?.cursor;
+      if (!res.data.data?.hasMore) break;
     }
-    cursor = res.data.data?.cursor;
-    if (!res.data.data?.hasMore) break;
-  }
-  return { creators: [...byHandle.values()], costUsd, notes: [] };
+  });
+  return search.finish([...byHandle.values()], costUsd);
 }
 
 async function analyseTiktok(yep: YepApi, handle: string): Promise<{ creator: Creator; costUsd: number }> {
@@ -278,33 +311,36 @@ async function discoverInstagram(yep: YepApi, query: string, options: DiscoverOp
   // snippet ("12K Followers, 300 Following, 500 Posts"); a post or reel names its author in the
   // title ("Name (@handle) • Instagram photos…", "@handle on Instagram: …").
   const depth = Math.min(100, options.pages * 20);
-  const serp = await yep.serp.google({ query: `${query} instagram`, depth });
-  costUsd += serp.costUsd;
-  for (const result of serp.data.results ?? []) {
-    if (result.type !== "organic" || !/(^|\.)instagram\.com$/.test(result.domain ?? "")) continue;
-    const profile = result.url ? instagramHandleOf(result.url) : null;
-    const handle = profile ?? (result.title ?? "").match(/@([A-Za-z0-9._]{1,30})\b/)?.[1] ?? null;
-    if (!handle || NOT_PROFILES.has(handle.toLowerCase())) continue;
-    const key = handle.toLowerCase();
-    const seen = byHandle.get(key);
-    if (seen) {
-      if (!profile) seen.matchedPosts = (seen.matchedPosts ?? 0) + 1;
-      continue;
+  const search = parts(notes);
+  await search.run("Google search for Instagram profiles", async () => {
+    const serp = await yep.serp.google({ query: `${query} instagram`, depth });
+    costUsd += serp.costUsd;
+    for (const result of serp.data.results ?? []) {
+      if (result.type !== "organic" || !/(^|\.)instagram\.com$/.test(result.domain ?? "")) continue;
+      const profile = result.url ? instagramHandleOf(result.url) : null;
+      const handle = profile ?? (result.title ?? "").match(/@([A-Za-z0-9._]{1,30})\b/)?.[1] ?? null;
+      if (!handle || NOT_PROFILES.has(handle.toLowerCase())) continue;
+      const key = handle.toLowerCase();
+      const seen = byHandle.get(key);
+      if (seen) {
+        if (!profile) seen.matchedPosts = (seen.matchedPosts ?? 0) + 1;
+        continue;
+      }
+      byHandle.set(key, {
+        platform: "instagram",
+        id: handle,
+        handle,
+        name: result.title?.match(/^(.*?)\s*\(@/)?.[1] ?? null,
+        url: instagramUrl(handle),
+        avatar: null,
+        bio: profile ? result.description?.replace(/^.*?Posts\s*-\s*/i, "") || null : null,
+        followers: profile ? parseCount(result.description?.match(/([\d.,]+\s*[KMB]?)\s+Followers/i)?.[1]) : null,
+        verified: false,
+        ...(profile ? {} : { matchedPosts: 1 }),
+      });
     }
-    byHandle.set(key, {
-      platform: "instagram",
-      id: handle,
-      handle,
-      name: result.title?.match(/^(.*?)\s*\(@/)?.[1] ?? null,
-      url: instagramUrl(handle),
-      avatar: null,
-      bio: profile ? result.description?.replace(/^.*?Posts\s*-\s*/i, "") || null : null,
-      followers: profile ? parseCount(result.description?.match(/([\d.,]+\s*[KMB]?)\s+Followers/i)?.[1]) : null,
-      verified: false,
-      ...(profile ? {} : { matchedPosts: 1 }),
-    });
-  }
-  return { creators: [...byHandle.values()], costUsd, notes };
+  });
+  return search.finish([...byHandle.values()], costUsd);
 }
 
 const postNode = (post: InstagramPost | { node?: InstagramPost }): InstagramPost => (post as { node?: InstagramPost }).node ?? (post as InstagramPost);

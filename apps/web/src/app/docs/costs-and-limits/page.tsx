@@ -43,10 +43,14 @@ export default function CostsPage() {
           ['Analyse 10 creators', '$0.20 – $0.30'],
           ['60 businesses from Google Maps (3 pages)', '$0.21'],
           ['A lead search: 2 queries × 5 towns, 1 page each', 'up to $0.70'],
-          ['A brand check over 15 communities, 9 of them through Google', '$0.09'],
-          ['Subreddit finder, one topic', '$0.06'],
+          ['A brand check over 15 communities, 9 of them through Google', '$0.09 – $0.27'],
+          ['Subreddit finder, one topic', '$0.06 – $0.18'],
         ]}
       />
+      <p>
+        The higher price of a community search is for when Google ignores the community asked for, or fails: the search is then tried in up to two other
+        forms.
+      </p>
 
       <h2 id="cache">When results are free</h2>
       <ul>
@@ -65,7 +69,7 @@ export default function CostsPage() {
           </li>
           <li>
             <strong>A ceiling per call</strong>: the API and MCP tools take <code>maxCostUsd</code> / <code>max_cost_usd</code> and refuse a call
-            whose worst-case price is higher.
+            whose worst-case price is higher. With the AI check on, which has no fixed price, the call runs and stops spending at the ceiling.
           </li>
         </ul>
       </Callout>

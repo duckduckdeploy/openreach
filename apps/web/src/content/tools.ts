@@ -288,7 +288,7 @@ export const tools: ResearchTool[] = [
       { title: 'Lookalikes', body: 'Instagram’s own list of accounts similar to one you already like, for a fast way to grow a shortlist.' },
     ],
     uses: [
-      { title: 'Grow from one good creator', body: 'Found a creator who fits? Ask for similar accounts and analyse the new names.' },
+      { title: 'Grow from one good creator', body: 'Found a creator who fits? Ask your connected AI agent for similar accounts and analyse the new names.' },
       { title: 'Spot inflated audiences', body: 'A large following with very low engagement is worth a second look before you pay.' },
     ],
     steps: influencerSteps,

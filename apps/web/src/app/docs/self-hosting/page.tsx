@@ -38,7 +38,8 @@ POSTGRES_PASSWORD=...           # a long random password
 OPENREACH_DOMAIN=example.com
 APP_URL=https://app.example.com
 WEB_URL=https://example.com
-PUBLIC_API_URL=https://api.example.com`;
+PUBLIC_API_URL=https://api.example.com
+CLIENT_IP_HEADER=x-real-ip       # rate limits count each visitor, not the bundled proxy`;
 
 const serverUp = `docker compose --profile https up -d --build`;
 
@@ -154,8 +155,8 @@ export default function SelfHostingPage() {
       </Steps>
       <Callout title="Behind Cloudflare or another proxy">
         <p>
-          If a proxy such as Cloudflare sits in front of the server, use its full, strict TLS mode and add{' '}
-          <code>CLIENT_IP_HEADER=cf-connecting-ip</code> (or your proxy&apos;s equivalent) to <code>.env</code>, so rate
+          If a proxy such as Cloudflare sits in front of the server, use its full, strict TLS mode and set{' '}
+          <code>CLIENT_IP_HEADER=cf-connecting-ip</code> (or your proxy&apos;s equivalent) in <code>.env</code> instead of <code>x-real-ip</code>, so rate
           limits see each visitor&apos;s real address. Only do this if nothing but the proxy can reach the server; a
           header a visitor could set themselves would let them choose their own address.
         </p>

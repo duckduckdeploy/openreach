@@ -1,7 +1,6 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { lookupTarget } from "./scope";
 
@@ -72,33 +71,6 @@ export function useLookupQuery<T, I extends object = Record<string, unknown>>(sc
 }
 
 export type LookupQuery<T> = ReturnType<typeof useLookupQuery<T>>;
-
-/**
- * Price of a lookup for the given input, without running it. Free; debounced while the user types.
- * `stale` is true while the price on screen belongs to an earlier input (debounce pending or the
- * new price still loading): show "Checking price…" and keep the Run button disabled until it clears.
- */
-export function useEstimate<I extends object>(projectId: string, name: string, input: I | null) {
-  const serialised = input ? JSON.stringify(input) : null;
-  const [settled, setSettled] = useState(serialised);
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(serialised), 300);
-    return () => clearTimeout(id);
-  }, [serialised]);
-  const query = useQuery({
-    queryKey: ["estimate", projectId, name, settled],
-    queryFn: () => {
-      const { path, query } = lookupTarget(projectId, name);
-      return api<{ estimate: Estimate }>(path, { method: "POST", body: JSON.parse(settled as string), query: { ...query, dryRun: 1 } }).then((r) => r.estimate);
-    },
-    enabled: settled !== null,
-    staleTime: Infinity,
-    placeholderData: keepPreviousData,
-    retry: false,
-  });
-  const stale = serialised !== null && (settled !== serialised || query.isPlaceholderData || query.isFetching);
-  return { ...query, stale };
-}
 
 export function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
   if (!rows.length) return;

@@ -81,7 +81,10 @@ export default function HowItWorksPage() {
       <ul>
         <li>YepAPI keys are encrypted at rest and never returned by the API.</li>
         <li>OpenReach API keys are stored as hashes and shown once.</li>
-        <li>Paid calls are never retried after a server error or a lost connection, since they may already have been billed.</li>
+        <li>
+          A paid call is not repeated after a server error or a lost connection, since it may already have been billed. The one exception is searching
+          communities through Google: a search that fails, or that ignores the community asked for, is tried in up to two other forms. Prices shown include them.
+        </li>
         <li>
           Spending is capped by your monthly limit and by the ceiling you give each call. See <Link href="/docs/costs-and-limits">Costs, caching and limits</Link>.
         </li>

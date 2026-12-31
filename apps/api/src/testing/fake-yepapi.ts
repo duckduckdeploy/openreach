@@ -140,6 +140,8 @@ export function handle(path: string, body: any): unknown {
       const shift = bias ? Math.abs(Math.round((bias.latitude * 1000 + bias.longitude * 1000) % 6)) : 0;
       const page = body.page_token ? Number(body.page_token) : 0;
       const results = Array.from({ length: Math.min(body.limit ?? 10, 12) }, (_, i) => place(((i + shift) % 12) + page * 12, bias?.latitude, bias?.longitude));
+      // Google repeats a place on a later page now and then.
+      if (page > 0) results.push(results[0]!, place(shift % 12, bias?.latitude, bias?.longitude));
       return { query: body.query, totalResults: results.length, results, ...(page < 1 ? { nextPageToken: String(page + 1) } : {}) };
     }
     case "/v1/scrape":

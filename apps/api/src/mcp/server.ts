@@ -247,7 +247,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
       status: z.enum(PIPELINE).optional(),
       tag: z.string().optional(),
       search: z.string().optional(),
-      website: z.enum(["yes", "no"]).optional().describe("Only leads with (yes) or without (no) a website"),
+      website: z.enum(["yes", "no"]).optional().describe("Only leads with (yes) or without (no) their own website; a Facebook page or Linktree doesn't count"),
       search_id: z.string().uuid().optional().describe("Only leads a given lead search found"),
       limit: z.number().int().min(1).max(1000).optional(),
     },
@@ -271,7 +271,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "find_saved_lead_emails",
-    "Find contact emails for up to 100 saved leads that have a website and store them on the leads. method=website reads the homepage ($0.01 each); method=directory asks a business-email directory ($0.03 each). Use dry_run for the price.",
+    "Find contact emails for up to 100 saved leads that have a website and no email yet, and store them on the leads. method=website reads the homepage ($0.01 each); method=directory asks a business-email directory ($0.03 each). Use dry_run for the price.",
     { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(100), method: z.enum(["website", "directory"]).optional(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
     async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/emails${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids, method: a.method }),
   );
@@ -307,11 +307,11 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "create_monitor",
-    "Create a monitor that searches communities on a schedule. kind=brand finds pages naming the terms; kind=topic finds people asking about the terms (problems or categories), ranked by intent. Each run reads only pages newer than the last run. Use dry_run for the price of a run and of a month; run_now starts the first run.",
-    { project_id: projectId, ...monitorInput.shape, dry_run: dryRun, run_now: z.boolean().optional() },
+    "Create a monitor that searches communities on a schedule. kind=brand finds pages naming the terms; kind=topic finds people asking about the terms (problems or categories), ranked by intent. Each run reads only pages newer than the last run. Use dry_run for the price of a run and of a month; run_now starts the first run, which spends at most max_cost_usd.",
+    { project_id: projectId, ...monitorInput.shape, dry_run: dryRun, run_now: z.boolean().optional(), max_cost_usd: maxCost.optional() },
     async (a) => {
-      const { project_id, dry_run, run_now, ...body } = a;
-      return rest("POST", `/projects/${await resolveProject(project_id)}/monitors${query({ dryRun: dry_run ? 1 : undefined, run: run_now ? 1 : undefined })}`, body);
+      const { project_id, dry_run, run_now, max_cost_usd, ...body } = a;
+      return rest("POST", `/projects/${await resolveProject(project_id)}/monitors${query({ dryRun: dry_run ? 1 : undefined, run: run_now ? 1 : undefined, maxCostUsd: max_cost_usd })}`, body);
     },
   );
   tool(
@@ -322,9 +322,9 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "run_monitor",
-    "Run a monitor now, in the background. Paid at the price list_monitors shows per run; pass max_cost_usd. Check progress with get_monitor_run.",
-    { monitor_id: z.string().uuid(), max_cost_usd: maxCost.optional() },
-    async (a) => rest("POST", `/monitors/${a.monitor_id}/runs${query({ maxCostUsd: a.max_cost_usd })}`),
+    "Run a monitor now, in the background. Paid; use dry_run for the price and pass max_cost_usd. Check progress with get_monitor_run.",
+    { monitor_id: z.string().uuid(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/monitors/${a.monitor_id}/runs${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`),
   );
   tool("get_monitor_run", "A monitor run's status, searches done, pages found and added, spend and warnings. Free.", { run_id: z.string().uuid() }, async (a) => rest("GET", `/monitor-runs/${a.run_id}`), true);
   tool(

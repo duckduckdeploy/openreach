@@ -135,7 +135,7 @@ export default function RestApiPage() {
           ['PATCH /projects/:id/leads/:leadId', '{ status?, notes?, tags?, emails? }.'],
           ['POST /projects/:id/leads/bulk', '{ ids, status?, addTags?, removeTags? }.'],
           ['POST /projects/:id/leads/delete', '{ ids }.'],
-          ['POST /projects/:id/leads/emails', 'Paid. { ids, method: website|directory }. ?dryRun=1, ?maxCostUsd=.'],
+          ['POST /projects/:id/leads/emails', 'Paid. { ids, method: website|directory, again? }. Leads that have an email already are skipped unless again is true. ?dryRun=1, ?maxCostUsd=.'],
           ['GET, POST /projects/:id/lead-searches', 'POST { queries, locations?, mode: text|grid, grid?, pages, params?, filters?, autoSave? } starts a search (202). ?dryRun=1 returns its size and price.'],
           ['GET /lead-searches/:searchId', 'Progress and spend, with the places found: ?matched=all|yes|no &limit= &offset=.'],
           ['POST /lead-searches/:searchId/cancel; DELETE /lead-searches/:searchId', 'Cancel a running search, or delete a finished one (saved leads stay).'],
@@ -149,9 +149,9 @@ export default function RestApiPage() {
         mono={[0]}
         rows={[
           ['GET /projects/:id/monitors', '?kind=brand|topic. Each with its price per run and month, counts and last run.'],
-          ['POST /projects/:id/monitors', '{ kind, terms, excludes?, competitors?, sources?, depth?, aiScoring?, schedule?, active? }. ?dryRun=1 for the price, ?run=1 to start the first run.'],
+          ['POST /projects/:id/monitors', '{ kind, terms, excludes?, competitors?, sources?, depth?, aiScoring?, schedule?, active? }. ?dryRun=1 for the price, ?run=1 to start the first run, ?maxCostUsd= for the most it may spend.'],
           ['GET, PATCH, DELETE /monitors/:monitorId', 'The monitor and its last 20 runs; change it; delete it with what it found.'],
-          ['POST /monitors/:monitorId/runs', 'Paid. Run now (202). ?maxCostUsd=.'],
+          ['POST /monitors/:monitorId/runs', 'Paid. Run now (202). ?dryRun=1, ?maxCostUsd=.'],
           ['GET /monitor-runs/:runId; POST /monitor-runs/:runId/cancel', 'A run’s progress, spend and warnings; cancel it.'],
           ['GET /projects/:id/mentions', '?kind= &monitorId= &status=new|read|replied|ignored|open &source= &sentiment= &minIntent= &q= &sort=newest|intent|published &limit= &offset=.'],
           ['POST /projects/:id/mentions/status', '{ ids, status }.'],

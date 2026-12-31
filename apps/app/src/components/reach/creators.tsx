@@ -8,12 +8,13 @@ import { useMemo, useState } from "react";
 import { Segmented } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
 import { ExportButton, RunPrompt, ViewErrors, ViewMeta } from "@/components/research/lookup-ui";
-import { SearchBar, useChangeMarket, useMarket, useToolNav } from "@/components/research/search-bar";
+import { SearchBar, changeMarket, useDraft, useMarket, useToolNav } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, cx, ErrorNote, Stat } from "@/components/ui";
 import { compact, dateOnly } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
 import { useLookup, useLookupQuery } from "@/lib/lookup";
-import { toolLinks } from "@/lib/scope";
+import { priceRange, useLookupPrice } from "@/lib/price";
+import { type Market, toolLinks } from "@/lib/scope";
 import { safeHref } from "@/lib/url";
 import { ago, Count, OutLink, Percent, PlatformBadge, PlatformMark, SaveToProject } from "./bits";
 import { RulesBuilder, rulesFromParam, rulesToParam } from "./rules";
@@ -104,6 +105,9 @@ export const creatorCsv = (rows: Creator[]) =>
   }));
 
 const PAGE_OPTIONS = [1, 2, 3] as const;
+const pagesOf = (params: URLSearchParams) => Math.min(3, Math.max(1, Number(params.get("pages")) || 1));
+const platformOf = (params: URLSearchParams) => ((PLATFORM_IDS as string[]).includes(params.get("platform") ?? "") ? (params.get("platform") as Platform) : "youtube");
+const idsOf = (list: Creator[]) => list.slice(0, 25).map((c) => (c.platform === "youtube" ? c.id : c.handle));
 
 /**
  * The influencer finder: a niche keyword on one platform, ranked creators, free filters, then
@@ -114,15 +118,16 @@ export function InfluencerFinder({ project }: { project: Project }) {
   const params = useSearchParams();
   const nav = useToolNav();
   const market = useMarket(project);
-  const changeMarket = useChangeMarket();
-  const platform = (PLATFORM_IDS as string[]).includes(params.get("platform") ?? "") ? (params.get("platform") as Platform) : "youtube";
+  const draft = useDraft();
+  const nextMarket = useMarket(project, draft);
+  const platform = platformOf(params);
   const query = params.get("q")?.trim() ?? "";
-  const pages = Math.min(3, Math.max(1, Number(params.get("pages")) || 1));
   const rules = useMemo(() => rulesFromParam(params.get("rules")), [params]);
   const [showFilters, setShowFilters] = useState(rules.rules.length > 0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const discovery = useLookupQuery<Discovery>(project.id, "find_creators", query ? { platform, query, pages, country: market.country, language: market.language } : null);
+  const input = (text: string, from: URLSearchParams, m: Market) => (text ? { platform: platformOf(from), query: text, pages: pagesOf(from), country: m.country, language: m.language } : null);
+  const discovery = useLookupQuery<Discovery>(project.id, "find_creators", input(query, params, market));
   const analyse = useLookup<{ creators: Creator[]; failed: { handle: string; error: string }[] }>(project.id, "analyse_creators");
   const [analysed, setAnalysed] = useState<Map<string, Creator>>(new Map());
 
@@ -137,10 +142,11 @@ export function InfluencerFinder({ project }: { project: Project }) {
   }, [discovery.data, analysed, rules]);
 
   const chosen = rows.filter((c) => selected.has(creatorKey(c)));
+  const toAnalyse = chosen.length ? chosen : rows.slice(0, 10);
+  const analysePrice = useLookupPrice(project.id, "analyse_creators", toAnalyse.length ? { platform, handles: idsOf(toAnalyse) } : null);
 
   async function runAnalysis(list: Creator[]) {
-    const handles = list.slice(0, 25).map((c) => (c.platform === "youtube" ? c.id : c.handle));
-    const result = await analyse.runAsync({ platform, handles }).catch(() => null);
+    const result = await analyse.runAsync({ platform, handles: idsOf(list) }).catch(() => null);
     if (!result) return;
     setAnalysed((previous) => {
       const next = new Map(previous);
@@ -159,17 +165,19 @@ export function InfluencerFinder({ project }: { project: Project }) {
     <>
       <SearchBar
         value={query}
-        onSearch={(q) => nav({ q, rules: params.get("rules") })}
+        onSearch={(q) => draft.search({ q })}
+        price={{ scopeId: project.id, name: "find_creators", input: (text) => input(text, draft.view, nextMarket) }}
+        changed={draft.changed}
         label="Niche or topic"
         icon={Search}
         placeholder="A niche or topic, e.g. home espresso, budget travel, indie games"
-        market={market}
-        onMarket={changeMarket}
+        market={nextMarket}
+        onMarket={(next) => changeMarket(draft, next)}
         button="Find creators"
         pending={discovery.loading}
       >
-        <Segmented label="Platform" value={platform} onChange={(value) => nav({ platform: value })} options={PLATFORM_IDS.map((id) => ({ id, label: PLATFORMS[id] }))} />
-        <Segmented label="Pages" value={String(pages)} onChange={(value) => nav({ pages: value === "1" ? null : value })} options={PAGE_OPTIONS.map((n) => ({ id: String(n), label: n === 1 ? "1 page" : `${n} pages` }))} />
+        <Segmented label="Platform" value={platformOf(draft.view)} onChange={(value) => draft.set({ platform: value })} options={PLATFORM_IDS.map((id) => ({ id, label: PLATFORMS[id] }))} />
+        <Segmented label="Pages" value={String(pagesOf(draft.view))} onChange={(value) => draft.set({ pages: value === "1" ? null : value })} options={PAGE_OPTIONS.map((n) => ({ id: String(n), label: n === 1 ? "1 page" : `${n} pages` }))} />
       </SearchBar>
 
       {!query && (
@@ -188,8 +196,9 @@ export function InfluencerFinder({ project }: { project: Project }) {
                 <Button size="sm" variant={showFilters ? "secondary" : "ghost"} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
                   <SlidersHorizontal className="size-3.5" aria-hidden /> Filters{rules.rules.length ? ` (${rules.rules.length})` : ""}
                 </Button>
-                <Button size="sm" variant="primary" loading={analyse.isPending} disabled={!chosen.length && !rows.length} onClick={() => void runAnalysis(chosen.length ? chosen : rows.slice(0, 10))}>
+                <Button size="sm" variant="primary" loading={analyse.isPending} disabled={!toAnalyse.length} onClick={() => void runAnalysis(toAnalyse)}>
                   <Sparkles className="size-3.5" aria-hidden /> {chosen.length ? `Analyse ${Math.min(chosen.length, 25)}` : "Analyse top 10"}
+                  {analysePrice.estimate && ` · ${priceRange(analysePrice.estimate)}`}
                 </Button>
                 <SaveToProject scopeId={project.id} kind="creators" rows={() => (chosen.length ? chosen : rows)} label={chosen.length ? `Save ${chosen.length}` : "Save all"} />
                 <ExportButton filename={`creators-${platform}-${query}.csv`} rows={() => creatorCsv(chosen.length ? chosen : rows)} />
@@ -230,16 +239,16 @@ export function InfluencerFinder({ project }: { project: Project }) {
 /** One creator in full: audience, averages, contacts and recent posts. */
 export function CreatorProfile({ project }: { project: Project }) {
   const params = useSearchParams();
-  const nav = useToolNav();
-  const platform = (PLATFORM_IDS as string[]).includes(params.get("platform") ?? "") ? (params.get("platform") as Platform) : "youtube";
+  const draft = useDraft();
+  const platform = platformOf(params);
   const handle = params.get("handle")?.trim() ?? "";
   const profile = useLookupQuery<Creator>(project.id, "analyse_creator", handle ? { platform, handle } : null);
   const c = profile.data;
 
   return (
     <>
-      <SearchBar value={handle} onSearch={(h) => nav({ handle: h })} label="Handle or profile link" placeholder="@handle, profile link or YouTube channel ID" button="Analyse" pending={profile.loading}>
-        <Segmented label="Platform" value={platform} onChange={(value) => nav({ platform: value })} options={PLATFORM_IDS.map((id) => ({ id, label: PLATFORMS[id] }))} />
+      <SearchBar value={handle} onSearch={(h) => draft.search({ handle: h })} price={{ scopeId: project.id, name: "analyse_creator", input: (text) => ({ platform: platformOf(draft.view), handle: text }) }} changed={draft.changed} label="Handle or profile link" placeholder="@handle, profile link or YouTube channel ID" button="Analyse" pending={profile.loading}>
+        <Segmented label="Platform" value={platformOf(draft.view)} onChange={(value) => draft.set({ platform: value })} options={PLATFORM_IDS.map((id) => ({ id, label: PLATFORMS[id] }))} />
       </SearchBar>
       {!handle && <RunPrompt title="Analyse a creator">Paste a handle or a profile link to see their real reach: average views, engagement, how often they post, and how to reach them.</RunPrompt>}
       <ViewErrors lookups={[profile]} />

@@ -178,7 +178,7 @@ const SPECS: Record<FreeToolKind, Spec> = {
     body: (brand) => ({ brand }),
     render: (data) => {
       const rows = list(data.mentions);
-      if (!rows.length) return <p className="text-muted">No mentions found in the last 90 days on these communities.</p>;
+      if (!rows.length) return <p className="text-muted">No mentions found in the last 30 days on these communities.</p>;
       return (
         <ul className="divide-y divide-line">
           {rows.map((row) => (

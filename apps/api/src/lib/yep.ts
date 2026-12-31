@@ -188,8 +188,7 @@ export async function getYep(context: CallContext): Promise<YepApi> {
     onCall: (call) => {
       // Free and unbilled calls are not worth a row, except failures, which help debugging.
       if (call.ok && call.costUsd === 0) return;
-      const spend = spendOf(context.userId);
-      spend.unwritten += call.costUsd;
+      spendOf(context.userId).unwritten += call.costUsd;
       void db
         .insert(schema.usageLog)
         .values({
@@ -204,13 +203,15 @@ export async function getYep(context: CallContext): Promise<YepApi> {
         })
         .then(
           () => {
+            // Looked up again, not kept from before: a new month replaces the object.
+            const spend = spendOf(context.userId);
             spend.unwritten -= call.costUsd;
             spend.logged += call.costUsd;
             if (spend.reading) spend.writtenWhileReading += call.costUsd;
           },
           // A row that could not be written stays counted here, so this client still respects the budget.
           () => {
-            spend.unwritten -= call.costUsd;
+            spendOf(context.userId).unwritten -= call.costUsd;
             lost += call.costUsd;
           },
         );
@@ -226,7 +227,7 @@ export async function getYep(context: CallContext): Promise<YepApi> {
     spend.reserved += amount;
     // By the time the call settles it has reported its actual cost (as unwritten).
     return () => {
-      spend.reserved -= amount;
+      spendOf(context.userId).reserved -= amount;
     };
   });
 }

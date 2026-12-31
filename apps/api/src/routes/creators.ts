@@ -83,7 +83,7 @@ export async function creatorRoutes(app: FastifyInstance) {
         .select()
         .from(schema.creators)
         .where(and(...where))
-        .orderBy(q.order === "asc" ? asc(column) : sql`${column} desc nulls last`, desc(schema.creators.createdAt))
+        .orderBy(q.order === "asc" ? asc(column) : sql`${column} desc nulls last`, desc(schema.creators.createdAt), desc(schema.creators.id))
         .limit(q.limit)
         .offset(q.offset),
       dataDb.select({ total: sql<number>`count(*)::int` }).from(schema.creators).where(and(...where)),
@@ -103,9 +103,11 @@ export async function creatorRoutes(app: FastifyInstance) {
       tags: input.tags,
       analysedAt: creator.analysed ? new Date() : null,
     }));
+    // One statement cannot update the same row twice, so a creator sent twice keeps its last copy.
+    const unique = [...new Map(values.map((row) => [`${row.platform}:${row.platformId}`, row])).values()];
     const rows = await dataDb
       .insert(schema.creators)
-      .values(values)
+      .values(unique)
       .onConflictDoUpdate({
         target: [schema.creators.projectId, schema.creators.platform, schema.creators.platformId],
         // An analysed copy replaces a search-result copy; a search-result copy never replaces an analysed one.
@@ -120,6 +122,8 @@ export async function creatorRoutes(app: FastifyInstance) {
           data: sql`case when (excluded.data->>'analysed')::boolean is true or (${schema.creators.data}->>'analysed') is null then excluded.data else ${schema.creators.data} end`,
           analysedAt: sql`coalesce(excluded.analysed_at, ${schema.creators.analysedAt})`,
           tags: sql`(select array(select distinct unnest(${schema.creators.tags} || excluded.tags)))`,
+          // A given status moves a creator on from "new"; it never undoes outreach already tracked.
+          ...(input.status ? { status: sql`case when ${schema.creators.status} = 'new' then excluded.status else ${schema.creators.status} end` } : {}),
           updatedAt: new Date(),
         },
       })

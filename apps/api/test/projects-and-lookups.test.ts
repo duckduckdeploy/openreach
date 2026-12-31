@@ -193,6 +193,15 @@ describe("creators", () => {
 });
 
 describe("leads", () => {
+  it("filters saved leads by website the way the No website rule does", async () => {
+    const { api, project } = await readyUser();
+    const domains = { none: null, facebook: "facebook.com", subdomain: "m.facebook.com", own: "ace.com", lookalike: "notfacebook.com" };
+    await api.ok("POST", `/projects/${project.id}/leads`, { leads: Object.entries(domains).map(([placeId, domain]) => ({ placeId, name: placeId, domain })) });
+    const names = async (website: string) => (await api.ok("GET", `/projects/${project.id}/leads?website=${website}&sort=name&order=asc`)).leads.map((l: { name: string }) => l.name);
+    expect(await names("no")).toEqual(["facebook", "none", "subdomain"]);
+    expect(await names("yes")).toEqual(["lookalike", "own"]);
+  });
+
   it("finds emails for leads with their own website, and skips the rest for free", async () => {
     const { api, project } = await readyUser();
     const leads = (await api.ok("POST", `/projects/${project.id}/lookups/find_leads`, { query: "plumber" })).data.leads.slice(0, 5);

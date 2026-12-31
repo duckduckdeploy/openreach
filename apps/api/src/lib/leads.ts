@@ -22,32 +22,40 @@ export type PlacesQuery = {
 
 export const queryText = (q: Pick<PlacesQuery, "query" | "location">) => (q.location?.trim() ? `${q.query.trim()} in ${q.location.trim()}` : q.query.trim());
 
-export async function searchPlaces(yep: YepApi, q: PlacesQuery): Promise<{ leads: Lead[]; costUsd: number; pages: number }> {
+export async function searchPlaces(yep: YepApi, q: PlacesQuery): Promise<{ leads: Lead[]; costUsd: number; pages: number; error?: unknown }> {
   const text = queryText(q);
   const leads: Lead[] = [];
   let costUsd = 0;
   let pageToken: string | undefined;
   let pages = 0;
   for (let page = 0; page < Math.min(q.pages, MAX_PAGES); page++) {
-    const res = await yep.maps.search({
-      query: text,
-      limit: MAPS_PAGE_SIZE,
-      language: q.params?.language,
-      region: q.params?.region,
-      min_rating: q.params?.minRating,
-      open_now: q.params?.openNow || undefined,
-      included_type: q.params?.includedType || undefined,
-      price_levels: q.params?.priceLevels?.length ? (q.params.priceLevels as MapsPriceLevel[]) : undefined,
-      location_bias: q.bias,
-      page_token: pageToken,
-    });
+    let res: Awaited<ReturnType<YepApi["maps"]["search"]>>;
+    try {
+      res = await yep.maps.search({
+        query: text,
+        limit: MAPS_PAGE_SIZE,
+        language: q.params?.language,
+        region: q.params?.region,
+        min_rating: q.params?.minRating,
+        open_now: q.params?.openNow || undefined,
+        included_type: q.params?.includedType || undefined,
+        price_levels: q.params?.priceLevels?.length ? (q.params.priceLevels as MapsPriceLevel[]) : undefined,
+        location_bias: q.bias,
+        page_token: pageToken,
+      });
+    } catch (error) {
+      // Pages already paid for are kept; the caller decides what the failure means.
+      if (pages === 0) throw error;
+      return { leads: dedupeLeads(leads), costUsd: Math.round(costUsd * 100) / 100, pages, error };
+    }
     costUsd += res.costUsd;
     pages += 1;
     for (const place of res.data.results ?? []) leads.push(toLead(place, text));
     pageToken = res.data.nextPageToken || undefined;
     if (!pageToken) break;
   }
-  return { leads, costUsd: Math.round(costUsd * 100) / 100, pages };
+  // Google can repeat a place on a later page.
+  return { leads: dedupeLeads(leads), costUsd: Math.round(costUsd * 100) / 100, pages };
 }
 
 /** Keeps the first copy of each place. */

@@ -51,13 +51,22 @@ async function getJson<T>(api: SourceApi, url: string, headers: Record<string, s
 
 export const API_NAMES: Record<SourceApi, string> = { hn: "Hacker News", github: "GitHub", stackexchange: "Stack Exchange", reddit: "Reddit" };
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'", "#x2F": "/", nbsp: " " };
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+/** "&#39;" or "&#x27;" as text. Control characters and invalid codes become a space: Postgres refuses NUL in text. */
+function numericEntity(name: string): string {
+  const code = /^#x/i.test(name) ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
+  const valid = Number.isInteger(code) && code >= 32 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+  return valid ? String.fromCodePoint(code) : " ";
+}
+
 /** Plain text from the small HTML fragments these APIs return. */
 export function plain(html: string | null | undefined, max = 400): string {
   if (!html) return "";
   const text = html
     .replace(/<[^>]+>/g, " ")
-    .replace(/&(#?\w+);/g, (match, name: string) => ENTITIES[name] ?? (name.startsWith("#") ? String.fromCharCode(Number(name.slice(1))) || match : match))
+    .replace(/&(#?\w+);/g, (match, name: string) => ENTITIES[name] ?? (/^#(x[0-9a-f]+|\d+)$/i.test(name) ? numericEntity(name) : match))
+    .replaceAll("\u0000", " ")
     .replace(/\s+/g, " ")
     .trim();
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;

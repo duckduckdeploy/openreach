@@ -2,6 +2,9 @@
 # Needs DNS records for OPENREACH_DOMAIN, app.OPENREACH_DOMAIN and api.OPENREACH_DOMAIN pointing at
 # this server, and ports 80 and 443 open. Certificates come from Let's Encrypt automatically.
 
+# The visitor's address is passed on as X-Real-IP. Set CLIENT_IP_HEADER=x-real-ip in .env so rate limits
+# count each visitor, not this proxy.
+
 (common) {
 	encode zstd gzip
 	header {
@@ -20,10 +23,14 @@
 app.{$OPENREACH_DOMAIN} {
 	import common
 	header X-Frame-Options "DENY"
-	reverse_proxy app:3300
+	reverse_proxy app:3300 {
+		header_up X-Real-IP {remote_host}
+	}
 }
 
 api.{$OPENREACH_DOMAIN} {
 	import common
-	reverse_proxy api:4300
+	reverse_proxy api:4300 {
+		header_up X-Real-IP {remote_host}
+	}
 }

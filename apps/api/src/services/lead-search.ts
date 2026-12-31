@@ -66,32 +66,36 @@ export async function startLeadSearch(userId: string, projectId: string, input: 
   if (estimate.maxCalls > env.LEAD_SEARCH_MAX_CALLS) {
     throw new AppError(400, "too_large", `This search would make up to ${estimate.maxCalls} Maps calls; the limit is ${env.LEAD_SEARCH_MAX_CALLS}. Use fewer queries, places, grid points or pages.`);
   }
-  const [active] = await dataDb
-    .select({ n: count() })
-    .from(schema.leadSearches)
-    .where(and(eq(schema.leadSearches.userId, userId), inArray(schema.leadSearches.status, ["queued", "running"])));
-  if ((active?.n ?? 0) >= env.LEAD_SEARCH_MAX_ACTIVE_PER_USER) {
-    throw new AppError(409, "conflict", `${active?.n} lead searches are already running. Wait for one to finish or cancel it.`, { reason: "run_in_progress" });
-  }
   const name = input.name || [input.queries.join(", "), input.mode === "grid" ? "grid" : input.locations.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
-  const [row] = await dataDb
-    .insert(schema.leadSearches)
-    .values({
-      projectId,
-      userId,
-      name: name.slice(0, 120),
-      queries: input.queries,
-      locations: input.locations,
-      mode: input.mode,
-      grid: input.grid ?? null,
-      pages: input.pages,
-      params: input.params,
-      filters: input.filters?.rules.length ? input.filters : null,
-      autoSave: input.autoSave,
-      totalCalls: estimate.searches,
-    })
-    .returning();
-  return row!;
+  return dataDb.transaction(async (tx) => {
+    // One start at a time per user, so two made together cannot both pass the count.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
+    const [active] = await tx
+      .select({ n: count() })
+      .from(schema.leadSearches)
+      .where(and(eq(schema.leadSearches.userId, userId), inArray(schema.leadSearches.status, ["queued", "running"])));
+    if ((active?.n ?? 0) >= env.LEAD_SEARCH_MAX_ACTIVE_PER_USER) {
+      throw new AppError(409, "conflict", `${active?.n} lead searches are already running. Wait for one to finish or cancel it.`, { reason: "run_in_progress" });
+    }
+    const [row] = await tx
+      .insert(schema.leadSearches)
+      .values({
+        projectId,
+        userId,
+        name: name.slice(0, 120),
+        queries: input.queries,
+        locations: input.locations,
+        mode: input.mode,
+        grid: input.grid ?? null,
+        pages: input.pages,
+        params: input.params,
+        filters: input.filters?.rules.length ? input.filters : null,
+        autoSave: input.autoSave,
+        totalCalls: estimate.searches,
+      })
+      .returning();
+    return row!;
+  });
 }
 
 export async function requireLeadSearch(userId: string, searchId: string) {
@@ -137,7 +141,7 @@ export const leadUpsertSet = {
   reviews: sql`excluded.reviews`,
   address: sql`excluded.address`,
   data: sql`excluded.data`,
-  updatedAt: new Date(),
+  updatedAt: sql`now()`,
 };
 
 /**
@@ -181,39 +185,46 @@ export async function processLeadSearch(searchId: string) {
       const res = await searchPlaces(yep, unit);
       found = res.leads.filter((lead) => !seen.has(lead.placeId));
       costUsd = res.costUsd;
+      // A later page failed: what the earlier ones returned is kept below.
+      if (res.error) throw res.error;
     } catch (error) {
       if (isFatalForRun(error)) fatal = errorMessage(error);
       else if (errors.length < 5) errors.push(errorMessage(error));
     }
     for (const lead of found) seen.add(lead.placeId);
-    const rows = found.map((lead) => ({ lead, matched: search.filters ? matches(search.filters, lead, LEAD_FIELDS) : true }));
-    if (rows.length) {
+    try {
+      const rows = found.map((lead) => ({ lead, matched: search.filters ? matches(search.filters, lead, LEAD_FIELDS) : true }));
+      if (rows.length) {
+        await dataDb
+          .insert(schema.leadSearchPlaces)
+          .values(rows.map(({ lead, matched }) => ({ searchId, placeId: lead.placeId, data: lead, matched })))
+          .onConflictDoNothing();
+      }
+      const toSave = search.autoSave ? rows.filter((row) => row.matched).map((row) => row.lead) : [];
+      let saved = 0;
+      if (toSave.length) {
+        const inserted = await dataDb
+          .insert(schema.leads)
+          .values(toSave.map((lead) => ({ ...leadColumns(lead), projectId: search.projectId, searchId })))
+          .onConflictDoUpdate({ target: [schema.leads.projectId, schema.leads.placeId], set: leadUpsertSet })
+          .returning({ id: schema.leads.id });
+        saved = inserted.length;
+      }
       await dataDb
-        .insert(schema.leadSearchPlaces)
-        .values(rows.map(({ lead, matched }) => ({ searchId, placeId: lead.placeId, data: lead, matched })))
-        .onConflictDoNothing();
+        .update(schema.leadSearches)
+        .set({
+          doneCalls: sql`${schema.leadSearches.doneCalls} + 1`,
+          found: sql`${schema.leadSearches.found} + ${found.length}`,
+          matched: sql`${schema.leadSearches.matched} + ${rows.filter((row) => row.matched).length}`,
+          saved: sql`${schema.leadSearches.saved} + ${saved}`,
+          costUsd: sql`${schema.leadSearches.costUsd} + ${costUsd}`,
+          heartbeatAt: new Date(),
+        })
+        .where(eq(schema.leadSearches.id, searchId));
+    } catch (error) {
+      // Storing failed. Stop paying for more, and let the search end as failed instead of staying "running".
+      fatal = `Results could not be saved: ${errorMessage(error)}`;
     }
-    const toSave = search.autoSave ? rows.filter((row) => row.matched).map((row) => row.lead) : [];
-    let saved = 0;
-    if (toSave.length) {
-      const inserted = await dataDb
-        .insert(schema.leads)
-        .values(toSave.map((lead) => ({ ...leadColumns(lead), projectId: search.projectId, searchId })))
-        .onConflictDoUpdate({ target: [schema.leads.projectId, schema.leads.placeId], set: leadUpsertSet })
-        .returning({ id: schema.leads.id });
-      saved = inserted.length;
-    }
-    await dataDb
-      .update(schema.leadSearches)
-      .set({
-        doneCalls: sql`${schema.leadSearches.doneCalls} + 1`,
-        found: sql`${schema.leadSearches.found} + ${found.length}`,
-        matched: sql`${schema.leadSearches.matched} + ${rows.filter((row) => row.matched).length}`,
-        saved: sql`${schema.leadSearches.saved} + ${saved}`,
-        costUsd: sql`${schema.leadSearches.costUsd} + ${costUsd}`,
-        heartbeatAt: new Date(),
-      })
-      .where(eq(schema.leadSearches.id, searchId));
   });
 
   const [after] = await dataDb.select().from(schema.leadSearches).where(eq(schema.leadSearches.id, searchId));
