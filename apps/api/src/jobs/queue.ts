@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import { PgBoss } from "pg-boss";
 import { env } from "../env";
+import { safeError } from "../lib/log";
 
 export type JobMap = {
   "leads.run": { searchId: string };
@@ -16,6 +17,9 @@ const handlers: { [K in keyof JobMap]?: { handler: Handler<K>; concurrency: numb
 export function defineJob<K extends keyof JobMap>(name: K, concurrency: number, handler: Handler<K>) {
   handlers[name] = { handler, concurrency } as never;
 }
+
+/** Of each kind of job, how many one user's may run at a time, so there is always room for someone else's. */
+const MAX_JOBS_PER_USER = 2;
 
 let boss: PgBoss | null = null;
 
@@ -44,10 +48,10 @@ const QUEUES: Record<keyof JobMap, true> = {
 };
 
 // Jobs can be enqueued by the HTTP server even when the worker runs elsewhere.
-export async function enqueue<K extends keyof JobMap>(name: K, data: JobMap[K]): Promise<void> {
+export async function enqueue<K extends keyof JobMap>(name: K, data: JobMap[K], userId?: string): Promise<void> {
   await ensureStarted();
   // Long runs manage their own state rows; a crashed job is not blindly re-run.
-  await getBoss().send(name, data, { retryLimit: 0, expireInSeconds: 60 * 60 * 6 });
+  await getBoss().send(name, data, { retryLimit: 0, expireInSeconds: 60 * 60 * 6, ...(userId ? { group: { id: userId } } : {}) });
 }
 
 export async function startWorker(log: FastifyBaseLogger) {
@@ -60,13 +64,14 @@ export async function startWorker(log: FastifyBaseLogger) {
   const b = getBoss();
   for (const [name, entry] of Object.entries(handlers)) {
     if (!entry) continue;
-    await b.work(name, { localConcurrency: entry.concurrency }, async (jobs) => {
+    await b.work(name, { localConcurrency: entry.concurrency, localGroupConcurrency: Math.min(MAX_JOBS_PER_USER, entry.concurrency) }, async (jobs) => {
       for (const job of jobs) {
         try {
           await (entry.handler as Handler<never>)(job.data as never, log);
         } catch (error) {
-          log.error({ err: error, job: name }, "job failed");
-          throw error;
+          log.error({ err: safeError(error), job: name }, "job failed");
+          // pg-boss stores what is thrown.
+          throw safeError(error);
         }
       }
     });

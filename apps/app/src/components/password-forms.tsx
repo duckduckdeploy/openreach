@@ -78,7 +78,7 @@ export function ResetPassword() {
   if (save.isSuccess)
     return (
       <Note title="Password changed">
-        <p>You were signed out everywhere. Sign in with the new password.</p>
+        <p>You were signed out everywhere, and your API keys and connected apps were removed. Sign in with the new password, then connect your agents again in Settings.</p>
       </Note>
     );
   return (

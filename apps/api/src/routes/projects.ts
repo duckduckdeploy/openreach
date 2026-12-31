@@ -6,6 +6,7 @@ import { dataDb, schema } from "../db";
 import { requireProject, requireUser } from "../lib/context";
 import { toDomain } from "../lib/domain";
 import { badRequest, parse } from "../lib/errors";
+import { assertProjectRoom, MAX_CONTEXT_BYTES } from "../lib/limits";
 import { locationInfo } from "../lib/locations";
 
 const projectInput = z.object({
@@ -20,6 +21,8 @@ const projectInput = z.object({
   country: z.string().trim().length(2).toLowerCase().optional(),
   language: z.string().trim().min(2).max(10).optional(),
 });
+
+const contextNotes = z.record(z.string(), z.unknown()).refine((notes) => Buffer.byteLength(JSON.stringify(notes)) <= MAX_CONTEXT_BYTES, `Context notes can hold ${MAX_CONTEXT_BYTES / 1000} KB`);
 
 /**
  * The rest of a market given only by its code or only by its country. Some endpoints take the
@@ -52,6 +55,7 @@ export async function projectRoutes(app: FastifyInstance) {
   app.post("/projects", async (request, reply) => {
     const user = await requireUser(request);
     const input = parse(projectInput, request.body);
+    await assertProjectRoom(user.id);
     const [project] = await dataDb
       .insert(schema.projects)
       .values({ ...input, ...(await marketFields(input)), domain: input.domain ? toDomain(input.domain) : null, userId: user.id })
@@ -68,7 +72,7 @@ export async function projectRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(
-      projectInput.partial().extend({ context: z.record(z.string(), z.unknown()).optional() }),
+      projectInput.partial().extend({ context: contextNotes.optional() }),
       request.body,
     );
     // Re-derived whenever a code arrives without a country, which also repairs a stored country that is wrong.

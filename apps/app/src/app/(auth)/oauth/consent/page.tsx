@@ -12,6 +12,7 @@ const PROBLEMS: Record<string, string> = {
   unknown_client: "This app is not registered with OpenReach. Start the connection again from the app.",
   bad_redirect: "This app asked to return to an address it did not register, so OpenReach stopped. Start the connection again from the app.",
 };
+const BAD_REQUEST = "The app sent a connection request OpenReach does not support, so nothing was connected. Try an updated version of the app, or connect it with an API key.";
 
 function Consent() {
   const params = useSearchParams();
@@ -41,7 +42,7 @@ function Consent() {
     return (
       <div className="space-y-3 rounded-lg border border-line bg-surface p-5">
         <h1 className="font-display text-lg font-semibold">Can&apos;t connect this app</h1>
-        <p className="text-sm text-muted">{PROBLEMS[problem ?? ""] ?? "The connection request is missing. Start it again from the app."}</p>
+        <p className="text-sm text-muted">{problem ? (PROBLEMS[problem] ?? BAD_REQUEST) : "The connection request is missing. Start it again from the app."}</p>
       </div>
     );
   }
@@ -69,12 +70,13 @@ function Consent() {
         <p className="font-medium">It will be able to</p>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
           <li>read your projects, saved creators and leads, monitors and what they found</li>
-          <li>run lookups, which are billed to your HybridAPI balance, under your monthly limit</li>
+          <li>run lookups, which are billed to your HybridAPI balance, up to your monthly limit if you set one in Settings</li>
           <li>create and change projects, saved lists, lead searches and monitors</li>
         </ul>
         <p className="mt-3 font-medium">It cannot</p>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
           <li>see your HybridAPI key, API keys or password</li>
+          <li>delete projects, saved lists or monitors</li>
           <li>create API keys, or post, message or email anyone for you</li>
         </ul>
       </div>

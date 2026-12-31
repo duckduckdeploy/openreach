@@ -48,8 +48,23 @@ const ruleSchema = z.object({ field: z.string().min(1).max(60), op: z.enum(RULE_
 
 const groupOf = (item: z.ZodType<Rule | RuleGroup>): z.ZodType<RuleGroup> => z.object({ match: z.enum(["all", "any"]), rules: z.array(item).max(30) });
 
-/** Groups nest at most 3 deep and hold at most 30 rules each, which is far more than a filter needs. */
-export const ruleGroupSchema = groupOf(z.union([ruleSchema, groupOf(z.union([ruleSchema, groupOf(ruleSchema)]))]));
+export const MAX_RULES = 50;
+export const MAX_PATTERNS = 5;
+/** Counted repeats such as ".{0,900}" are written out in full to run, and nested ones multiply, so a short pattern can be a slow one. */
+function tooManyRepeats(source: string) {
+  const counts = [...source.matchAll(/\{(\d*),?(\d*)\}/g)].map((m) => Math.max(1, Number(m[1]), Number(m[2])));
+  return counts.reduce((sum, n) => sum + n, 0) > 100 || counts.reduce((product, n) => product * n, 1) > 500;
+}
+const flatRules = (group: RuleGroup): Rule[] => group.rules.flatMap((item) => (isGroup(item) ? flatRules(item) : [item]));
+
+/** Groups nest at most 3 deep. A filter runs on every result, on the server too, so its total size is limited as well. */
+export const ruleGroupSchema: z.ZodType<RuleGroup> = groupOf(z.union([ruleSchema, groupOf(z.union([ruleSchema, groupOf(ruleSchema)]))])).superRefine((group, ctx) => {
+  const rules = flatRules(group);
+  const patterns = rules.filter((rule) => rule.op === "matches");
+  if (rules.length > MAX_RULES) ctx.addIssue({ code: "custom", message: `A filter can have ${MAX_RULES} rules in all` });
+  if (patterns.length > MAX_PATTERNS) ctx.addIssue({ code: "custom", message: `A filter can have ${MAX_PATTERNS} "matches pattern" rules` });
+  if (patterns.some((rule) => tooManyRepeats(String(rule.value ?? "")))) ctx.addIssue({ code: "custom", message: "A pattern has too many counted repeats, such as {0,50}. Use smaller counts, * or +" });
+});
 
 export const isGroup = (item: Rule | RuleGroup): item is RuleGroup => "rules" in item;
 
@@ -110,7 +125,7 @@ function test(op: RuleOp, actual: unknown, expected: RuleValue | undefined, type
     }
     case "matches": {
       const regex = pattern(String(expected ?? ""));
-      return regex ? asList(actual).some((item) => regex.matcher(item).find()) : false;
+      return regex ? asList(actual).some((item) => regex.matcher(item.slice(0, 2_000)).find()) : false;
     }
     case "in":
     case "not_in": {

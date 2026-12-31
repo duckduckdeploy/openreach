@@ -11,6 +11,7 @@ vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: as
 const { dataDb, db, schema } = await import("../src/db");
 const { env } = await import("../src/env");
 const { createResetLink } = await import("../src/lib/auth");
+const { sha256 } = await import("../src/lib/crypto");
 
 const post = async (path: string, payload: object, cookie?: string) =>
   (await getApp()).inject({ method: "POST", url: `/api/auth${path}`, headers: { origin: APP_ORIGIN, ...(cookie ? { cookie } : {}) }, payload });
@@ -47,6 +48,22 @@ describe("password reset", () => {
     expect((await signIn(email, OLD)).statusCode).toBe(401);
     expect((await signIn(email, "a brand new password")).statusCode).toBe(200);
     expect((await post("/reset-password", { token, newPassword: "yet another password" })).statusCode).toBe(400);
+  });
+
+  it("cuts off API keys and connected apps too, and only that user's", async () => {
+    const [mine, other] = [await signUp(), await signUp()];
+    const keyOf = async (user: typeof mine) => (await user.api.ok<{ key: string }>("POST", "/api-keys", { name: "agent" })).key;
+    const [key, otherKey] = [await keyOf(mine), await keyOf(other)];
+    await db.insert(schema.oauthClients).values({ id: "app", name: "App", redirectUris: ["https://app.example/cb"] });
+    const later = new Date(Date.now() + 3_600_000);
+    await db.insert(schema.oauthTokens).values({ clientId: "app", userId: mine.userId, scope: "openreach", accessHash: sha256("oreach_at_mine"), refreshHash: sha256("refresh"), accessExpiresAt: later, refreshExpiresAt: later });
+    expect((await client({ apiKey: "oreach_at_mine" }).get("/me")).status).toBe(200);
+
+    const token = new URL(await createResetLink(mine.email)).searchParams.get("token");
+    expect((await post("/reset-password", { token, newPassword: "a brand new password" })).statusCode).toBe(200);
+    expect((await client({ apiKey: key }).get("/me")).status).toBe(401);
+    expect((await client({ apiKey: "oreach_at_mine" }).get("/me")).status).toBe(401);
+    expect((await client({ apiKey: otherKey }).get("/me")).status).toBe(200);
   });
 
   it("answers the same for an address without an account, and sends nothing", async () => {

@@ -147,15 +147,16 @@ const consentUrl = (params: Record<string, string>) => `${base(env.APP_URL)}/oau
 
 /**
  * Checks an authorization request and parks it for the consent screen. Returns where to send the
- * browser: the consent page, or back to the client with an error.
+ * browser, which is always the consent page: it asks, or shows what is wrong with the request.
  *
- * A bad client_id or redirect_uri never redirects to that URI; the consent page shows the error.
+ * Anyone can register a client with any address, so nothing here redirects to one before the user has decided.
+ * Otherwise a link on this domain could send people to any site.
  */
 export async function beginAuthorization(q: AuthorizeQuery): Promise<string> {
   const client = await getClient(q.client_id);
   if (!client) return consentUrl({ error: "unknown_client" });
   if (!q.redirect_uri || !client.redirectUris.includes(q.redirect_uri)) return consentUrl({ error: "bad_redirect" });
-  const fail = (error: string, description: string) => withParams(q.redirect_uri as string, { error, error_description: description, state: q.state, iss: issuer() });
+  const fail = (error: string, description: string) => consentUrl({ error, error_description: description });
 
   if (q.response_type !== "code") return fail("unsupported_response_type", "response_type must be code");
   if (q.code_challenge_method !== "S256" || !q.code_challenge || !/^[A-Za-z0-9_-]{43,128}$/.test(q.code_challenge)) {

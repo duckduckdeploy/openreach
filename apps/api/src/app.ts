@@ -4,6 +4,7 @@ import { env } from "./env";
 import { auth } from "./lib/auth";
 import { toHeaders } from "./lib/context";
 import { AppError, isInvalidInput } from "./lib/errors";
+import { safeError } from "./lib/log";
 import { toAppError } from "./lib/yep";
 import { registerMcp } from "./mcp/server";
 import { accountRoutes } from "./routes/account";
@@ -58,7 +59,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       const code = ({ 404: "not_found", 413: "payload_too_large", 415: "unsupported_media_type", 429: "rate_limited" } as Record<number, string>)[status] ?? "bad_request";
       return reply.status(status).send({ ok: false, error: { code, message: (error as Error).message } });
     }
-    request.log.error(error);
+    request.log.error(safeError(error));
     return reply.status(500).send({ ok: false, error: { code: "internal_error", message: "Something went wrong" } });
   });
 

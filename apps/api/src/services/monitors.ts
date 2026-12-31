@@ -176,6 +176,7 @@ export async function processMonitorRun(runId: string) {
   try {
     const outcome = await runSearches(yep, planSearches(request), request, {
       isFatal: isFatalForRun,
+      userId: run.userId,
       maxCostUsd: run.maxCostUsd == null ? undefined : run.maxCostUsd - (monitor.aiScoring ? AI_MIN_USD : 0),
       shouldStop: () => cancelled,
       onProgress: async (done) => {

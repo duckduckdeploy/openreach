@@ -63,8 +63,10 @@ function numericEntity(name: string): string {
 /** Plain text from the small HTML fragments these APIs return. */
 export function plain(html: string | null | undefined, max = 400): string {
   if (!html) return "";
+  // Strangers write this text. Cut first, and a "<" ends the tag before it, or a body full of "<" takes seconds to read.
   const text = html
-    .replace(/<[^>]+>/g, " ")
+    .slice(0, 20_000)
+    .replace(/<[^<>]+>/g, " ")
     .replace(/&(#?\w+);/g, (match, name: string) => ENTITIES[name] ?? (/^#(x[0-9a-f]+|\d+)$/i.test(name) ? numericEntity(name) : match))
     .replaceAll("\u0000", " ")
     .replace(/\s+/g, " ")
@@ -158,6 +160,40 @@ type StackItem = {
   tags?: string[];
 };
 
+/**
+ * Stack Exchange gives this server a set number of requests a day, so each user gets a share, and the same
+ * search within ten minutes is answered from memory.
+ */
+const STACK_SHARE = env.STACKEXCHANGE_KEY ? 2_000 : 60;
+const STACK_CACHE_MS = 10 * 60_000;
+const stackCache = new Map<string, { hits: CommunityHit[]; until: number }>();
+const stackUses = new Map<string, number>();
+let stackDay = "";
+
+function takeStackSearch(userId: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== stackDay) {
+    stackUses.clear();
+    stackDay = today;
+  }
+  const used = stackUses.get(userId) ?? 0;
+  if (used >= STACK_SHARE) throw new CommunityApiError("stackexchange", 429, "Your share of today's free searches is used up. It starts again at midnight UTC");
+  stackUses.set(userId, used + 1);
+}
+
+async function sharedStackSearch(query: string, options: { since?: Date; limit?: number; userId?: string }): Promise<CommunityHit[]> {
+  // To the hour, so the same search a minute later is the same request.
+  const since = options.since && new Date(Math.floor(options.since.getTime() / 3_600_000) * 3_600_000);
+  const key = JSON.stringify([query, since, options.limit]);
+  const known = stackCache.get(key);
+  if (known && known.until > Date.now()) return known.hits;
+  if (options.userId) takeStackSearch(options.userId);
+  const hits = await searchStackExchange(query, { since, limit: options.limit });
+  if (stackCache.size >= 500) stackCache.clear();
+  stackCache.set(key, { hits, until: Date.now() + STACK_CACHE_MS });
+  return hits;
+}
+
 export async function searchStackExchange(query: string, options: { since?: Date; limit?: number; site?: string } = {}): Promise<CommunityHit[]> {
   const site = options.site ?? "stackoverflow";
   const params = new URLSearchParams({ order: "desc", sort: "creation", q: query, site, pagesize: String(options.limit ?? 30) });
@@ -240,14 +276,14 @@ export function apiAvailable(api: SourceApi | undefined): api is SourceApi {
   return api === "reddit" ? redditConfigured() : true;
 }
 
-export function searchApi(api: SourceApi, query: string, options: { since?: Date; limit?: number }): Promise<CommunityHit[]> {
+export function searchApi(api: SourceApi, query: string, options: { since?: Date; limit?: number; userId?: string }): Promise<CommunityHit[]> {
   switch (api) {
     case "hn":
       return searchHackerNews(query, options);
     case "github":
       return searchGithub(query, options);
     case "stackexchange":
-      return searchStackExchange(query, options);
+      return sharedStackSearch(query, options);
     case "reddit":
       return searchReddit(query, options);
   }

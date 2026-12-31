@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dataDb, schema } from "../src/db";
 import "../src/jobs/scheduler";
 import { processMonitorRun } from "../src/services/monitors";
-import { readyUser } from "./client";
+import { readyUser, signUp } from "./client";
 import { harness } from "./harness";
 
 const since = () => harness.fake.requests.length;
@@ -174,6 +174,26 @@ describe("monitors", () => {
 
     const paused = await api.ok("PATCH", `/monitors/${monitor.id}`, { active: false });
     expect(paused.nextRunAt).toBeNull();
+  });
+
+  it("starts whoever has waited longest first, and never queues a run that has no key", async () => {
+    const [late, early] = [await readyUser(), await readyUser()];
+    const keyless = await signUp();
+    const project = await keyless.api.ok("POST", "/projects", { name: "No key" });
+    const due = async (api: typeof late.api, projectId: string, minutes: number) => {
+      const monitor = await api.ok("POST", `/projects/${projectId}/monitors`, { kind: "brand", terms: ["acmefair"], sources: ["hackernews"], schedule: "daily" });
+      await dataDb.update(schema.monitors).set({ nextRunAt: new Date(Date.now() - minutes * 60_000) }).where(eq(schema.monitors.id, monitor.id));
+      return monitor.id as string;
+    };
+    const lateId = await due(late.api, late.project.id, 1);
+    const earlyId = await due(early.api, early.project.id, 60);
+    const keylessId = await due(keyless.api, project.id, 90);
+    const before = harness.enqueued.length;
+    await harness.jobs.get("scheduler.tick")!({}, { info: () => {}, error: () => {} });
+    const runs = await dataDb.select().from(schema.monitorRuns);
+    const queued = harness.enqueued.slice(before).map((job) => runs.find((run) => run.id === (job.data as { runId: string }).runId)?.monitorId);
+    expect(queued).toEqual([earlyId, lateId]);
+    expect(runs.find((run) => run.monitorId === keylessId)).toMatchObject({ status: "failed", error: expect.stringMatching(/Add your HybridAPI key/) });
   });
 });
 

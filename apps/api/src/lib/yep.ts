@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createYepApi, estimateCost, isYepApiError, pricing, type YepApi, type YepEndpoint } from "@openreach/yepapi";
-import { and, eq, gt, gte, sql } from "drizzle-orm";
+import { and, DrizzleQueryError, eq, gt, gte, sql } from "drizzle-orm";
 import { dataDb, db, schema } from "../db";
 import { env } from "../env";
 import { decrypt } from "./crypto";
@@ -283,7 +283,9 @@ export function toAppError(error: unknown): AppError | null {
   return new AppError(502, "yepapi_error", `HybridAPI returned an error: ${error.message}`);
 }
 
-export const errorMessage = (error: unknown): string => toAppError(error)?.message ?? (error instanceof Error ? error.message : "Unknown error");
+/** For people to read. A database error would show its query and values, so it only says what went wrong. */
+export const errorMessage = (error: unknown): string =>
+  toAppError(error)?.message ?? (error instanceof DrizzleQueryError ? "OpenReach could not read or save data" : error instanceof Error ? error.message : "Unknown error");
 
 export type Cached<T> = { data: T; costUsd: number; cached: boolean; fetchedAt: Date };
 
