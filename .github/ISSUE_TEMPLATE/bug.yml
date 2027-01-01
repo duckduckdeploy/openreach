@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out API keys, passwords and other people's details. Report security problems privately instead.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: The steps that lead to the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened instead?
+      description: Include any error message.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you using OpenReach?
+      options:
+        - openreach.gg
+        - Self-hosted with Docker
+        - From source
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: "For a self-hosted copy: the output of `git rev-parse --short HEAD`, your system, and logs from `docker compose logs api`."

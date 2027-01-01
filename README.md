@@ -147,6 +147,7 @@ Requirements: Node 26+, pnpm 10, Postgres 15+ (or `docker compose up -d postgres
 pnpm install
 pnpm db:migrate
 pnpm dev                 # API :4300, dashboard :3300, site :3301, with live reload
+pnpm lint
 pnpm typecheck
 pnpm test
 ```
@@ -163,6 +164,8 @@ packages/shared   Source registry, filter rules, creator and lead models
 
 ## 🔐 Security
 
+Found a vulnerability? Please report it privately: see [SECURITY.md](SECURITY.md).
+
 - Stored data keys are encrypted at rest with AES-256-GCM (`ENCRYPTION_KEY`) and never returned by the API.
 - API keys are stored as SHA-256 hashes and shown once.
 - OAuth for MCP clients: dynamic client registration, PKCE (S256), exact redirect URIs, single-use codes, one-hour access tokens, rotating refresh tokens.
@@ -171,8 +174,8 @@ packages/shared   Source registry, filter rules, creator and lead models
 
 ## 🤝 Contributing
 
-Clear [issues](https://github.com/duckduckdeploy/openreach/issues) are the most useful contribution: what you did, what you expected and what happened. For code, run `pnpm typecheck` and `pnpm test` before opening a pull request.
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, which checks to run and what fits the project. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), and [CHANGELOG.md](CHANGELOG.md) lists what has changed.
 
 ## 📄 Licence
 
-[MIT](LICENSE). Use it, change it, host it.
+[MIT](LICENSE). Use it, change it, host it. The bundled [logos](apps/web/public/brands/LICENSE.md) and [fonts](apps/web/public/fonts/OFL.txt) have their own licences.

@@ -296,7 +296,7 @@ export const lookups: Lookup[] = [
       days: days.default(730),
     }),
     estimate: (i) => searchEstimate({ mode: "topic", terms: i.topics, sources: ["reddit"], phrasings: i.phrasings, depth: i.depth, since: since(i.days) }, false),
-    run: async (yep, i, p, limits) => {
+    run: async (yep, i, _p, limits) => {
       const request: SearchRequest = { mode: "topic", terms: i.topics, sources: ["reddit"], phrasings: i.phrasings, depth: i.depth, since: since(i.days) };
       const outcome = await searchCommunities(yep, request, { userId: limits.userId });
       const subreddits = rankCommunities(outcome.mentions.filter((m) => m.community?.startsWith("r/")));

@@ -2,18 +2,14 @@
  * The core database: accounts, sign-in, keys, billing and usage, and the background job queue.
  * Project data (creators, leads, monitors…) lives in its own database: data-schema.ts.
  */
-import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   doublePrecision,
   index,
   integer,
-  jsonb,
   pgTable,
-  primaryKey,
   text,
   timestamp,
-  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
