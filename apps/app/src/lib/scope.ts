@@ -64,6 +64,7 @@ export function toolsProject(market: Market): Project {
     country: market.country,
     language: market.language,
     createdAt: "",
+    role: "owner",
   };
 }
 

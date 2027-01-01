@@ -8,7 +8,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/kit";
 import { Badge, Button, Card, CardHeader, ErrorNote, Field, Input, Select } from "@/components/ui";
 import { api, dateOnly } from "@/lib/api";
-import type { Project } from "@/lib/hooks";
+import { type Project, useMe } from "@/lib/hooks";
 
 type Member = { id: string; email: string; name: string | null; role: MemberRole; joined: boolean; expiresAt: string | null };
 
@@ -29,6 +29,7 @@ export function People({ project }: { project: Project }) {
   const queryClient = useQueryClient();
   const path = `/projects/${project.id}/members`;
   const key = ["members", project.id];
+  const canCheck = useMe().data?.settings.canEmail;
   const members = useQuery({ queryKey: key, queryFn: () => api<Member[]>(path) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
   const [email, setEmail] = useState("");
@@ -83,7 +84,7 @@ export function People({ project }: { project: Project }) {
           {invite.data && (
             <div role="status" className="space-y-2 rounded-md border border-line bg-sunken p-3 text-[13px]">
               <p>
-                {invite.data.emailed ? `We emailed ${invite.data.email} a link. You can also send it yourself.` : `Send this link to ${invite.data.email}.`} It works for that address only, for 14 days.
+                {invite.data.emailed ? `We emailed ${invite.data.email} a link. You can also send it yourself.` : `Send this link to ${invite.data.email}.`} {canCheck ? "It works for that address only, for 14 days." : "It works once, for 14 days. This install cannot check email addresses, so whoever has the link can use it."}
               </p>
               <Button
                 size="sm"
@@ -118,7 +119,7 @@ export function People({ project }: { project: Project }) {
         </div>
       </Card>
       <ConfirmDialog open={removing !== null} onClose={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)} title={`Remove ${removing?.email ?? ""}?`} confirmLabel="Remove" danger pending={remove.isPending} error={remove.error}>
-        <p>{removing?.joined ? "They lose access at once. What they added stays in the project." : "Their invitation stops working."}</p>
+        <p>{removing?.joined ? "They lose access at once. What they added stays, and monitors and review checks they scheduled keep running until you stop them." : "Their invitation stops working."}</p>
       </ConfirmDialog>
     </div>
   );

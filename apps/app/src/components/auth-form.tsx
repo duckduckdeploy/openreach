@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import { Button, ErrorNote, Field, Input } from "./ui";
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   // Where to go after signing in, for example back to a connection request. Same-site paths only.
   const query = useSearchParams();
   const nextParam = query.get("next");
@@ -35,6 +37,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         const { token } = await signUp(String(form.get("name") ?? ""), email, password, next);
         if (!token) return setConfirming(email);
       } else await signIn(email, password, next);
+      // Whatever this tab loaded for another account.
+      queryClient.clear();
       router.replace(next ?? "/projects");
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === "EMAIL_NOT_VERIFIED") return setConfirming(email);

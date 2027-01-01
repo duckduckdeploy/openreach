@@ -118,7 +118,7 @@ export async function creatorRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ creators: z.array(creatorInput).min(1).max(500), status: status.optional(), tags: tags.default([]) }), request.body);
-    await assertRoom(user.id, "creators", input.creators.length);
+    await assertRoom(user.id, "creators", input.creators.length, user.member && project.id);
     const values = input.creators.map((creator) => ({
       ...columns(creator),
       projectId: project.id,

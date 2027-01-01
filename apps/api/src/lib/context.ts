@@ -18,6 +18,10 @@ export type AuthedUser = {
 };
 
 declare module "fastify" {
+  interface FastifyRequest {
+    /** Set when the answer goes to someone the project is shared with. */
+    forMember?: boolean;
+  }
   interface FastifyContextConfig {
     /** The least a member of the project must be allowed to do to use this route. Unset: the owner only. */
     members?: MemberRole;
@@ -109,6 +113,7 @@ async function withMembership(user: AuthedUser, request: FastifyRequest, needed:
     .limit(1);
   if (!found) return user;
   if (needed === "edit" && found.role !== "edit") throw new AppError(403, "view_only", "You can look at this project but not change it. Ask its owner for more access.");
+  request.forMember = true;
   return { ...user, id: found.ownerId, member: { id: user.id, role: found.role } };
 }
 

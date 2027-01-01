@@ -10,12 +10,12 @@ function Load({ children }: { children: (project: Project) => ReactNode }) {
   const project = useProject(projectId);
   if (project.isPending) return <Spinner />;
   if (project.error) return <ErrorNote error={project.error} />;
-  const { role, sharedBy } = project.data;
+  const { role } = project.data;
   return (
     <CanEdit value={role !== "view"}>
       {role === "view" && (
         <p role="note" className="mb-5 rounded-md border border-line bg-sunken px-3 py-2 text-[13px] text-muted">
-          You can look at this project but not change it{sharedBy && `. ${sharedBy} shares it with you`}.
+          You can look at this project but not change it.
         </p>
       )}
       {children(project.data)}

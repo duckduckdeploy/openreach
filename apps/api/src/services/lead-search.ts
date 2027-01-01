@@ -63,7 +63,7 @@ export function estimateLeadSearch(input: LeadSearchInput) {
   return { searches: list.length, maxCalls: calls, min: Math.round(list.length * MAPS_PAGE_USD * 100) / 100, max: Math.round(calls * MAPS_PAGE_USD * 100) / 100 };
 }
 
-export async function startLeadSearch(userId: string, projectId: string, input: LeadSearchInput) {
+export async function startLeadSearch(userId: string, projectId: string, input: LeadSearchInput, byMember = false) {
   const estimate = estimateLeadSearch(input);
   if (estimate.maxCalls > env.LEAD_SEARCH_MAX_CALLS) {
     throw new AppError(400, "too_large", `This search would make up to ${estimate.maxCalls} Maps calls; the limit is ${env.LEAD_SEARCH_MAX_CALLS}. Use fewer queries, places, grid points or pages.`);
@@ -76,6 +76,10 @@ export async function startLeadSearch(userId: string, projectId: string, input: 
       .select({ n: count() })
       .from(schema.leadSearches)
       .where(and(eq(schema.leadSearches.userId, userId), inArray(schema.leadSearches.status, ["queued", "running"])));
+    // Someone the project is shared with leaves a place for its owner, and is not told what runs elsewhere.
+    if (byMember && (active?.n ?? 0) >= Math.max(1, env.LEAD_SEARCH_MAX_ACTIVE_PER_USER - 1)) {
+      throw new AppError(409, "conflict", "The owner's account is busy with another lead search. Try again when it is done.", { reason: "run_in_progress" });
+    }
     if ((active?.n ?? 0) >= env.LEAD_SEARCH_MAX_ACTIVE_PER_USER) {
       throw new AppError(409, "conflict", `${active?.n} lead searches are already running. Wait for one to finish or cancel it.`, { reason: "run_in_progress" });
     }

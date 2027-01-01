@@ -24,8 +24,9 @@ export default function PeoplePage() {
         <li>OpenReach emails them a link where the install can send email. You can always copy the link and send it yourself.</li>
       </ol>
       <p>
-        The link works once, for 14 days, and only for an account with that address. Inviting the same address again replaces the old link. On an install
-        closed to new accounts, the link also lets that address make one.
+        The link works once, for 14 days, and only for an account with that address. Inviting the same address again replaces the old link. An install
+        without a mail server cannot check addresses, so there anyone who has the link can use it. On an install closed to new accounts, an invitation from
+        its first account also lets that address make one.
       </p>
 
       <h2 id="roles">What they may do</h2>
@@ -37,6 +38,7 @@ export default function PeoplePage() {
           ['See notes, drafts and what runs cost', 'Yes', 'Yes', 'Yes'],
           ['Run searches and checks', 'Yes, on your key', 'No', 'Yes'],
           ['Change and remove what is saved', 'Yes', 'No', 'Yes'],
+          ['Change a report that is already shared', 'No', 'No', 'Yes'],
           ['Share reports, connect tools, export to HubSpot', 'No', 'No', 'Yes'],
           ['Invite people, set the limit, delete the project', 'No', 'No', 'Yes'],
         ]}
@@ -53,7 +55,8 @@ export default function PeoplePage() {
 
       <h2 id="end">End access</h2>
       <p>
-        Remove a person under People and they lose the project at once. What they added stays. They can also leave by themselves from the project’s overview.
+        Remove a person under People and they lose the project at once. What they added stays, and monitors and review checks they scheduled keep running
+        until you stop them. They can also leave by themselves from the project’s overview.
       </p>
       <p>Their own agents, connected with their API key or sign-in, have the same access to your project as they do.</p>
     </DocArticle>

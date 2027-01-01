@@ -1,6 +1,6 @@
 import { CHECK_PARTS, countryByIso, type Lead, leadReasons, leadScore, type LeadCheck } from "@openreach/shared";
 import { isYepApiError } from "@openreach/yepapi";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { notFound, runInProgress } from "../lib/errors";
@@ -93,8 +93,18 @@ async function keepScreenshot(userId: string, leadId: string, image: Buffer) {
   await dataDb.insert(schema.leadScreenshots).values({ leadId, ...row }).onConflictDoUpdate({ target: schema.leadScreenshots.leadId, set: row });
 }
 
-async function dropOldScreenshots(userId: string) {
-  const old = dataDb.select({ id: schema.leadScreenshots.leadId }).from(schema.leadScreenshots).where(eq(schema.leadScreenshots.userId, userId)).orderBy(desc(schema.leadScreenshots.createdAt)).offset(MAX_SCREENSHOTS);
+/** Keeps the account under its limit with this project's oldest pictures, never another's. */
+async function dropOldScreenshots(userId: string, projectId: string) {
+  const [kept] = await dataDb.select({ n: count() }).from(schema.leadScreenshots).where(eq(schema.leadScreenshots.userId, userId));
+  const excess = (kept?.n ?? 0) - MAX_SCREENSHOTS;
+  if (excess <= 0) return;
+  const old = dataDb
+    .select({ id: schema.leadScreenshots.leadId })
+    .from(schema.leadScreenshots)
+    .innerJoin(schema.leads, eq(schema.leads.id, schema.leadScreenshots.leadId))
+    .where(eq(schema.leads.projectId, projectId))
+    .orderBy(asc(schema.leadScreenshots.createdAt))
+    .limit(excess);
   const gone = await dataDb.delete(schema.leadScreenshots).where(inArray(schema.leadScreenshots.leadId, old)).returning({ id: schema.leadScreenshots.leadId });
   // Without its picture the lead counts as not photographed, so a new one can be asked for.
   for (let i = 0; i < gone.length; i += 500) {
@@ -203,7 +213,7 @@ export async function processLeadCheck(runId: string) {
     }
   });
 
-  await dropOldScreenshots(run.userId);
+  await dropOldScreenshots(run.userId, run.projectId);
   const [last] = await dataDb.select({ stopping: schema.leadChecks.stopping }).from(schema.leadChecks).where(eq(schema.leadChecks.id, runId));
   stopped ||= last?.stopping ?? false;
   const nothing = kept === 0 && warnings.length > 0;

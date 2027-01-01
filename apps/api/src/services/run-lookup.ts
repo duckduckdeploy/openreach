@@ -2,7 +2,7 @@ import { AppError, notFound, parse } from "../lib/errors";
 import { cached, freeResult, getYep } from "../lib/yep";
 import { type Estimate, lookupByName, type Market } from "./lookups";
 
-export type LookupOptions = { refresh?: boolean; dryRun?: boolean; cachedOnly?: boolean; maxCostUsd?: number };
+export type LookupOptions = { refresh?: boolean; dryRun?: boolean; cachedOnly?: boolean; maxCostUsd?: number; byMember?: boolean };
 
 /**
  * Refuses a lookup whose worst-case price is above the ceiling. Lookups with no upper price
@@ -31,7 +31,9 @@ export async function runLookup(userId: string, project: Market, name: string, r
   if (options.dryRun) return { name, estimate, dryRun: true as const };
 
   // The project's market is part of the cache key because it fills in omitted location fields.
-  const cacheParams = { input, market: [project.locationCode, project.country, project.language] };
+  // Results are kept per account, so someone the project is shared with gets their own for this project: the account's
+  // others would show them what its owner looked up elsewhere.
+  const cacheParams = { input, market: [project.locationCode, project.country, project.language], ...(options.byMember ? { project: project.id } : {}) };
   // Free lookups have nothing to ask about, so they run either way.
   if (options.cachedOnly && estimate.max !== 0) {
     const free = await freeResult(userId, name, cacheParams);

@@ -91,6 +91,7 @@ export async function lookupRoutes(app: FastifyInstance) {
         refresh: request.query.refresh === "1",
         cachedOnly: request.query.cachedOnly === "1",
         maxCostUsd,
+        byMember: Boolean(user.member),
       });
       return { ok: true, data };
     },

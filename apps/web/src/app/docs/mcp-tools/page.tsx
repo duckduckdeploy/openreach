@@ -16,8 +16,8 @@ export default function McpToolsPage() {
     <DocArticle slug={slug}>
       <p>
         The MCP server at <code>{'{API_URL}'}/mcp</code> offers 53 tools. Each one calls the same REST route the dashboard uses, with the caller’s
-        API key, so validation, prices, caching and limits are identical. Most tools take an optional <code>project_id</code>; leave it out when the
-        account has one project. With no project at all, paid lookups run on their own in the United States market unless the input names a country.
+        API key, so validation, prices, caching and limits are identical. Most tools take an optional <code>project_id</code>; leave it out when you
+        have one project of your own, and pass it for one shared with you. With no project of your own, paid lookups run on their own in the United States market unless the input names a country.
       </p>
       <Callout title="Every paid tool also takes">
         <ul className="list-[square] space-y-1 pl-5">

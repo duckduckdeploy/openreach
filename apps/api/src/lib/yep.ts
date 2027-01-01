@@ -134,7 +134,8 @@ const budgetReached = ({ max, projectId }: Limit, spent: number) =>
     "budget_reached",
     projectId
       ? `This project's monthly spending limit of $${max.toFixed(2)} is reached ($${spent.toFixed(2)} spent). Raise it on the project's overview to continue.`
-      : `Your monthly spending limit of $${max.toFixed(2)} is reached ($${spent.toFixed(2)} spent). Raise it in Settings to continue.`,
+      : // Without the amounts: runs keep this text, and everyone in the project can read it.
+        "The account's monthly spending limit is reached. Its owner can raise it in Settings.",
   );
 
 // Free methods of the client; they stay usable when the budget is reached.

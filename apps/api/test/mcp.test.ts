@@ -65,6 +65,17 @@ describe("MCP server", () => {
     }
   });
 
+  it("never picks a project someone else shared by itself", async () => {
+    const owner = await readyUser();
+    const { api, email, call, project } = await agent();
+    const { link } = await owner.api.ok("POST", `/projects/${owner.project.id}/members`, { email, role: "edit" });
+    await api.ok("POST", `/invites/${link.split("/").at(-1)}/accept`);
+    expect((await call("get_project")).json.id).toBe(project.id);
+    await api.ok("DELETE", `/projects/${project.id}`);
+    expect((await call("list_leads")).text).toMatch(/shared by other people/);
+    expect((await call("get_project", { project_id: owner.project.id })).json).toMatchObject({ id: owner.project.id, role: "edit" });
+  });
+
   it("uses the only project when project_id is left out, and dry runs spend nothing", async () => {
     const { call, project } = await agent();
     expect((await call("list_projects")).json[0].id).toBe(project.id);

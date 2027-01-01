@@ -125,7 +125,7 @@ export function SaveToProject({ scopeId, kind, rows, onSaved, label = "Save" }: 
             ))}
           </Select>
         )}
-        <Button size="sm" variant="secondary" disabled={!target || empty} loading={save.isPending} onClick={() => target && save.mutate(target)}>
+        <Button edits size="sm" variant="secondary" disabled={!target || empty} loading={save.isPending} onClick={() => target && save.mutate(target)}>
           <FolderPlus className="size-3.5" aria-hidden /> {label}
         </Button>
       </span>

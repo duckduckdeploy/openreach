@@ -74,7 +74,7 @@ export async function monitorRoutes(app: FastifyInstance) {
     if (request.query.dryRun === "1") return { ok: true, data: { estimate, dryRun: true } };
     const maxCostUsd = ceilingOf(request.query.maxCostUsd);
     if (request.query.run === "1") assertWithinCeiling(estimate.run, maxCostUsd);
-    await assertRoom(user.id, "monitors");
+    await assertRoom(user.id, "monitors", 1, user.member && project.id);
     const monitor = await createMonitor(project.id, input);
     let run = null;
     if (request.query.run === "1") {

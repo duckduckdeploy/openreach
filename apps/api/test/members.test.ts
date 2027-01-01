@@ -100,6 +100,11 @@ describe("who may use a project", () => {
     const report = await member.api.ok("POST", `/projects/${id}/reports`, { from: "2026-12-01", to: "2026-12-31" });
     expect((await member.api.ok("GET", `/reports/${report.id}`)).canShare).toBe(false);
     await member.api.ok("PATCH", `/reports/${report.id}`, { note: "Good month" });
+    await owner.api.ok("PATCH", `/reports/${report.id}`, { shared: true });
+    expect(await member.api.ok("GET", `/projects/${id}/reports`)).toEqual([expect.objectContaining({ shared: true, link: null })]);
+    expect((await member.api.patch(`/reports/${report.id}`, { note: "Mine" })).status).toBe(403);
+    expect((await member.api.delete(`/reports/${report.id}`)).status).toBe(403);
+    await owner.api.ok("PATCH", `/reports/${report.id}`, { shared: false });
     expect((await member.api.patch(`/reports/${report.id}`, { shared: true })).status).toBe(403);
     // The owner's account stays closed: these are the member's own.
     expect((await member.api.ok("GET", "/me")).settings.hasYepapiKey).toBe(false);
@@ -123,6 +128,27 @@ describe("who may use a project", () => {
     expect((await again.owner.api.delete(`/projects/${again.id}/membership`)).status).toBe(404);
     await again.member.api.ok("DELETE", `/projects/${again.id}/membership`);
     expect((await again.member.api.get(`/projects/${again.id}`)).status).toBe(404);
+  });
+});
+
+describe("the owner's account", () => {
+  it("shows a member neither what it looked up elsewhere, nor its limits, nor its ID", async () => {
+    const { owner, member, id } = await team("edit");
+    const other = await owner.api.ok("POST", "/projects", { name: "Private" });
+    const body = { query: "plumber" };
+    const url = (project: string) => `/projects/${project}/lookups/find_leads`;
+    expect((await owner.api.ok("POST", url(other.id), body)).cached).toBe(false);
+    expect((await owner.api.ok("POST", `${url(id)}?cachedOnly=1`, body)).cached).toBe(true);
+    expect(await member.api.ok("POST", `${url(id)}?cachedOnly=1`, body)).toMatchObject({ notCached: true });
+
+    const search = await member.api.ok("POST", `/projects/${id}/lead-searches`, { queries: ["plumber"], locations: ["Austin"] });
+    expect(JSON.stringify([search, await member.api.ok("GET", `/projects/${id}/lead-searches`)])).not.toContain(owner.userId);
+    expect(new Date(search.createdAt).getFullYear()).toBeGreaterThan(2020);
+    expect((await member.api.post(`/projects/${id}/lead-searches`, { queries: ["roofer"], locations: ["Austin"] })).status).toBe(409);
+    await owner.api.ok("POST", `/projects/${other.id}/lead-searches`, { queries: ["roofer"], locations: ["Austin"] });
+
+    await owner.api.ok("DELETE", "/settings/yepapi-key");
+    expect((await member.api.post(url(id), { query: "roofer" })).body.error).toMatchObject({ code: "owner_cannot_pay" });
   });
 });
 
@@ -157,6 +183,9 @@ describe("invitations", () => {
   it("let only the invited address make an account on a closed install", async () => {
     const { api, project } = await readyUser();
     const { link } = await api.ok("POST", `/projects/${project.id}/members`, { email: "new.person@example.test", role: "edit" });
+    // Only who runs the install may let new people in.
+    const first = (await data.db.select({ id: data.schema.account.userId }).from(data.schema.account).orderBy(data.schema.account.createdAt).limit(1))[0]!.id;
+    const owns = (userId: string) => data.dataDb.update(data.schema.projects).set({ userId }).where(eq(data.schema.projects.id, project.id));
     const open = env.SIGN_UP;
     (env as { SIGN_UP: string }).SIGN_UP = "closed";
     const join = async (email: string, invite?: string) =>
@@ -164,6 +193,8 @@ describe("invitations", () => {
     try {
       expect(await join("new.person@example.test")).toBe(403);
       expect(await join("someone.else@example.test", tokenOf(link))).toBe(403);
+      expect(await join("new.person@example.test", tokenOf(link))).toBe(403);
+      await owns(first);
       expect(await join("new.person@example.test", tokenOf(link))).toBe(200);
     } finally {
       (env as { SIGN_UP: string }).SIGN_UP = open;

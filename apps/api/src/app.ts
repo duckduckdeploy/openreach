@@ -5,6 +5,7 @@ import { auth } from "./lib/auth";
 import { toHeaders } from "./lib/context";
 import { AppError, isInvalidInput } from "./lib/errors";
 import { loggedRequest, safeError } from "./lib/log";
+import { withoutUserIds } from "./lib/text";
 import { toAppError } from "./lib/yep";
 import { registerMcp } from "./mcp/server";
 import { accountRoutes } from "./routes/account";
@@ -20,6 +21,9 @@ import { reviewRoutes } from "./routes/reviews";
 import { outreachRoutes } from "./routes/outreach";
 import { projectRoutes } from "./routes/projects";
 import { publicToolRoutes } from "./routes/public-tools";
+
+/** What is wrong with the account that pays. Its owner gets the details; people the project is shared with do not. */
+const OWNERS_ACCOUNT = new Set(["yepapi_key_missing", "yepapi_key_invalid", "yepapi_no_credits", "yepapi_account_frozen", "budget_reached"]);
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -49,6 +53,9 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.setErrorHandler((error, request, reply) => {
     const appError = toAppError(error);
+    if (appError && request.forMember && OWNERS_ACCOUNT.has(appError.code) && !appError.message.startsWith("This project's")) {
+      return reply.status(appError.status).send({ ok: false, error: { code: "owner_cannot_pay", message: "The project owner's HybridAPI account cannot pay for this right now. Ask them to look at it." } });
+    }
     if (appError) {
       return reply.status(appError.status).send({
         ok: false,
@@ -106,6 +113,7 @@ export async function buildApp(): Promise<FastifyInstance> {
         const origin = request.headers.origin;
         if (origin && origin !== env.APP_URL) throw new AppError(403, "forbidden_origin", "Requests from this origin are not allowed");
       });
+      api.addHook("preSerialization", async (request, _reply, payload) => (request.forMember ? withoutUserIds(payload) : payload));
       await api.register(accountRoutes);
       await api.register(projectRoutes);
       await api.register(lookupRoutes);

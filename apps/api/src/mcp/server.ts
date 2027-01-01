@@ -7,6 +7,7 @@ import { resolveUser } from "../lib/context";
 import { leadSearchInput } from "../services/lead-search";
 import { lookups } from "../services/lookups";
 import { monitorInput, monitorPatch } from "../services/monitors";
+import { withoutUserIds } from "../lib/text";
 import { issuer, SCOPE } from "../services/oauth";
 
 type Json = Record<string, unknown>;
@@ -15,11 +16,11 @@ type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean
 
 const MAX_RESULT_CHARS = 120_000;
 
-const projectId = z.string().uuid().optional().describe("Project ID from list_projects. Optional when the account has exactly one project.");
+const projectId = z.string().uuid().optional().describe("Project ID from list_projects. Optional when the user has exactly one project of their own; always needed for one shared with them.");
 const maxCost = z
   .number()
   .positive()
-  .describe("Spending ceiling in USD for this call, agreed with the user. The call is refused if its worst-case price is higher. Spend comes from the user's own HybridAPI balance.");
+  .describe("Spending ceiling in USD for this call, agreed with the user. The call is refused if its worst-case price is higher. Spend comes from the HybridAPI balance of whoever owns the project.");
 const nextContactOn = z.iso.date().nullable().optional().describe("When to contact them next, YYYY-MM-DD; null to clear it");
 const dryRun = z.boolean().optional().describe("Return the price estimate only. Spends nothing.");
 
@@ -81,12 +82,6 @@ function forAgent(result: unknown): unknown {
 }
 
 /** Drops fields an agent has no use for (internal user ids) from every answer. */
-const withoutUserIds = (value: unknown): unknown =>
-  Array.isArray(value)
-    ? value.map(withoutUserIds)
-    : value && typeof value === "object"
-      ? Object.fromEntries(Object.entries(value as Json).filter(([key]) => key !== "userId").map(([key, inner]) => [key, withoutUserIds(inner)]))
-      : value;
 const fail = (message: string): ToolResult => ({ content: [{ type: "text", text: message }], isError: true });
 
 const query = (params: Record<string, unknown>) => {
@@ -118,9 +113,12 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
 
   async function resolveProject(id: string | undefined): Promise<string> {
     if (id) return id;
-    const projects = (await rest("GET", "/projects")) as { id: string }[];
-    if (projects.length === 1 && projects[0]) return projects[0].id;
-    throw new Error(projects.length ? "This account has several projects. Pass project_id (see list_projects)." : "No projects yet. Create one with create_project.");
+    const projects = (await rest("GET", "/projects")) as { id: string; role: string }[];
+    // Never one someone else shared: that would spend their money without anyone choosing it.
+    const own = projects.filter((project) => project.role === "owner");
+    if (own.length === 1 && own[0]) return own[0].id;
+    if (own.length) throw new Error("This account has several projects. Pass project_id (see list_projects).");
+    throw new Error(projects.length ? "The only projects here are shared by other people. Pass project_id (see list_projects), or create one with create_project." : "No projects yet. Create one with create_project.");
   }
 
   function tool<S extends Shape>(name: string, description: string, shape: S, handler: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>, readOnly = false) {
@@ -212,8 +210,8 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
       async (a) => {
         const { project_id, max_cost_usd, dry_run, refresh, ...input } = a as Json;
         const q = query({ dryRun: dry_run ? 1 : undefined, refresh: refresh ? 1 : undefined, maxCostUsd: max_cost_usd });
-        // Without any project, run it standalone in the market the input names (default: US, English).
-        if (!project_id && ((await rest("GET", "/projects")) as unknown[]).length === 0) return forAgent(await rest("POST", `/lookups/${lookup.name}${q}`, input));
+        // Without a project of their own, run it standalone in the market the input names (default: US, English).
+        if (!project_id && !((await rest("GET", "/projects")) as { role: string }[]).some((project) => project.role === "owner")) return forAgent(await rest("POST", `/lookups/${lookup.name}${q}`, input));
         const id = await resolveProject(project_id as string | undefined);
         return forAgent(await rest("POST", `/projects/${id}/lookups/${lookup.name}${q}`, input));
       },

@@ -59,7 +59,11 @@ export async function invite(owner: { id: string; email: string }, project: Proj
     const [row] = await tx.select({ n: count() }).from(m).where(eq(m.projectId, project.id));
     const [known] = await tx.select().from(m).where(and(eq(m.projectId, project.id), eq(m.email, email))).limit(1);
     if (known?.userId) throw conflict(`${email} is already in this project`);
-    if (known) return (await tx.update(m).set(values).where(eq(m.id, known.id)).returning())[0]!;
+    if (known) {
+      const [renewed] = await tx.update(m).set(values).where(and(eq(m.id, known.id), isNull(m.userId))).returning();
+      if (!renewed) throw conflict(`${email} has just joined this project`);
+      return renewed;
+    }
     if ((row?.n ?? 0) >= MAX_PER_PROJECT) throw new AppError(409, "limit_reached", `A project can have ${MAX_PER_PROJECT} people.`);
     return (await tx.insert(m).values({ projectId: project.id, email, ...values }).returning())[0]!;
   });
@@ -68,7 +72,7 @@ export async function invite(owner: { id: string; email: string }, project: Proj
   if (canSendMail() && mayMail(owner.id)) {
     // Nothing the inviter wrote goes in, so this cannot carry an advertisement to strangers.
     emailed = await sendMail({
-      summary: true,
+      kind: "invitation",
       to: email,
       subject: "You are invited to an OpenReach project",
       text: `${owner.email} invited you to a project in OpenReach.\n\nOpen this link within ${INVITE_DAYS} days to see it and join, with an account for this address:\n\n${link}\n\nIf you do not know them, ignore this email. Nothing happens until you accept.\n`,
@@ -99,6 +103,12 @@ export async function leaveProject(userId: string, projectId: string) {
   if (!row) throw notFound("Project");
 }
 
+/** Whoever made the install's first account, and so runs it. */
+async function firstAccount() {
+  const [row] = await db.select({ id: schema.account.userId }).from(schema.account).orderBy(asc(schema.account.createdAt)).limit(1);
+  return row?.id;
+}
+
 async function openInvite(token: string) {
   const [row] = /^[A-Za-z0-9_-]{43}$/.test(token)
     ? await dataDb
@@ -121,7 +131,7 @@ export async function inviteDetails(token: string) {
   return { project: found.project.name, by: owner?.name ?? "Someone", byEmail: owner?.email ?? "", email: found.member.email, role: found.member.role };
 }
 
-/** Joins the project. Only the invited address may: a forwarded link lets nobody else in. */
+/** Joins the project. Only an account with the invited address may. Without a mail server addresses are not checked, so there the link alone is the key. */
 export async function acceptInvite(user: { id: string; email: string }, token: string) {
   const found = await openInvite(token);
   if (!found) throw gone();
@@ -135,9 +145,10 @@ export async function acceptInvite(user: { id: string; email: string }, token: s
   return { projectId: joined.projectId, role: joined.role };
 }
 
-/** Lets an invited address make an account on an install closed to new ones. */
+/** Lets an address make an account on an install closed to new ones. Only the install's first account can: people let in could otherwise let in anyone. */
 export async function isInvited(token: string | null | undefined, email: unknown): Promise<boolean> {
-  return Boolean(token) && typeof email === "string" && (await openInvite(token!))?.member.email === email.trim().toLowerCase();
+  const found = token && typeof email === "string" ? await openInvite(token) : undefined;
+  return found?.member.email === (email as string)?.trim().toLowerCase() && found?.project.userId === (await firstAccount());
 }
 
 /** Projects others share with the user, with who owns them. */

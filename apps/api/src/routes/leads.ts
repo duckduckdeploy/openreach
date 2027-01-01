@@ -105,7 +105,7 @@ export async function leadRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ leads: z.array(leadInput).min(1).max(1000), status: status.optional(), tags: tags.default([]) }), request.body);
-    await assertRoom(user.id, "leads", input.leads.length);
+    await assertRoom(user.id, "leads", input.leads.length, user.member && project.id);
     const rows = await dataDb
       .insert(schema.leads)
       .values(dedupeLeads(input.leads).map((lead) => ({ ...leadColumns(lead), projectId: project.id, status: input.status ?? "new", tags: input.tags, emails: lead.emails ?? [] })))
@@ -270,7 +270,7 @@ export async function leadRoutes(app: FastifyInstance) {
     assertWithinCeiling(estimate, ceilingOf(request.query.maxCostUsd));
     // Checked before queueing, so a missing key fails here and not silently in the worker.
     await getYep({ userId: user.id, projectId: project.id, feature: "leads" });
-    const search = await startLeadSearch(user.id, project.id, input);
+    const search = await startLeadSearch(user.id, project.id, input, Boolean(user.member));
     await dispatch("leads.run", { searchId: search.id }, user.id, (message) => failLeadSearch(search.id, message));
     return reply.status(202).send({ ok: true, data: { ...search, estimate } });
   });

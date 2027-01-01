@@ -42,7 +42,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     const input = parse(watchInput, request.body);
     if (request.query.dryRun === "1") return { ok: true, data: { estimate: watchEstimate(input.schedule), dryRun: true } };
     assertWithinCeiling(CHECK_ESTIMATE, ceilingOf(request.query.maxCostUsd));
-    await assertRoom(user.id, "reviewWatches");
+    await assertRoom(user.id, "reviewWatches", 1, user.member && project.id);
     await getYep({ userId: user.id, projectId: project.id, feature: "reviews" });
     const watch = await createWatch(project.id, input);
     const check = await claimCheck(watch.id);
