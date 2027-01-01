@@ -8,8 +8,8 @@ description: Find the subreddits and other communities where the user's audience
 ## Money rules (every OpenReach skill)
 
 - Rough costs:
-  - `find_subreddits` $0.02 per phrasing per topic (20 Google results each), free with a Reddit API set up on the server
-  - `find_conversations` $0.01 per Google-searched source per phrasing
+  - `find_subreddits` from $0.06 per phrasing per topic (20 Google results each), free with a Reddit API set up on the server
+  - `find_conversations` from $0.03 per Google-searched source per phrasing
   - `get_communities` is free and ranks the communities a project's monitors already found
 - Before each paid call, run it with `dry_run: true` and say the price. Agree a limit and pass it as `max_cost_usd`.
 - End with what the paid calls cost in total.

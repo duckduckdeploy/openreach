@@ -25,7 +25,8 @@ export default function CostsPage() {
         rows={[
           ['YouTube, TikTok or Instagram call', '$0.01', 'Influencer search (two calls a page), creator analysis (two calls)'],
           ['Google Maps search', '$0.07 per page of 20', 'Lead finder, lead searches'],
-          ['Google search', '$0.01 per 10 results', 'Communities searched through Google, Instagram profiles'],
+          ['Google search in one community', '$0.03 per 10 results', 'Communities searched through Google (HybridAPI charges more for searches limited to one site)'],
+          ['Other Google search', '$0.01 per 10 results', 'Instagram profiles'],
           ['Homepage read', '$0.01', 'Lead emails from a business’s website'],
           ['AI check', 'from $0.01 per request', 'Scoring up to 25 mentions or conversations'],
           ['Hacker News, GitHub, Stack Exchange', 'Free', 'Mentions and conversations, through their official APIs'],
@@ -42,8 +43,8 @@ export default function CostsPage() {
           ['Analyse 10 creators', '$0.20 – $0.30'],
           ['60 businesses from Google Maps (3 pages)', '$0.21'],
           ['A lead search: 2 queries × 5 towns, 1 page each', 'up to $0.70'],
-          ['A brand check over 15 communities, 9 of them through Google', '$0.09 – $0.27'],
-          ['Subreddit finder, one topic', '$0.06 – $0.18'],
+          ['A brand check over 15 communities, 9 of them through Google', '$0.27 – $0.63'],
+          ['Subreddit finder, one topic', '$0.18 – $0.42'],
         ]}
       />
       <p>

@@ -8,7 +8,7 @@ description: Find where a product is being talked about across Reddit, Hacker Ne
 ## Money rules (every OpenReach skill)
 
 - Rough costs:
-  - `brand_mentions` $0.01 per Google-searched source per brand term; Hacker News, GitHub and Stack Overflow are free
+  - `brand_mentions` from $0.03 per Google-searched source per brand term; Hacker News, GitHub and Stack Overflow are free
   - a monitor costs the same per run; `list_monitors` shows the price per run and per month
   - AI scoring adds about $0.01 per 25 results
 - Before each paid call, run it with `dry_run: true` and say the price. Agree a limit and pass it as `max_cost_usd`.

@@ -3,7 +3,7 @@ import type { YepApi } from "@openreach/yepapi";
 import { z } from "zod";
 import { analyseCreator, ANALYSE_USD, discoverCreators, discoveryCalls, similarInstagram } from "../lib/creators";
 import { EMAIL_USD, emailMethod, findLeadEmails, MAPS_PAGE_USD, searchPlaces } from "../lib/leads";
-import { affordableForAi, AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, SERP_ATTEMPTS, type SearchRequest } from "../lib/mention-search";
+import { affordableForAi, AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, type SearchRequest } from "../lib/mention-search";
 import { mapLimit } from "../lib/pool";
 import { errorMessage, isFatalForRun } from "../lib/yep";
 
@@ -52,7 +52,7 @@ const sources = (fallback: string[]) =>
     .max(SOURCE_IDS.length)
     .default(fallback)
     .describe("Source IDs to search (see list_sources). Defaults to the usual communities.");
-const depth = z.union([z.literal(10), z.literal(20)]).default(10).describe("Google results read per source search: 10 ($0.01) or 20 ($0.02)");
+const depth = z.union([z.literal(10), z.literal(20)]).default(10).describe("Google results read per source search: 10 ($0.03) or 20 ($0.06)");
 const days = z.number().int().min(1).max(3650).optional().describe("Only pages from the last N days");
 const aiScoring = z.boolean().default(false).describe("Let an AI model check each result's relevance, intent and sentiment. About $0.01 per 25 results.");
 
@@ -62,7 +62,7 @@ const since = (d?: number) => (d ? new Date(Date.now() - d * DAY * 1000) : undef
 /** Price of a community search: Google searches, plus the AI pass when asked (token-priced, so open-ended). */
 function searchEstimate(request: SearchRequest, ai: boolean): Estimate {
   const plan = planSearches(request);
-  const formula = `${plan.serpSearches} Google searches × $${(Math.ceil((request.depth ?? 10) / 10) * 0.01).toFixed(2)}, up to ${SERP_ATTEMPTS} tries each when Google drops site:${plan.apiSearches ? ` + ${plan.apiSearches} free API searches` : ""}${ai ? " + AI scoring from $0.01 per 25 results" : ""}`;
+  const formula = `${plan.serpSearches} Google searches × $${(Math.ceil((request.depth ?? 10) / 10) * 0.03).toFixed(2)}, more when Google drops site: and a search is tried again${plan.apiSearches ? ` + ${plan.apiSearches} free API searches` : ""}${ai ? " + AI scoring from $0.01 per 25 results" : ""}`;
   return ai ? { min: round(plan.serpUsd + AI_MIN_USD), max: null, formula } : { min: plan.serpUsd, max: plan.serpUsdMax, formula };
 }
 

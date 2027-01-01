@@ -13,7 +13,7 @@ import {
   subredditOf,
   wordOf,
 } from "@openreach/shared";
-import { type GoogleSerpResult, isYepApiError, type YepApi } from "@openreach/yepapi";
+import { estimateCost, type GoogleSerpResult, isYepApiError, type YepApi } from "@openreach/yepapi";
 import { API_NAMES, apiAvailable, CommunityApiError, type CommunityHit, searchApi } from "./community";
 import { mapLimit } from "./pool";
 
@@ -50,13 +50,11 @@ const sinceOf = (request: SearchRequest, sourceId: string) => request.sinceBySou
  */
 export type PlannedSearch = { source: Source; query: string; retries?: string[]; via: "api" | "serp"; term: string };
 
-/** Google searches per source at most: `site:`, `site:` again in another order, then the plain form. */
-export const SERP_ATTEMPTS = 3;
-
 /** `serpUsd` is the price when the first try of every search works; retries can add up to `serpUsdMax`. */
 export type SearchPlan = { searches: PlannedSearch[]; serpSearches: number; apiSearches: number; serpUsd: number; serpUsdMax: number };
 
-const SERP_USD_PER_PAGE = 0.01;
+const serpUsdOf = (query: string, depth: number) => estimateCost("/v1/serp/google", { query, depth }).max ?? 0;
+const cents = (usd: number) => Math.round(usd * 100) / 100;
 /** Results scored per AI request. HybridAPI bills at least $0.01 a request. */
 export const AI_BATCH = 25;
 export const AI_MIN_USD = 0.01;
@@ -90,9 +88,15 @@ export function planSearches(request: SearchRequest): SearchPlan {
       }
     }
   }
-  const serpSearches = searches.filter((s) => s.via === "serp").length;
-  const serpUsd = Math.round(serpSearches * Math.ceil(depth / 10) * SERP_USD_PER_PAGE * 100) / 100;
-  return { searches, serpSearches, apiSearches: searches.length - serpSearches, serpUsd, serpUsdMax: Math.round(serpUsd * SERP_ATTEMPTS * 100) / 100 };
+  const serp = searches.filter((s) => s.via === "serp");
+  const priceOf = (queries: string[]) => cents(queries.reduce((sum, query) => sum + serpUsdOf(query, depth), 0));
+  return {
+    searches,
+    serpSearches: serp.length,
+    apiSearches: searches.length - serp.length,
+    serpUsd: priceOf(serp.map((s) => s.query)),
+    serpUsdMax: priceOf(serp.flatMap((s) => [s.query, ...(s.retries ?? [])])),
+  };
 }
 
 export const aiBatches = (results: number) => Math.ceil(results / AI_BATCH);
@@ -189,9 +193,8 @@ export async function runSearches(
   const incomplete = new Set(plan.searches.map((search) => search.source.id));
   const pending = new Map<string, number>();
   for (const { source } of plan.searches) pending.set(source.id, (pending.get(source.id) ?? 0) + 1);
-  const perCall = Math.ceil(depth / 10) * SERP_USD_PER_PAGE;
   // Every first try is counted from the start, so a retry never takes the money of a search still to come.
-  let committed = plan.serpSearches * perCall;
+  let committed = plan.serpUsd;
   const answeredSearch = (id: string) => {
     const left = (pending.get(id) ?? 1) - 1;
     pending.set(id, left);
@@ -211,6 +214,7 @@ export async function runSearches(
         let answered = false;
         for (const [attempt, query] of [search.query, ...(search.retries ?? [])].entries()) {
           if (attempt > 0) {
+            const perCall = serpUsdOf(query, depth);
             if (hooks.maxCostUsd != null && committed + perCall > hooks.maxCostUsd + 1e-9) {
               warnings.add("Some searches were not tried again in another form, to stay under the spending limit.");
               break;

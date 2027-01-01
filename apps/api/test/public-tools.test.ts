@@ -44,6 +44,12 @@ describe("free website tools", () => {
     expect((await call("youtube-channels", { query: "espresso", country: "zz" }, "198.51.100.2")).status).toBe(400);
   });
 
+  it("fits every free tool's price under the cap of one run", async () => {
+    for (const [tool, body] of [["subreddit-finder", { topic: "espresso" }], ["brand-mentions", { brand: "acmecrm" }], ["instagram-creators", { query: "espresso" }], ["lead-finder", { query: "plumber", location: "Austin" }]] as const) {
+      expect((await call(tool, body, `198.51.100.${tool.length + 20}`)).status, tool).toBe(200);
+    }
+  });
+
   it("limits each visitor to their runs for the day", async () => {
     for (let i = 0; i < 2; i++) expect((await call("subreddit-finder", { topic: `topic ${i}` })).status).toBe(200);
     const res = await call("subreddit-finder", { topic: "one more" });

@@ -64,9 +64,9 @@ export default function McpToolsPage() {
           ['similar_creators', 'Instagram’s suggestions of accounts like one you know.', '$0.01'],
           ['find_leads', 'Businesses on Google Maps for a search in a place, up to 3 pages of 20.', '$0.07 per page'],
           ['lead_emails', 'Contact emails for up to 25 businesses with a website, from the homepage.', '$0.01 each'],
-          ['brand_mentions', 'Pages in communities that name your brand, with the communities they come from.', '$0.01 per Google search'],
-          ['find_conversations', 'People asking about a problem, ranked by intent, with the communities they cluster in.', '$0.01 per Google search'],
-          ['find_subreddits', 'Subreddits ranked by matching threads, replies and recency.', '$0.02 – $0.03 per phrasing'],
+          ['brand_mentions', 'Pages in communities that name your brand, with the communities they come from.', 'from $0.03 per Google search'],
+          ['find_conversations', 'People asking about a problem, ranked by intent, with the communities they cluster in.', 'from $0.03 per Google search'],
+          ['find_subreddits', 'Subreddits ranked by matching threads, replies and recency.', 'from $0.06 per phrasing'],
         ]}
       />
 

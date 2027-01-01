@@ -15,7 +15,7 @@ describe("brand mentions", () => {
     const before = since();
     const priced = await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions?dryRun=1`, { terms: ["acmecrm"], sources: ["reddit", "hackernews", "github", "quora"] });
     // Reddit and Quora through Google (up to three tries each), Hacker News and GitHub free.
-    expect(priced.estimate).toMatchObject({ min: 0.02, max: 0.06 });
+    expect(priced.estimate).toMatchObject({ min: 0.06, max: 0.14 });
     expect(priced.estimate.formula).toMatch(/2 Google searches .* 2 free API searches/);
 
     const res = await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions`, { terms: ["acmecrm"], excludes: ["jobs"], sources: ["reddit", "hackernews", "github", "quora"] });
@@ -23,7 +23,7 @@ describe("brand mentions", () => {
     // site: first, last 30 days by default.
     expect(serps.sort()).toEqual([expect.stringMatching(/^site:quora\.com acmecrm -jobs after:\d{4}-\d{2}-\d{2}$/), expect.stringMatching(/^site:reddit\.com acmecrm -jobs after:\d{4}-\d{2}-\d{2}$/)]);
     expect(callsTo("/hn/api/v1/search_by_date", before)).toHaveLength(1);
-    expect(res.costUsd).toBe(0.02);
+    expect(res.costUsd).toBe(0.06);
     const mentions = res.data.mentions as { url: string; sourceId: string; community: string | null }[];
     // Google's stray off-site result is dropped.
     expect(mentions.some((m) => m.url.includes("softwarefinder"))).toBe(false);
@@ -41,7 +41,7 @@ describe("brand mentions", () => {
     const age = (Date.now() - Date.parse(queries[0]!.split("after:")[1]!)) / 86_400_000;
     expect(age).toBeGreaterThan(6.9);
     expect(age).toBeLessThan(8);
-    expect(res.costUsd).toBe(0.02);
+    expect(res.costUsd).toBe(0.06);
     expect(res.data.mentions.length).toBeGreaterThan(0);
 
     const { onTopic } = await import("../src/lib/mention-search");
@@ -99,7 +99,7 @@ describe("customer finder", () => {
   it("finds the subreddits where a topic is discussed most", async () => {
     const { api, project } = await readyUser();
     const res = await api.ok("POST", `/projects/${project.id}/lookups/find_subreddits`, { topics: ["invoicing for freelancers"], phrasings: 2 });
-    expect(res.costUsd).toBe(0.04);
+    expect(res.costUsd).toBe(0.12);
     const subs = res.data.subreddits as { community: string; threads: number }[];
     expect(subs.length).toBeGreaterThan(1);
     expect(subs[0]!.threads).toBeGreaterThanOrEqual(subs[1]!.threads);
@@ -111,7 +111,7 @@ describe("monitors", () => {
     const { api, project } = await readyUser({ description: "A CRM for plumbers" });
     const draft = { kind: "brand", terms: ["acmewatch"], sources: ["reddit", "hackernews"], schedule: "weekly" };
     const priced = await api.ok("POST", `/projects/${project.id}/monitors?dryRun=1`, draft);
-    expect(priced.estimate).toMatchObject({ googleSearches: 1, freeSearches: 1, run: { min: 0.01, max: 0.03 }, month: { min: 0.04 } });
+    expect(priced.estimate).toMatchObject({ googleSearches: 1, freeSearches: 1, run: { min: 0.03, max: 0.07 }, month: { min: 0.13 } });
 
     const monitor = await api.ok("POST", `/projects/${project.id}/monitors`, draft);
     expect(monitor.nextRunAt).not.toBeNull();
@@ -122,7 +122,7 @@ describe("monitors", () => {
     await processMonitorRun(run.id);
 
     const done = await api.ok("GET", `/monitor-runs/${run.id}`);
-    expect(done).toMatchObject({ status: "completed", searchesDone: 2, costUsd: 0.01 });
+    expect(done).toMatchObject({ status: "completed", searchesDone: 2, costUsd: 0.03 });
     expect(done.added).toBeGreaterThan(0);
     const feed = await api.ok("GET", `/projects/${project.id}/mentions?monitorId=${monitor.id}`);
     expect(feed.total).toBe(done.added);
