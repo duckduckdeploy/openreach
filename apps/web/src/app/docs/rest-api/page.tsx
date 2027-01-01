@@ -112,6 +112,10 @@ export default function RestApiPage() {
         <code>country</code>, <code>language</code>, <code>context</code> (free-form notes for agents). Deleting a project deletes everything in it.
       </p>
       <p>
+        <code>POST /projects/describe</code> with <code>website</code> is paid: it reads the homepage and suggests these fields and first searches, and saves
+        nothing. <code>?dryRun=1</code> gives the price.
+      </p>
+      <p>
         <code>GET /projects/:projectId/spend</code> gives this month’s spend and the project’s own limit, and <code>PUT /projects/:projectId/limit</code>{' '}
         with <code>monthlyLimitUsd</code> (or null) changes it. Changing it needs a signed-in session, so an agent cannot raise its own limit.
       </p>

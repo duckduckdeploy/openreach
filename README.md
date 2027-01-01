@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge" alt="MIT licence"></a>
   <a href="#-self-host-with-docker"><img src="https://img.shields.io/badge/self--host-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Self-host with Docker"></a>
-  <a href="https://openreach.gg/docs/mcp"><img src="https://img.shields.io/badge/MCP-51%20tools-7c3aed?style=for-the-badge" alt="51 MCP tools"></a>
+  <a href="https://openreach.gg/docs/mcp"><img src="https://img.shields.io/badge/MCP-52%20tools-7c3aed?style=for-the-badge" alt="52 MCP tools"></a>
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ No monthly plan: the software is free, and data is paid per lookup, under a mont
 - 🔓 **Open source, all of it.** The app, the API and the agent server are MIT licensed.
 - 🏠 **Your server, your data.** One Docker command runs everything. Your creators, leads and conversations stay in your own database.
 - 💸 **No surprise bills.** Every call is listed with its cost, and a monthly limit, for your account or a single client's project, stops spending once it is reached.
-- 🤖 **Agents on a leash.** 51 MCP tools cover the whole workspace. Every paid tool takes `dry_run` and `max_cost_usd`.
+- 🤖 **Agents on a leash.** 52 MCP tools cover the whole workspace. Every paid tool takes `dry_run` and `max_cost_usd`.
 - 🙋 **Finds, never spams.** OpenReach finds and organises. It never posts, comments, DMs or emails anyone for you.
 - 🧭 **Plays by the rules.** Community data comes from official APIs (Hacker News, GitHub, Stack Exchange, Reddit) and search results. OpenReach never scrapes around a site's blocks.
 
@@ -55,6 +55,10 @@ No monthly plan: the software is free, and data is paid per lookup, under a mont
   <tr>
     <th width="26%" align="left">Area</th>
     <th align="left">What you get</th>
+  </tr>
+  <tr>
+    <td width="26%">🚀 Simple start</td>
+    <td>Enter your website. OpenReach fills in a project from your homepage and suggests three first searches, each with its price</td>
   </tr>
   <tr>
     <td width="26%">🎥 Influencer finder</td>
@@ -121,7 +125,7 @@ One image runs everything: Postgres, the API with its MCP server and background 
 
 ## 🤖 Connect your AI agent
 
-The MCP server gives agents the whole workspace as 51 tools: find and analyse creators, search Maps, run lead searches, check leads, draft messages, track follow-ups, watch Google reviews, make client reports, monitor mentions, find conversations, and manage the saved lists.
+The MCP server gives agents the whole workspace as 52 tools: find and analyse creators, search Maps, run lead searches, check leads, draft messages, track follow-ups, watch Google reviews, make client reports, monitor mentions, find conversations, and manage the saved lists.
 
 **ChatGPT and Claude (web and desktop):** add a custom connector with the URL `{API_URL}/mcp` and OAuth sign-in. No key needed.
 

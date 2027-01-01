@@ -21,7 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { CheckPart, ContactChannel, Creator, Draft, DraftChannel, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, ReportData, ReviewWatchKind, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
+import type { CheckPart, ContactChannel, Creator, Draft, DraftChannel, FirstSearches, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, ReportData, ReviewWatchKind, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
 
 import { createdAt, updatedAt } from "./columns";
 
@@ -67,6 +67,8 @@ export const projects = pgTable(
     outreach: jsonb("outreach").$type<Outreach>().notNull().default({}),
     // Optional monthly ceiling on what the app spends for this project, in USD. The account's own limit applies too.
     monthlyLimitUsd: doublePrecision("monthly_limit_usd"),
+    // Where to start, suggested from the website. Null once hidden, or never asked for.
+    firstSearches: jsonb("first_searches").$type<FirstSearches>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

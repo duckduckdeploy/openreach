@@ -40,3 +40,16 @@ export type ReportData = {
   leads?: ReportPeople;
   creators?: ReportPeople & { top: { name: string; platform: string; url: string; followers: number | null }[] };
 };
+
+/** Where a new project could start, read from its website. Null or empty: not a fit for this product. */
+export type FirstSearches = {
+  /** A niche to search creators for. */
+  creators: string | null;
+  /** The kind of business that buys it, and a place when the product is local. */
+  leads: { query: string; place: string | null } | null;
+  /** Problems it solves, in a buyer's words. */
+  conversations: string[];
+};
+
+/** What the app suggests for a project after reading its website. */
+export type WebsiteSummary = { domain: string; name: string; description: string; keywords: string[]; competitors: string[]; firstSearches: FirstSearches };

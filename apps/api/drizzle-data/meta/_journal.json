@@ -29,6 +29,13 @@
       "when": 1798782899316,
       "tag": "0003_client_work",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798783001535,
+      "tag": "0004_first_searches",
+      "breakpoints": true
     }
   ]
 }

@@ -15,7 +15,7 @@ export default function McpToolsPage() {
   return (
     <DocArticle slug={slug}>
       <p>
-        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 51 tools. Each one calls the same REST route the dashboard uses, with the caller’s
+        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 52 tools. Each one calls the same REST route the dashboard uses, with the caller’s
         API key, so validation, prices, caching and limits are identical. Most tools take an optional <code>project_id</code>; leave it out when the
         account has one project. With no project at all, paid lookups run on their own in the United States market unless the input names a country.
       </p>
@@ -43,6 +43,7 @@ export default function McpToolsPage() {
           ['get_balance', 'Remaining HybridAPI balance, and this month’s paid calls, spend and limit.', 'free'],
           ['get_usage', 'This month’s spend by feature and day, with the latest calls.', 'free'],
           ['list_projects', 'Projects with website, description, niche words, competitors and market.', 'free'],
+          ['describe_website', 'Read a homepage and suggest the project: description, niche words, competitors, first searches. Saves nothing.', 'from $0.02'],
           ['create_project', 'Create a project for a product.', 'free'],
           ['get_project', 'A project and its shared context notes.', 'free'],
           ['update_project', 'Change the description, niche words, competitors, context notes, or who message drafts come from and how they sound.', 'free'],

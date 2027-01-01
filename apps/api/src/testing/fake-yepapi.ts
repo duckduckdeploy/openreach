@@ -194,6 +194,7 @@ export function handle(path: string, body: any): unknown {
         const reply = { subject: `A note for ${facts.business}`, body: `Hi, I noticed: ${facts.reasons[0] ?? "your profile"}. Would a quick call help?` };
         return { model: body.model, message: { role: "assistant", content: "```json\n" + JSON.stringify(reply) + "\n```" }, usage: { promptTokens: 400, completionTokens: 120, totalTokens: 520 }, costUsd: 0.01 };
       }
+      if (/fill in a marketing form/.test(String(body.messages?.[0]?.content))) return { model: body.model, message: { role: "assistant", content: "```json\n" + JSON.stringify({ name: "Acme", description: "Scheduling and invoices for plumbers.", keywords: ["plumber scheduling", "trade invoicing"], competitors: ["Jobber"], creatorNiche: "plumbing", leadQuery: "plumber", leadPlace: null, problems: ["scheduling app for plumbers", "plumber invoicing"] }) + "\n```" }, usage: { promptTokens: 900, completionTokens: 150, totalTokens: 1050 }, costUsd: 0.01 };
       if (/public reply to one Google review/.test(String(body.messages?.[0]?.content))) return { model: body.model, message: { role: "assistant", content: "Thank you for telling us. Please call the office so we can put this right." }, usage: { promptTokens: 300, completionTokens: 60, totalTokens: 360 }, costUsd: 0.01 };
       // Scoring requests: every item relevant except ones whose title says "unrelated".
       const list = prompt.slice(prompt.lastIndexOf("\n\n") + 2);

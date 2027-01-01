@@ -33,6 +33,7 @@ export default function CostsPage() {
           ['Google reviews', '$0.01 – $0.02 per 100', 'Lead checks, review watches (the newest 50 each time, $0.01)'],
           ['Google ads lookup', '$0.01', 'Lead checks'],
           ['AI check', 'from $0.01 per request', 'Scoring up to 25 mentions or conversations'],
+          ['Fill in a project from its website', 'from $0.02', 'New project: one homepage read and one AI answer'],
           ['AI draft', 'from $0.01', 'A message to a lead, a reply to a review'],
           ['Hacker News, GitHub, Stack Exchange', 'Free', 'Mentions and conversations, through their official APIs'],
         ]}
