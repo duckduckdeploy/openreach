@@ -14,6 +14,22 @@ describe('estimateCost', () => {
     expect(estimateCost('/v1/serp/bing', { query: 'q', depth: 30 })).toMatchObject({ min: 0.03, max: 0.03 });
   });
 
+  it('bills Google searches with site: and similar operators $0.03 per 10 results', () => {
+    const cost = (query: string, depth = 10) => estimateCost('/v1/serp/google', { query, depth }).max;
+    for (const query of ['site:reddit.com crm', 'crm SITE:reddit.com', '(site:a.com OR site:b.com) crm', 'inurl:blog crm', 'intitle:crm', 'intext:crm', 'allinurl:a b', 'allintitle:a b', 'filetype:pdf crm']) {
+      expect(cost(query), query).toBe(0.03);
+    }
+    for (const query of ['crm reddit after:2026-12-30', 'crm before:2026-01-01', 'crm -site:reddit.com', '"crm" -spam', 'website: crm', 'my site crm']) {
+      expect(cost(query), query).toBe(0.01);
+    }
+    expect(cost('-site:a.com site:b.com crm')).toBe(0.03);
+    expect(cost('site:reddit.com crm', 20)).toBe(0.06);
+    expect(cost('site:reddit.com crm', 100)).toBe(0.3);
+    expect(estimateCost('/v1/serp/bing', { query: 'site:reddit.com crm' }).max).toBe(0.01);
+    // Spending is counted from the same rule.
+    expect(computeCost('/v1/serp/google', { query: 'site:reddit.com crm', depth: 20 }, {}).costUsd).toBe(0.06);
+  });
+
   it('gives a range when stop_at_domain is set (docs: depth 50 costs $0.01 to $0.05)', () => {
     expect(
       estimateCost('/v1/serp/google', { query: 'stripe pricing', depth: 50, stop_at_domain: 'stripe.com' }),

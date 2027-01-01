@@ -76,7 +76,7 @@ describe("monitors", () => {
     const { monitor, run } = await monitorWith({ sources: ["quora", "reddit", "x", "linkedin", "producthunt", "g2"].filter((s) => s !== "g2") });
     failAfter(SERP, 1, NO_CREDITS);
     const done = await run();
-    expect(done).toMatchObject({ status: "failed", costUsd: 0.01 });
+    expect(done).toMatchObject({ status: "failed", costUsd: 0.03 });
     expect(done.found).toBeGreaterThan(0);
     expect(await dataDb.select().from(schema.mentions).where(eq(schema.mentions.monitorId, monitor.id))).toHaveLength(done.found);
   });
@@ -100,14 +100,14 @@ describe("monitors", () => {
 
   it("stays under the ceiling with AI scoring on, retries included", async () => {
     const { api, project, monitor } = await monitorWith({ terms: ["sitedrop plainmiss"], sources: ["quora", "reddit"], aiScoring: true });
-    const { id } = await api.ok("POST", `/monitors/${monitor.id}/runs?maxCostUsd=0.04`);
+    const { id } = await api.ok("POST", `/monitors/${monitor.id}/runs?maxCostUsd=0.1`);
     const before = mark();
     await processMonitorRun(id);
-    // Two first tries, and one retry with the cent left beside the AI pass.
+    // Two first tries, and one retry with what is left beside the AI pass.
     expect(callsTo(SERP, before)).toHaveLength(3);
-    expect((await runRow(id)).costUsd).toBeLessThanOrEqual(0.04);
+    expect((await runRow(id)).costUsd).toBeLessThanOrEqual(0.1);
     const from = mark();
-    await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions?maxCostUsd=0.03`, { terms: ["sitedrop plainmiss"], sources: ["quora", "reddit"], aiScoring: true });
+    await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions?maxCostUsd=0.07`, { terms: ["sitedrop plainmiss"], sources: ["quora", "reddit"], aiScoring: true });
     expect(callsTo(SERP, from)).toHaveLength(2);
   });
 
@@ -116,7 +116,7 @@ describe("monitors", () => {
     const refused = await api.post(`/projects/${project.id}/monitors?run=1&maxCostUsd=0.01`, { kind: "brand", terms: ["Acme"], sources: ["quora", "reddit"] });
     expect(refused.body.error?.code).toBe("cost_ceiling_exceeded");
     expect(await api.ok("GET", `/projects/${project.id}/monitors`)).toHaveLength(1);
-    expect(await api.ok("POST", `/monitors/${monitor.id}/runs?dryRun=1`)).toMatchObject({ dryRun: true, estimate: { min: 0.01, max: 0.03 } });
+    expect(await api.ok("POST", `/monitors/${monitor.id}/runs?dryRun=1`)).toMatchObject({ dryRun: true, estimate: { min: 0.03, max: 0.07 } });
   });
 });
 

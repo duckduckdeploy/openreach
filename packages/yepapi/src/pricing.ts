@@ -5,7 +5,15 @@ export type PriceRule =
   /** Fixed price per successful call. */
   | { kind: 'flat'; usd: number }
   /** Billed per page of results from the requested `depth`, rounded up to the next page. */
-  | { kind: 'perPage'; usdPerPage: number; pageSize: number; defaultDepth: number; maxDepth: number }
+  | {
+      kind: 'perPage';
+      usdPerPage: number;
+      /** Price per page when `query` uses one of Google's paid operators; see `usesPaidOperator`. */
+      operatorUsdPerPage?: number;
+      pageSize: number;
+      defaultDepth: number;
+      maxDepth: number;
+    }
   /**
    * `baseUsd + per100Usd * rows / 100`, on rows actually returned, rounded up
    * to the next whole cent and never below `minUsd`.
@@ -36,10 +44,11 @@ const serpPages: PriceRule = {
   defaultDepth: 10,
   maxDepth: 100,
 };
+const googlePages: PriceRule = { ...serpPages, operatorUsdPerPage: 0.03 };
 
 /** Documented USD prices, from the HybridAPI billing catalog and endpoint pages. */
 export const pricing: Readonly<Record<YepEndpoint, PriceRule>> = {
-  '/v1/serp/google': serpPages,
+  '/v1/serp/google': googlePages,
   '/v1/serp/google-autocomplete': flat(0.01),
   '/v1/serp/google-ai-mode': flat(0.01),
   '/v1/serp/bing': serpPages,
@@ -162,6 +171,16 @@ function pageCount(rule: Extract<PriceRule, { kind: 'perPage' }>, depth: unknown
   return Math.ceil(clamped / rule.pageSize);
 }
 
+/**
+ * True when a Google query uses an operator HybridAPI charges more for, since December 31, 2026.
+ * `-site:`, `before:` and `after:` do not change the price.
+ */
+export const usesPaidOperator = (query: unknown): boolean =>
+  typeof query === 'string' && /(?<![\w-])site:|(?<!\w)(?:inurl|intitle|intext|allinurl|allintitle|filetype):/i.test(query);
+
+const pageUsd = (rule: Extract<PriceRule, { kind: 'perPage' }>, query: unknown): number =>
+  rule.operatorUsdPerPage !== undefined && usesPaidOperator(query) ? rule.operatorUsdPerPage : rule.usdPerPage;
+
 /** `depth` as `/v1/maps/reviews` normalizes it: nearest 10, clamped to 10-150, default 50. */
 function reviewsDepth(depth: unknown): number {
   const requested = finite(depth) ?? 50;
@@ -226,7 +245,7 @@ function describe(rule: PriceRule): string {
     case 'flat':
       return `${usd(rule.usd)} per call`;
     case 'perPage':
-      return `${usd(rule.usdPerPage)} per ${rule.pageSize} results of depth (max depth ${rule.maxDepth})`;
+      return `${usd(rule.usdPerPage)}${rule.operatorUsdPerPage ? ` (${usd(rule.operatorUsdPerPage)} with site: and similar operators)` : ''} per ${rule.pageSize} results of depth (max depth ${rule.maxDepth})`;
     case 'volume': {
       const per = `${usd(rule.per100Usd)} per 100 ${rule.unit}`;
       const head = rule.baseUsd > 0 ? `${usd(rule.baseUsd)} per call + ${per}` : per;
@@ -266,7 +285,7 @@ export function estimateCost<E extends YepEndpoint>(
     case 'tokens':
       return range(rule.minUsd, null);
     case 'perPage': {
-      const pageCents = Math.round(rule.usdPerPage * 100);
+      const pageCents = Math.round(pageUsd(rule, p.query) * 100);
       const max = fromCents(pageCount(rule, p.depth) * pageCents);
       // stop_at_domain bills only the pages fetched, at least one.
       const stops = typeof p.stop_at_domain === 'string' && p.stop_at_domain !== '';
@@ -317,7 +336,7 @@ export function computeCost<E extends YepEndpoint>(
       return { costUsd: reported, costEstimated: false };
     }
     case 'perPage': {
-      const pageCents = Math.round(rule.usdPerPage * 100);
+      const pageCents = Math.round(pageUsd(rule, p.query) * 100);
       const requested = pageCount(rule, p.depth);
       const fetched = finite(d.pagesFetched);
       // At least one page is billed even when the response reports none fetched.

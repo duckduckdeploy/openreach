@@ -8,7 +8,7 @@ description: Find people in communities who are asking for what the user's produ
 ## Money rules (every OpenReach skill)
 
 - Rough costs:
-  - `find_conversations` $0.01 per Google-searched source per phrasing; Hacker News, GitHub and Stack Overflow are free
+  - `find_conversations` from $0.03 per Google-searched source per phrasing; Hacker News, GitHub and Stack Overflow are free
   - AI scoring adds about $0.01 per 25 results and filters out posts that aren't real requests
 - Before each paid call, run it with `dry_run: true` and say the price. Agree a limit and pass it as `max_cost_usd`.
 - End with what the paid calls cost in total.

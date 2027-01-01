@@ -213,7 +213,7 @@ export const monitors = pgTable(
     excludes: text("excludes").array().notNull().default(sql`'{}'::text[]`),
     competitors: text("competitors").array().notNull().default(sql`'{}'::text[]`),
     sources: text("sources").array().notNull(),
-    // Google results read per source search: 10 or 20 ($0.01 per 10).
+    // Google results read per source search: 10 or 20 ($0.03 per 10 with site:).
     depth: integer("depth").notNull().default(10),
     aiScoring: boolean("ai_scoring").notNull().default(false),
     schedule: text("schedule").$type<Schedule>().notNull().default("daily"),

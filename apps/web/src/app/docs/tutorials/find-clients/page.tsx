@@ -159,7 +159,7 @@ export default function FindClientsPage() {
       <Callout tone="cost" title="What it costs">
         <p>
           OpenReach is free and open source; searches use your own HybridAPI key. A Google Maps page of up to 20 businesses is $0.07, a homepage read
-          for an email is $0.01, and a community search is $0.01 per source and phrasing. Saving, statuses, notes and export are free.
+          for an email is $0.01, and a community search is from $0.03 per source and phrasing. Saving, statuses, notes and export are free.
         </p>
       </Callout>
 

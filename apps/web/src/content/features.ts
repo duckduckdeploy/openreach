@@ -145,7 +145,7 @@ export const features: Feature[] = [
       { title: 'Where you are discussed', body: 'Communities ranked by how often they mention you.' },
     ],
     costs: [
-      { action: 'Community search', unit: 'One community through Google, per term', price: '$0.01' },
+      { action: 'Community search', unit: 'One community through Google, per term', price: 'from $0.03' },
       { action: 'Hacker News, GitHub, Stack Overflow', unit: 'Free official APIs', price: 'Free' },
       { action: 'AI check', unit: 'Up to 25 new results', price: 'from $0.01' },
     ],
@@ -179,7 +179,7 @@ export const features: Feature[] = [
       { title: 'No automated posting', body: 'You reply yourself, as yourself. OpenReach keeps track of what you replied to.' },
     ],
     costs: [
-      { action: 'Community search', unit: 'One community through Google, per phrasing', price: '$0.01' },
+      { action: 'Community search', unit: 'One community through Google, per phrasing', price: 'from $0.03' },
       { action: 'AI check', unit: 'Up to 25 new results', price: 'from $0.01' },
     ],
   },
@@ -252,8 +252,8 @@ export const features: Feature[] = [
     ],
     connectTitle: 'Add the Reddit MCP server to your agent',
     costs: [
-      { action: 'Reddit searched through Google', unit: 'Per term or phrasing, 10 results', price: '$0.01' },
-      { action: 'Subreddit finder', unit: 'Three phrasings, 20 results each', price: '$0.06' },
+      { action: 'Reddit searched through Google', unit: 'Per term or phrasing, 10 results', price: 'from $0.03' },
+      { action: 'Subreddit finder', unit: 'Three phrasings, 20 results each', price: 'from $0.18' },
       { action: 'Reddit through its official API (self-hosted)', unit: 'With your own Reddit app', price: 'Free' },
       { action: 'Hacker News, GitHub and Stack Overflow', unit: 'Official APIs', price: 'Free' },
       { action: 'Optional AI check', unit: 'Up to 25 new results', price: 'from $0.01' },

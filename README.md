@@ -33,7 +33,7 @@
 
 **OpenReach** is an open-source suite for finding your first customers and the people who can reach them. Find influencers on YouTube, TikTok and Instagram, build lead lists of local businesses from Google Maps, hear every time your product is mentioned across Reddit, Hacker News, GitHub, Stack Overflow and review sites, and find people asking for exactly what you sell. Run it on your own machine or server, read every line, and hand it to your AI agent.
 
-No monthly plan: the software is free, and data is paid per lookup, under a monthly limit you set. Finding creators for a niche costs about $0.02, a page of 20 businesses $0.07, a brand-mention check across a dozen communities about $0.12, up to three times that when Google has to be asked again.
+No monthly plan: the software is free, and data is paid per lookup, under a monthly limit you set. Finding creators for a niche costs about $0.02, a page of 20 businesses $0.07, a brand-mention check across a dozen communities about $0.36, up to $0.84 when Google has to be asked again.
 
 ⭐ **If OpenReach is useful to you, a star helps other people find it.**
 

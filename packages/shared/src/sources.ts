@@ -4,7 +4,7 @@
  * Every source is searched one of two ways:
  * - `api`: a free official API, called from the OpenReach server (Hacker News, GitHub, Stack Exchange,
  *   and Reddit when the operator has set up Reddit API credentials).
- * - otherwise a Google search through HybridAPI at $0.01 per 10 results: `site:` plus the words and
+ * - otherwise a Google search through HybridAPI at $0.03 per 10 results ($0.01 without `site:`): `site:` plus the words and
  *   `after:` for fresh pages. HybridAPI's Google drops `site:` on some calls, so a dropped one is
  *   tried with `site:` at the end and then as the words plus the source's name ("crm for small
  *   business reddit"). Results whose host is not one of `domains` are dropped.

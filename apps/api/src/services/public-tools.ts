@@ -74,7 +74,7 @@ export type PublicTool = keyof typeof TOOLS;
 export const PUBLIC_TOOLS = Object.keys(TOOLS) as PublicTool[];
 
 /** The most any single free run may cost. Every capped input above stays under it. */
-const MAX_RUN_USD = 0.15;
+const MAX_RUN_USD = 0.3;
 
 export const publicToolsEnabled = () => Boolean(env.PUBLIC_TOOLS_HYBRIDAPI_KEY);
 

@@ -59,8 +59,8 @@ export default function FindCustomersPage() {
 
       <Callout tone="cost" title="What it costs">
         <p>
-          $0.01 per community searched through Google, per phrasing; a search over the default communities is about $0.15 to $0.40. The subreddit
-          finder is about $0.06 a topic. A self-hosted install with Reddit API credentials searches Reddit for free.
+          From $0.03 per community searched through Google, per phrasing; a search over the default communities is about $1 to $2.30. The subreddit
+          finder is $0.18 to $0.42 a topic. A self-hosted install with Reddit API credentials searches Reddit for free.
         </p>
       </Callout>
     </DocArticle>
