@@ -53,7 +53,7 @@ export default function GettingStartedPage() {
       <h2 id="first-search">5. Run your first search</h2>
       <ul>
         <li>
-          <Link href="/docs/tutorials/find-influencers">Find influencers</Link> on YouTube, TikTok or Instagram for your niche.
+          <Link href="/docs/tutorials/find-influencers">Find influencers</Link> on YouTube, TikTok, Instagram or X for your niche.
         </li>
         <li>
           <Link href="/docs/tutorials/build-a-lead-list">Build a lead list</Link> of local businesses from Google Maps.

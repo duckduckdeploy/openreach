@@ -21,7 +21,7 @@ export const areas: HomeArea[] = [
     id: 'influencers',
     icon: Users,
     eyebrow: 'Influencers',
-    title: 'Influencer search for YouTube, TikTok and Instagram',
+    title: 'Influencer search for YouTube, TikTok, Instagram and X',
     body: 'Search a niche and get the creators who keep coming up for it. Analyse the promising ones for their real reach, then keep a shortlist with where outreach stands.',
     points: ['Ranked by matching videos and their views', 'Engagement rate, average views, posts per week', 'Emails, links and linked accounts from the bio'],
     brands: ['youtube', 'tiktok', 'instagram'],
@@ -63,7 +63,7 @@ export const homeFaqs: Faq[] = [
   {
     question: 'What is OpenReach?',
     answer: [
-      'An open-source lead generation tool. It finds influencers on YouTube, TikTok and Instagram, local businesses on Google Maps, mentions of your brand across communities, and people asking for what you sell, and keeps them organised so you can reach out.',
+      'An open-source lead generation tool. It finds influencers on YouTube, TikTok, Instagram and X, local businesses on Google Maps, mentions of your brand across communities, and people asking for what you sell, and keeps them organised so you can reach out.',
     ],
   },
   {

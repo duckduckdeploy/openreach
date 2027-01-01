@@ -65,7 +65,7 @@ export function creatorColumns(options: { discovery?: boolean } = {}): Column<Cr
       ? [{ key: "matched", header: "Matched", align: "right" as const, sortValue: (c: Creator) => c.matchedViews ?? c.matchedPosts ?? null, title: "Videos for this search, and their views", render: (c: Creator) => (c.matchedPosts ? <span className="font-mono tabular">{c.matchedPosts} · {compact(c.matchedViews)}</span> : <span className="text-faint">account</span>) }]
       : []),
     { key: "views", header: "Avg views", align: "right", sortValue: (c) => c.avgViews, render: (c) => <Count value={c.avgViews} /> },
-    { key: "engagement", header: "Engagement", align: "right", sortValue: (c) => c.engagementRate, render: (c) => <Percent value={c.engagementRate} />, title: "TikTok and Instagram: likes and comments per post over followers. YouTube: views over subscribers." },
+    { key: "engagement", header: "Engagement", align: "right", sortValue: (c) => c.engagementRate, render: (c) => <Percent value={c.engagementRate} />, title: "TikTok, Instagram and X: likes and comments per post over followers. YouTube: views over subscribers." },
     { key: "frequency", header: "Posts/wk", align: "right", sortValue: (c) => c.postsPerWeek, render: (c) => <span className="font-mono tabular">{c.postsPerWeek ?? "—"}</span> },
     { key: "last", header: "Last post", sortValue: (c) => c.lastPostAt ?? null, render: (c) => <span className="text-[13px] whitespace-nowrap text-muted">{c.lastPostAt ? ago(c.lastPostAt) : "—"}</span> },
     {

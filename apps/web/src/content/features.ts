@@ -71,7 +71,7 @@ export const features: Feature[] = [
     h1: 'Influencer CRM',
     headline: 'Every creator you found, and where each one stands.',
     summary: 'Save creators to a project with a status, notes and tags, and refresh their numbers before you reach out.',
-    description: 'Influencer CRM for YouTube, TikTok and Instagram creators: track each one from to contact to won, with notes, tags, contacts and fresh stats.',
+    description: 'Influencer CRM for YouTube, TikTok, Instagram and X creators: track each one from to contact to won, with notes, tags, contacts and fresh stats.',
     whatTitle: 'How influencer management works in OpenReach',
     icon: UsersRound,
     worksWith: ['youtube', 'tiktok', 'instagram'],

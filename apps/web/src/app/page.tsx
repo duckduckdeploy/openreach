@@ -109,7 +109,7 @@ export default function HomePage() {
             </h1>
 
             <p className="text-lede animate-rise mx-auto mt-7 max-w-2xl [animation-delay:120ms]">
-              Find influencers on YouTube, TikTok and Instagram, local businesses on Google Maps, mentions of your brand, and people asking for what
+              Find influencers on YouTube, TikTok, Instagram and X, local businesses on Google Maps, mentions of your brand, and people asking for what
               you sell. In one workspace you can run yourself and hand to your AI agent.
             </p>
 

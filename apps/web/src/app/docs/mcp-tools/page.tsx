@@ -59,7 +59,7 @@ export default function McpToolsPage() {
         head={head}
         mono={[0, 2]}
         rows={[
-          ['find_creators', 'Creators on YouTube, TikTok or Instagram for a niche, ranked by matching videos, views and audience.', '$0.02 – $0.03 per page'],
+          ['find_creators', 'Creators on YouTube, TikTok, Instagram or X for a niche, ranked by matching videos, views and audience.', '$0.02 – $0.03 per page'],
           ['analyse_creator', 'One creator’s profile and recent posts: averages, engagement, frequency, contacts.', '$0.02 – $0.03'],
           ['analyse_creators', 'The same for up to 25 creators on one platform.', '$0.02 – $0.03 each'],
           ['similar_creators', 'Instagram’s suggestions of accounts like one you know.', '$0.01'],

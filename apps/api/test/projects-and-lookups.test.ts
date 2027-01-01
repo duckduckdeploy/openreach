@@ -183,6 +183,26 @@ describe("creators", () => {
     expect(fallback.data.creators.length).toBeGreaterThan(0);
   });
 
+  it("finds X creators by account and by post, and analyses one on their own posts", async () => {
+    const { api, project } = await readyUser();
+    const res = await api.ok("POST", `/projects/${project.id}/lookups/find_creators`, { platform: "x", query: "espresso" });
+    expect(res.costUsd).toBe(0.02);
+    expect(res.data.creators.length).toBeGreaterThan(3);
+    expect(res.data.creators[0]).toMatchObject({ platform: "x", url: expect.stringMatching(/^https:\/\/x\.com\/\w+$/), matchedPosts: expect.any(Number), followers: expect.any(Number) });
+
+    const one = await api.ok("POST", `/projects/${project.id}/lookups/analyse_creator`, { platform: "x", handle: "https://x.com/brewlab?s=20" });
+    expect(one.costUsd).toBe(0.02);
+    // The repost at the end of the timeline does not count.
+    expect(one.data).toMatchObject({ handle: "brewlab", followers: 24_000, avgViews: 4004, emails: ["collabs@brewlab.example"], links: ["https://brewlab.example"], country: "Austin, TX" });
+    expect(one.data.recent).toHaveLength(8);
+    await api.ok("POST", `/projects/${project.id}/creators`, { creators: [one.data] });
+    expect((await api.ok("GET", `/projects/${project.id}/creators?platform=x`)).total).toBe(1);
+
+    harness.fake.answers.set("/v1/twitter/user", [{ username: "hidden", protected: true }, {}]);
+    expect((await api.post(`/projects/${project.id}/lookups/analyse_creator`, { platform: "x", handle: "hidden" })).body.error?.message).toMatch(/protected/);
+    expect((await api.post(`/projects/${project.id}/lookups/analyse_creator`, { platform: "x", handle: "nobody" })).status).toBe(404);
+  });
+
   it("analyses a creator: averages, engagement, frequency and contacts", async () => {
     const { api, project } = await readyUser();
     const tiktok = (await api.ok("POST", `/projects/${project.id}/lookups/analyse_creator`, { platform: "tiktok", handle: "@brewlab" })).data;

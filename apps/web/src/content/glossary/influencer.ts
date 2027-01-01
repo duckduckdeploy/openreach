@@ -30,7 +30,7 @@ export const terms: GlossaryTerm[] = [
         'Track results with unique links or [promo codes](/glossary/promo-code) and keep working with the creators who sell.',
       ],
     },
-    openreach: { body: 'Search YouTube, TikTok and Instagram by niche, analyse each creator’s real reach and contacts, and keep the shortlist with an outreach status.', ...finder },
+    openreach: { body: 'Search YouTube, TikTok, Instagram and X by niche, analyse each creator’s real reach and contacts, and keep the shortlist with an outreach status.', ...finder },
     related: ['influencer-outreach', 'micro-influencer', 'engagement-rate', 'sponsored-post', 'ugc', 'creator-economy'],
     faqs: [
       { question: 'How much does influencer marketing cost?', answer: ['It depends on the platform, the creator’s audience and what you ask for. Many small creators accept free product or a modest fee; large creators charge much more. Ask each creator for their [rate card](/glossary/influencer-rate-card) and compare it with their average views rather than their follower count.'] },
@@ -53,7 +53,7 @@ export const terms: GlossaryTerm[] = [
     how: {
       heading: 'How to find micro influencers',
       steps: [
-        'Search the words your customers use, not your brand name, on YouTube, TikTok and Instagram.',
+        'Search the words your customers use, not your brand name, on YouTube, TikTok, Instagram and X.',
         'Filter for followers between 10,000 and 100,000.',
         'Open the shortlist and compare average views and [engagement rate](/glossary/engagement-rate); drop accounts whose views are tiny next to their followers.',
         'Check the last post date and posting frequency: an active creator is easier to work with.',
@@ -131,7 +131,7 @@ export const terms: GlossaryTerm[] = [
       ],
     },
     example: { body: 'A creator with 20,000 followers averages 700 likes and 50 comments per post. Engagement rate = (700 + 50) ÷ 20,000 × 100 = 3.75%.' },
-    openreach: { body: 'Paste any YouTube, TikTok or Instagram handle to get its average views, likes and comments and its engagement rate over recent posts.', ...calculator },
+    openreach: { body: 'Paste any YouTube, TikTok, Instagram or X handle to get its average views, likes and comments and its engagement rate over recent posts.', ...calculator },
     related: ['reach', 'impressions', 'micro-influencer', 'fake-followers', 'follower-audit', 'cost-per-engagement'],
     faqs: [
       { question: 'What is a good engagement rate?', answer: ['There is no single number: it depends on the platform, the niche and the account size, and smaller accounts usually have higher rates. Compare a creator with others of a similar size in the same niche rather than with a universal benchmark.'] },
@@ -521,7 +521,7 @@ export const terms: GlossaryTerm[] = [
       'Some platforms are marketplaces where creators sign up to be found; others index public profiles across the social platforms.',
     ],
     why: ['Searching, vetting and tracking creators by hand gets slow beyond a few partnerships. A platform keeps the shortlist, the conversations and the results in one place.'],
-    openreach: { body: 'OpenReach is an open-source option: search creators by niche on YouTube, TikTok and Instagram, analyse them and keep each one’s outreach status. You pay only for the data lookups you run.', ...finder },
+    openreach: { body: 'OpenReach is an open-source option: search creators by niche on YouTube, TikTok, Instagram and X, analyse them and keep each one’s outreach status. You pay only for the data lookups you run.', ...finder },
     related: ['creator-marketplace', 'influencer-outreach', 'influencer-marketing', 'follower-audit'],
   },
   {

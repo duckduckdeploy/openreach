@@ -27,7 +27,7 @@ export default function FindInfluencersPage() {
         </Step>
         <Step title="Search one platform">
           <p>
-            Open <Ui>Influencers</Ui> in your project, then <Ui>Find creators</Ui>. Pick YouTube, TikTok or Instagram and a country, type a phrasing
+            Open <Ui>Influencers</Ui> in your project, then <Ui>Find creators</Ui>. Pick YouTube, TikTok, Instagram or X and a country, type a phrasing
             and press <Ui>Find creators</Ui>. Creators who made several matching videos, and got views on them, rank first.
           </p>
         </Step>
@@ -53,7 +53,7 @@ export default function FindInfluencersPage() {
       </Steps>
 
       <Callout tone="cost" title="What it costs">
-        <p>A search is $0.02 a page on YouTube and TikTok, $0.03 on Instagram. Analysing a creator is $0.02 to $0.03. Repeats are free for a day.</p>
+        <p>A search is $0.02 a page on YouTube, TikTok and X, $0.03 on Instagram. Analysing a creator is $0.02 to $0.03. Repeats are free for a day.</p>
       </Callout>
 
       <h2 id="lookalikes">Grow the list with lookalikes</h2>

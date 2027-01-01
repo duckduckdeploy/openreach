@@ -62,7 +62,7 @@ export const whyFaqs: Faq[] = [
   {
     question: 'What is OpenReach?',
     answer: [
-      'OpenReach is a free, open-source lead generation tool. It finds influencers on YouTube, TikTok and Instagram, local businesses on Google Maps, mentions of your brand across communities and people asking for what you sell, and keeps them organised for outreach. Use it online or self-host it with Docker; AI agents can use every feature through its MCP server.',
+      'OpenReach is a free, open-source lead generation tool. It finds influencers on YouTube, TikTok, Instagram and X, local businesses on Google Maps, mentions of your brand across communities and people asking for what you sell, and keeps them organised for outreach. Use it online or self-host it with Docker; AI agents can use every feature through its MCP server.',
     ],
   },
   {

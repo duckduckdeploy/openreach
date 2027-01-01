@@ -10,7 +10,7 @@ export interface PriceRow {
 
 /** Example prices for common actions, at the time of writing. */
 export const priceRows: PriceRow[] = [
-  { action: 'Influencer search', unit: 'One page of YouTube or TikTok results (two searches)', price: '$0.02', href: '/tools/influencer-search-tool' },
+  { action: 'Influencer search', unit: 'One page of YouTube, TikTok or X results (two searches)', price: '$0.02', href: '/tools/influencer-search-tool' },
   { action: 'Instagram search', unit: 'Instagram search plus 20 profiles from Google’s index', price: '$0.03', href: '/tools/instagram-influencer-finder' },
   { action: 'Analyse a creator', unit: 'Profile and recent posts: averages, engagement, contacts', price: '$0.02 – $0.03', href: '/tools/engagement-rate-calculator' },
   { action: 'Google Maps search', unit: 'One page of up to 20 businesses', price: '$0.07', href: '/tools/google-maps-scraper' },

@@ -10,6 +10,7 @@ Notable changes to OpenReach. The format follows [Keep a Changelog](https://keep
   or more. Results carry the author, the date and the number of replies. News sites are a new source.
 - Read a Reddit or X thread with its replies in OpenReach, and get a reply drafted that follows the subreddit's rules and says who you
   are. You edit it and post it yourself.
+- X as a fourth influencer platform: find accounts for a niche, and see their followers, average views, engagement and contacts.
 - "Can I post here?": a subreddit's members, activity and rules, with the ones about promotion marked.
 - The subreddit finder shows members and a description, and finds subreddits named for your topic.
 - Three MCP tools: `read_thread`, `check_subreddit` and `draft_reply`.

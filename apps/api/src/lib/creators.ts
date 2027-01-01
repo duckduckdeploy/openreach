@@ -1,11 +1,13 @@
 import { type Creator, type CreatorPost, extractEmails, extractLinks, parseCount, type Platform, postStats, relativeToDate } from "@openreach/shared";
-import type { InstagramPost, InstagramSearchUser, TiktokStats, TiktokUser, TiktokVideo, YepApi, YoutubeSearchItem, YoutubeThumbnail, YoutubeVideoItem } from "@openreach/yepapi";
+import type { InstagramPost, InstagramSearchUser, TiktokStats, TiktokUser, TiktokVideo, YepApi, YoutubeSearchItem, YoutubeThumbnail, YoutubeVideoItem, XUser } from "@openreach/yepapi";
 import { isYepApiError } from "@openreach/yepapi";
+import { plain } from "./community";
+import { isoDate, tweetUrl } from "./direct-search";
 import { AppError } from "./errors";
 import { errorMessage, isFatalForRun } from "./yep";
 
 /**
- * Creators on YouTube, TikTok and Instagram. Discovery turns a niche keyword into a ranked list of
+ * Creators on YouTube, TikTok, Instagram and X. Discovery turns a niche keyword into a ranked list of
  * accounts from search results; analysis reads one account's profile and recent posts into a full
  * Creator with averages, engagement and contacts.
  */
@@ -387,10 +389,106 @@ async function analyseInstagram(yep: YepApi, handle: string): Promise<{ creator:
   };
 }
 
+// ── X ──────────────────────────────────────────────────────────────────────
+
+/** A handle from "@name", "name" or a profile link. */
+const xHandle = (value: string) => value.trim().replace(/^https?:\/\/(www\.|mobile\.)?(x|twitter)\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+
+function xCreator(user: XUser | null | undefined): Creator | null {
+  const handle = user?.username;
+  // Protected accounts can't be read or worked with.
+  if (!user || !handle || user.protected) return null;
+  return {
+    platform: "x",
+    id: user.id ?? handle,
+    handle,
+    name: user.name ?? null,
+    url: `https://x.com/${handle}`,
+    avatar: user.avatar ?? null,
+    bio: user.description || null,
+    followers: user.followers_count ?? null,
+    verified: Boolean(user.is_blue_verified || user.verified),
+  };
+}
+
+/** Accounts that match the niche, and the authors of its best-received original posts. */
+async function discoverX(yep: YepApi, query: string, options: DiscoverOptions): Promise<Discovery> {
+  const byHandle = new Map<string, Creator>();
+  let costUsd = 0;
+  const search = parts([]);
+  for (const type of ["people", "top"] as const) {
+    await search.run(type === "people" ? "X account search" : "X post search", async () => {
+      let cursor: string | undefined;
+      for (let page = 0; page < options.pages; page++) {
+        const q = type === "people" ? query : `${query} -filter:retweets${options.language ? ` lang:${options.language}` : ""}`;
+        const res = await yep.x.search({ query: q, type, count: 20, cursor });
+        costUsd += res.costUsd;
+        for (const user of res.data.users ?? []) {
+          const creator = xCreator(user);
+          if (creator && !byHandle.has(creator.handle.toLowerCase())) byHandle.set(creator.handle.toLowerCase(), creator);
+        }
+        for (const tweet of type === "top" ? (res.data.tweets ?? []) : []) {
+          if (tweet.is_retweet) continue;
+          const creator = xCreator(tweet.author);
+          if (!creator) continue;
+          const key = creator.handle.toLowerCase();
+          const known = byHandle.get(key) ?? creator;
+          known.followers ??= creator.followers;
+          known.bio ??= creator.bio;
+          known.matchedPosts = (known.matchedPosts ?? 0) + 1;
+          known.matchedViews = (known.matchedViews ?? 0) + (tweet.views ?? 0);
+          byHandle.set(key, known);
+        }
+        cursor = res.data.cursor || undefined;
+        if (!cursor) break;
+      }
+    });
+  }
+  return search.finish([...byHandle.values()], costUsd);
+}
+
+async function analyseX(yep: YepApi, handle: string): Promise<{ creator: Creator; costUsd: number }> {
+  const clean = xHandle(handle);
+  if (!/^\w{1,20}$/.test(clean)) throw new AppError(400, "bad_request", "That is not an X handle.");
+  const [profile, latest] = await Promise.all([yep.x.user({ username: clean }), yep.x.userTweets({ username: clean, count: 40 })]);
+  const user = profile.data;
+  if (user.protected) throw new AppError(404, "creator_not_found", `@${clean} is a protected account, so its posts can't be read.`);
+  const base = xCreator(user);
+  if (!base) throw new AppError(404, "creator_not_found", `No X account found for @${clean}.`);
+  // Their own posts: a repost's numbers belong to someone else, and replies draw far less.
+  const own = (latest.data.tweets ?? []).filter((tweet) => tweet.id && !tweet.is_retweet);
+  const original = own.filter((tweet) => !tweet.in_reply_to_tweet_id);
+  const posts: CreatorPost[] = (original.length >= 3 ? original : own).slice(0, 30).map((tweet) => ({
+    id: tweet.id as string,
+    url: tweetUrl(tweet),
+    title: plain(tweet.text, 140) || null,
+    views: tweet.views ?? null,
+    likes: tweet.likes ?? null,
+    comments: tweet.replies ?? null,
+    publishedAt: isoDate(tweet.created_at),
+  }));
+  return {
+    creator: {
+      ...base,
+      analysed: true,
+      posts: user.tweet_count ?? null,
+      country: user.location || null,
+      category: null,
+      emails: extractEmails(user.description),
+      phones: [],
+      links: [...new Set([...(user.website ? [user.website] : []), ...extractLinks(user.description)])],
+      recent: posts.slice(0, 12),
+      ...postStats(posts, base.followers, "x"),
+    },
+    costUsd: profile.costUsd + latest.costUsd,
+  };
+}
+
 // ── Entry points ───────────────────────────────────────────────────────────
 
 export async function discoverCreators(yep: YepApi, platform: Platform, query: string, options: DiscoverOptions): Promise<Discovery> {
-  const found = platform === "youtube" ? await discoverYoutube(yep, query, options) : platform === "tiktok" ? await discoverTiktok(yep, query, options) : await discoverInstagram(yep, query, options);
+  const discover = { youtube: discoverYoutube, tiktok: discoverTiktok, instagram: discoverInstagram, x: discoverX }[platform];
+  const found = await discover(yep, query, options);
   // Accounts that came up most (matching videos and their views) first, then by audience.
   found.creators.sort((a, b) => (b.matchedViews ?? 0) - (a.matchedViews ?? 0) || (b.matchedPosts ?? 0) - (a.matchedPosts ?? 0) || (b.followers ?? 0) - (a.followers ?? 0));
   found.costUsd = Math.round(found.costUsd * 100) / 100;
@@ -403,6 +501,7 @@ export const ANALYSE_USD = { min: 0.02, max: 0.03 };
 export function analyseCreator(yep: YepApi, platform: Platform, handle: string): Promise<{ creator: Creator; costUsd: number }> {
   if (platform === "youtube") return analyseYoutube(yep, handle);
   if (platform === "tiktok") return analyseTiktok(yep, handle);
+  if (platform === "x") return analyseX(yep, handle);
   return analyseInstagram(yep, handle);
 }
 

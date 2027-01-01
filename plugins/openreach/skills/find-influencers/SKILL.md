@@ -1,6 +1,6 @@
 ---
 name: find-influencers
-description: Find creators on YouTube, TikTok and Instagram who reach the user's audience, analyse the promising ones (followers, average views, engagement, contacts), and save a shortlist. Use when the user wants influencers, creators, YouTubers or TikTokers to promote a product.
+description: Find creators on YouTube, TikTok, Instagram and X who reach the user's audience, analyse the promising ones (followers, average views, engagement, contacts), and save a shortlist. Use when the user wants influencers, creators, YouTubers or TikTokers to promote a product.
 ---
 
 # Find influencers
@@ -8,7 +8,7 @@ description: Find creators on YouTube, TikTok and Instagram who reach the user's
 ## Money rules (every OpenReach skill)
 
 - Rough costs:
-  - `find_creators` $0.02 per page on YouTube and TikTok, $0.03 on Instagram
+  - `find_creators` $0.02 per page on YouTube, TikTok and X, $0.03 on Instagram
   - `analyse_creator` $0.02–0.03 per creator; `analyse_creators` the same per creator, up to 25 at once
   - `similar_creators` $0.01
 - Before each paid call, run it with `dry_run: true` and say the price. Agree a limit and pass it as `max_cost_usd`.
@@ -25,7 +25,7 @@ description: Find creators on YouTube, TikTok and Instagram who reach the user's
 2. **Discover.** Run `find_creators` per platform and niche word with `pages: 1`, then a second page only if the first was thin. Creators that came up for several videos rank first.
 3. **Shortlist.** From the results, drop accounts that are brands or off-topic, or far outside the size wanted. Keep 10 to 25.
 4. **Analyse.** Run `analyse_creators` on the shortlist (price it first). Rank by:
-   - engagement rate (TikTok and Instagram: likes plus comments over followers; YouTube: views over subscribers)
+   - engagement rate (TikTok, Instagram and X: likes plus comments over followers; YouTube: views over subscribers)
    - average views, not followers
    - posts per week, and a last post within 30 days
    - a contact: an email in the bio, or YouTube's business email

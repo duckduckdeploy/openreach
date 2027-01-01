@@ -23,7 +23,7 @@ export default function CostsPage() {
         head={['Call', 'Price', 'Used by']}
         mono={[1]}
         rows={[
-          ['YouTube, TikTok or Instagram call', '$0.01', 'Influencer search (two calls a page), creator analysis (two calls)'],
+          ['YouTube, TikTok, Instagram or X call', '$0.01', 'Influencer search (two calls a page), creator analysis (two calls)'],
           ['Reddit, X, YouTube, TikTok or news search', '$0.01 per page', 'Mentions, conversations, subreddit finder'],
           ['Reddit or X thread', '$0.02', 'The post and its replies'],
           ['Subreddit check', '$0.03', 'Members, activity and rules'],

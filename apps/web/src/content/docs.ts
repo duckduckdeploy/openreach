@@ -47,7 +47,7 @@ export const docPages: DocPage[] = [
     title: 'Find influencers',
     h1: 'How to find influencers for your brand',
     seoTitle: 'How to Find Influencers for Your Brand',
-    description: 'How to find influencers: search your niche on YouTube, TikTok or Instagram, analyse engagement and contacts, and keep a shortlist with outreach statuses.',
+    description: 'How to find influencers: search your niche on YouTube, TikTok, Instagram or X, analyse engagement and contacts, and keep a shortlist with outreach statuses.',
     section: 'Tutorials',
   },
   {
