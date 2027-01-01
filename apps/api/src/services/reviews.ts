@@ -8,6 +8,7 @@ import { AppError, notFound, runInProgress } from "../lib/errors";
 import { firstRunAt } from "../lib/pool";
 import { storable } from "../lib/text";
 import { errorMessage, getYep } from "../lib/yep";
+import { tellReviews } from "./connections";
 
 export type ReviewWatch = typeof schema.reviewWatches.$inferSelect;
 type Review = typeof schema.placeReviews.$inferSelect;
@@ -162,6 +163,7 @@ export async function checkReviews(watchId: string, claim: string) {
       .update(schema.reviewWatches)
       .set({ checkingSince: null, lastCheckedAt: new Date(), lastError: null, rating: data.rating ?? watch.rating, totalReviews: data.totalReviews ?? watch.totalReviews })
       .where(and(eq(schema.reviewWatches.id, watchId), eq(schema.reviewWatches.checkingSince, mine)));
+    if (values.some((value) => value.status === "new")) await tellReviews(watch, mine);
   } catch (error) {
     await failCheck(watchId, errorMessage(error), mine);
   }

@@ -257,7 +257,7 @@ export const features: Feature[] = [
       'Each platform has its own page with example prompts and the tools it uses: the [Reddit MCP server](/features/reddit-mcp), [YouTube MCP server](/features/youtube-mcp), [Instagram MCP server](/features/instagram-mcp) and [TikTok MCP server](/features/tiktok-mcp).',
     ],
     capabilities: [
-      { title: '52 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
+      { title: '53 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
       { title: 'Spending controls', body: 'dry_run and max_cost_usd on every paid tool, plus your monthly limit.' },
       { title: 'OAuth or API keys', body: 'Sign in from ChatGPT or Claude, or use an API key from Settings.' },
       { title: 'Skills', body: 'A Claude Code plugin with five marketing workflows.' },

@@ -359,6 +359,13 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
       rest("POST", `/projects/${await resolveProject(a.project_id)}/contacts`, { leadId: a.lead_id, creatorId: a.creator_id, channel: a.channel, note: a.note, contactedOn: a.contacted_on, nextContactOn: a.next_contact_on, status: a.status }),
   );
 
+  tool(
+    "export_to_hubspot",
+    "Add saved leads (ids from list_leads) to the user's HubSpot as companies. Only adds: a company already there is left alone. The user connects HubSpot on the project's Connections page first. Free.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(500) },
+    async ({ project_id, ...body }) => rest("POST", `/projects/${await resolveProject(project_id)}/leads/hubspot`, body),
+  );
+
   // ── Google reviews and client reports ───────────────────────────────────
   tool("list_review_watches", "Businesses whose Google reviews are watched (the user's own and competitors), with rating, schedule, price, unread count and the last check. Free.", { project_id: projectId }, async (a) => rest("GET", `/projects/${await resolveProject(a.project_id)}/review-watches`), true);
   tool(

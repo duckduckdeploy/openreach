@@ -21,7 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { CheckPart, ContactChannel, Creator, Draft, DraftChannel, FirstSearches, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, ReportData, ReviewWatchKind, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
+import type { CheckPart, ConnectionEvent, ConnectionKind, ContactChannel, Creator, Draft, DraftChannel, FeedList, FirstSearches, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, ReportData, ReviewWatchKind, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
 
 import { createdAt, updatedAt } from "./columns";
 
@@ -141,6 +141,11 @@ export const leads = pgTable(
     drafts: jsonb("drafts").$type<Partial<Record<DraftChannel, Draft>>>().notNull().default({}),
     nextContactOn: date("next_contact_on"),
     lastContactedOn: date("last_contacted_on"),
+    // The company it became in the user's HubSpot, through which connection, and when it was last sent. Sent without an
+    // ID: HubSpot never confirmed it, so the next export looks for it there first.
+    hubspotId: text("hubspot_id"),
+    hubspotFor: uuid("hubspot_for"),
+    hubspotSentAt: timestamp("hubspot_sent_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -476,3 +481,32 @@ export const reportBrands = pgTable("report_brands", {
   // The "Made with OpenReach" line.
   credit: boolean("credit").notNull().default(true),
 });
+
+/** A Slack channel or webhook told about news, a live CSV link, or a HubSpot account. */
+export const connections = pgTable(
+  "connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<ConnectionKind>().notNull(),
+    name: text("name").notNull(),
+    // Encrypted: the address to post to, the feed's token or the HubSpot key. Each is a secret by itself.
+    secretEnc: text("secret_enc").notNull(),
+    signingEnc: text("signing_enc"),
+    // Finds a feed by its link without storing the link readable.
+    tokenHash: text("token_hash").unique(),
+    hint: text("hint"),
+    events: text("events").array().$type<ConnectionEvent[]>().notNull().default(sql`'{}'::text[]`),
+    list: text("list").$type<FeedList>(),
+    active: boolean("active").notNull().default(true),
+    failures: integer("failures").notNull().default(0),
+    lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    // While a HubSpot export runs: two at once would add every company twice.
+    busyUntil: timestamp("busy_until", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("connections_project_idx").on(t.projectId)],
+);

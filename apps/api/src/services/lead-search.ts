@@ -10,6 +10,7 @@ import { buildGrid } from "../lib/geo";
 import { MAPS_PAGE_USD, type PlacesQuery, searchPlaces } from "../lib/leads";
 import { mapLimit } from "../lib/pool";
 import { errorMessage, getYep, isFatalForRun } from "../lib/yep";
+import { tellLeadSearch } from "./connections";
 
 export const leadSearchInput = z
   .object({
@@ -258,12 +259,14 @@ export async function processLeadSearch(searchId: string) {
   const [after] = await dataDb.select().from(schema.leadSearches).where(eq(schema.leadSearches.id, searchId));
   if (after?.status !== "running") return;
   const failedAll = after.doneCalls > 0 && after.found === 0 && errors.length > 0;
-  await dataDb
+  const [ended] = await dataDb
     .update(schema.leadSearches)
     .set({
       status: fatal || failedAll ? "failed" : "completed",
       error: fatal ?? (errors.length ? `Some searches failed: ${errors.join("; ")}` : null),
       finishedAt: new Date(),
     })
-    .where(and(eq(schema.leadSearches.id, searchId), eq(schema.leadSearches.status, "running")));
+    .where(and(eq(schema.leadSearches.id, searchId), eq(schema.leadSearches.status, "running")))
+    .returning();
+  if (ended?.status === "completed") await tellLeadSearch(ended, ended.found, ended.matched);
 }

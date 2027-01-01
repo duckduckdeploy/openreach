@@ -36,6 +36,13 @@
       "when": 1798783001535,
       "tag": "0004_first_searches",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798783777671,
+      "tag": "0005_connections",
+      "breakpoints": true
     }
   ]
 }

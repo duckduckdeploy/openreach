@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge" alt="MIT licence"></a>
   <a href="#-self-host-with-docker"><img src="https://img.shields.io/badge/self--host-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Self-host with Docker"></a>
-  <a href="https://openreach.gg/docs/mcp"><img src="https://img.shields.io/badge/MCP-52%20tools-7c3aed?style=for-the-badge" alt="52 MCP tools"></a>
+  <a href="https://openreach.gg/docs/mcp"><img src="https://img.shields.io/badge/MCP-53%20tools-7c3aed?style=for-the-badge" alt="53 MCP tools"></a>
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ No monthly plan: the software is free, and data is paid per lookup, under a mont
 - 🔓 **Open source, all of it.** The app, the API and the agent server are MIT licensed.
 - 🏠 **Your server, your data.** One Docker command runs everything. Your creators, leads and conversations stay in your own database.
 - 💸 **No surprise bills.** Every call is listed with its cost, and a monthly limit, for your account or a single client's project, stops spending once it is reached.
-- 🤖 **Agents on a leash.** 52 MCP tools cover the whole workspace. Every paid tool takes `dry_run` and `max_cost_usd`.
+- 🤖 **Agents on a leash.** 53 MCP tools cover the whole workspace. Every paid tool takes `dry_run` and `max_cost_usd`.
 - 🙋 **Finds, never spams.** OpenReach finds and organises. It never posts, comments, DMs or emails anyone for you.
 - 🧭 **Plays by the rules.** Community data comes from official APIs (Hacker News, GitHub, Stack Exchange, Reddit) and search results. OpenReach never scrapes around a site's blocks.
 
@@ -93,6 +93,10 @@ No monthly plan: the software is free, and data is paid per lookup, under a mont
     <td>A month's results next to the time before, as a private link or a PDF with your name and logo. An email summary tells you what's new</td>
   </tr>
   <tr>
+    <td width="26%">🔌 Connections</td>
+    <td>News in Slack, leads to HubSpot, a live link for Google Sheets or Excel, and signed webhooks for everything else</td>
+  </tr>
+  <tr>
     <td width="26%">📋 Lists and pipeline</td>
     <td>Saved creators and leads with a status (to contact, contacted, replied, won), notes, tags, contact history, a follow-up list for today, bulk actions and CSV export</td>
   </tr>
@@ -125,7 +129,7 @@ One image runs everything: Postgres, the API with its MCP server and background 
 
 ## 🤖 Connect your AI agent
 
-The MCP server gives agents the whole workspace as 52 tools: find and analyse creators, search Maps, run lead searches, check leads, draft messages, track follow-ups, watch Google reviews, make client reports, monitor mentions, find conversations, and manage the saved lists.
+The MCP server gives agents the whole workspace as 53 tools: find and analyse creators, search Maps, run lead searches, check leads, draft messages, track follow-ups, watch Google reviews, make client reports, monitor mentions, find conversations, and manage the saved lists.
 
 **ChatGPT and Claude (web and desktop):** add a custom connector with the URL `{API_URL}/mcp` and OAuth sign-in. No key needed.
 

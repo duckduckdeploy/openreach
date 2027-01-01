@@ -34,6 +34,9 @@ const schema = z.object({
   // Optional: an SMTP server (smtps://user:password@host:465) for confirming addresses and password resets. Unset: reset
   // links come from scripts/reset-password.ts.
   SMTP_URL: z.string().url().optional(),
+  // "true" lets webhooks reach http:// and private addresses, e.g. an n8n on the same network. Only for an install whose
+  // users you all trust: they could then reach whatever this server can.
+  WEBHOOK_ALLOW_PRIVATE: z.enum(["true", "false"]).default("false"),
   MAIL_FROM: z.string().min(3).default("OpenReach <openreach@localhost>"),
   // Lead searches per user: how many may run at once, and the most Maps calls one search may make.
   LEAD_SEARCH_MAX_ACTIVE_PER_USER: z.coerce.number().int().min(1).max(100).default(2),

@@ -15,7 +15,7 @@ export default function McpToolsPage() {
   return (
     <DocArticle slug={slug}>
       <p>
-        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 52 tools. Each one calls the same REST route the dashboard uses, with the caller’s
+        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 53 tools. Each one calls the same REST route the dashboard uses, with the caller’s
         API key, so validation, prices, caching and limits are identical. Most tools take an optional <code>project_id</code>; leave it out when the
         account has one project. With no project at all, paid lookups run on their own in the United States market unless the input names a country.
       </p>
@@ -112,6 +112,7 @@ export default function McpToolsPage() {
           ['get_lead_check', 'A check’s status, leads done, spend and warnings.', 'free'],
           ['draft_messages', 'AI drafts of an email, direct message or call script for up to 10 saved leads.', 'from $0.01 each'],
           ['list_follow_ups', 'Leads and creators whose next contact date has come.', 'free'],
+          ['export_to_hubspot', 'Add saved leads to the HubSpot you connected. Companies already there are left alone.', 'free'],
           ['log_contact', 'Record that you contacted someone, and when to get back to them.', 'free'],
         ]}
       />

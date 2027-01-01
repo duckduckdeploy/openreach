@@ -190,6 +190,23 @@ export default function RestApiPage() {
         ]}
       />
 
+      <h2 id="connections">Connections</h2>
+      <p>
+        Adding, changing and testing a connection needs a signed-in session, so an agent cannot send your data somewhere new. See{' '}
+        <Link href="/docs/connections">Connections</Link>.
+      </p>
+      <DocTable
+        caption="Connection routes"
+        head={['Route', 'Notes']}
+        mono={[0]}
+        rows={[
+          ['GET, POST /projects/:id/connections', 'List (never the address or key), or add: { kind: slack|webhook, url, name?, events? }, { kind: feed, list: leads|creators } or { kind: hubspot, token }.'],
+          ['PATCH, DELETE /connections/:connectionId', 'Change { name, events, active }, or remove it.'],
+          ['POST /connections/:connectionId/test', 'Send a test to Slack or a webhook. Returns { sent, problem }.'],
+          ['POST /projects/:id/leads/hubspot', '{ ids } adds up to 500 saved leads to HubSpot. Returns { added, already, unconfirmed, refused, left }; send unconfirmed ones again after ten minutes, and left ones right away.'],
+        ]}
+      />
+
       <h2 id="monitors">Monitors and mentions</h2>
       <DocTable
         caption="Monitor routes"

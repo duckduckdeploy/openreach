@@ -107,6 +107,14 @@ export const docPages: DocPage[] = [
     section: 'Tutorials',
   },
   {
+    slug: 'connections',
+    title: 'Connections',
+    h1: 'Connect Slack, Google Sheets, HubSpot and webhooks',
+    seoTitle: 'Connect Slack, Sheets, HubSpot and Webhooks',
+    description: 'Send OpenReach news to Slack or a signed webhook, keep leads in Google Sheets with a live CSV link, and add leads to HubSpot as companies.',
+    section: 'Start here',
+  },
+  {
     slug: 'self-hosting',
     title: 'Self-hosting',
     h1: 'Self-host OpenReach with Docker',
@@ -126,8 +134,8 @@ export const docPages: DocPage[] = [
     slug: 'mcp-tools',
     title: 'MCP tools',
     h1: 'MCP tools reference',
-    seoTitle: 'OpenReach MCP Tools: All 52 Tools Explained',
-    description: 'All 52 tools of the OpenReach MCP server: creators, Google Maps leads, lead searches, brand and conversation monitors, and which ones spend.',
+    seoTitle: 'OpenReach MCP Tools: All 53 Tools Explained',
+    description: 'All 53 tools of the OpenReach MCP server: creators, Google Maps leads, lead searches, brand and conversation monitors, and which ones spend.',
     section: 'Reference',
   },
   {
