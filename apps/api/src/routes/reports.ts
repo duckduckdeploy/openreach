@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
@@ -69,10 +69,11 @@ export async function reportRoutes(app: FastifyInstance) {
     const user = await requireSessionUser(request);
     const report = await requireReport(user.id, request.params.reportId);
     const input = parse(z.object({ title: z.string().trim().min(1).max(200).optional(), note: z.string().trim().max(3000).optional(), shared: z.boolean().optional() }), request.body);
-    const shareToken = input.shared === undefined ? report.shareToken : input.shared ? (report.shareToken ?? randomBytes(32).toString("base64url")) : null;
+    // Only when asked for, and never from the row read above: a link turned off meanwhile must stay dead.
+    const shareToken = input.shared === undefined ? undefined : input.shared ? sql`coalesce(${schema.reports.shareToken}, ${randomBytes(32).toString("base64url")})` : null;
     const [row] = await dataDb
       .update(schema.reports)
-      .set({ title: input.title ?? report.title, note: input.note ?? report.note, shareToken })
+      .set({ title: input.title ?? report.title, note: input.note, shareToken })
       .where(eq(schema.reports.id, report.id))
       .returning();
     return { ok: true, data: listed(row!) };

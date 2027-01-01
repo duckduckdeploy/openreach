@@ -10,7 +10,7 @@ import { assertRoom, ceilingOf } from "../lib/limits";
 import { AI_MIN_USD } from "../lib/mention-search";
 import { firstRunAt } from "../lib/pool";
 import { getYep } from "../lib/yep";
-import { CHECK_ESTIMATE, claimCheck, createWatch, draftReply, failCheck, requireWatch, watchEstimate, watchInput, watchPatch, watchView } from "../services/reviews";
+import { CHECK_ESTIMATE, claimCheck, claimed, createWatch, draftReply, failCheck, requireWatch, watchEstimate, watchInput, watchPatch, watchView } from "../services/reviews";
 import { assertWithinCeiling } from "../services/run-lookup";
 
 const DRAFT_ESTIMATE = { min: AI_MIN_USD, max: null };
@@ -45,9 +45,9 @@ export async function reviewRoutes(app: FastifyInstance) {
     await assertRoom(user.id, "reviewWatches");
     await getYep({ userId: user.id, projectId: project.id, feature: "reviews" });
     const watch = await createWatch(project.id, input);
-    const claimed = await claimCheck(watch.id);
-    await dispatch("reviews.check", { watchId: watch.id }, user.id, (message) => failCheck(watch.id, message));
-    return reply.status(201).send({ ok: true, data: watchView(claimed) });
+    const check = await claimCheck(watch.id);
+    await dispatch("reviews.check", claimed(check), user.id, (message) => failCheck(watch.id, message));
+    return reply.status(201).send({ ok: true, data: watchView(check) });
   });
 
   app.patch<{ Params: { watchId: string } }>("/review-watches/:watchId", async (request) => {
@@ -77,9 +77,9 @@ export async function reviewRoutes(app: FastifyInstance) {
     if (request.query.dryRun === "1") return { ok: true, data: { estimate: CHECK_ESTIMATE, dryRun: true } };
     assertWithinCeiling(CHECK_ESTIMATE, ceilingOf(request.query.maxCostUsd));
     await getYep({ userId: user.id, projectId: project.id, feature: "reviews" });
-    const claimed = await claimCheck(watch.id);
-    await dispatch("reviews.check", { watchId: watch.id }, user.id, (message) => failCheck(watch.id, message));
-    return reply.status(202).send({ ok: true, data: { ...watchView(claimed), estimate: CHECK_ESTIMATE } });
+    const check = await claimCheck(watch.id);
+    await dispatch("reviews.check", claimed(check), user.id, (message) => failCheck(watch.id, message));
+    return reply.status(202).send({ ok: true, data: { ...watchView(check), estimate: CHECK_ESTIMATE } });
   });
 
   app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/reviews", async (request) => {

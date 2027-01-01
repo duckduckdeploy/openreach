@@ -20,6 +20,8 @@ beforeAll(async () => {
 });
 
 const run = (name: string, payload: object = {}) => harness.jobs.get(name)!(payload, { info: () => {}, error: console.error });
+/** Runs the check that was queued last for a watch. */
+const check = (watchId: string) => run("reviews.check", harness.enqueued.filter((job) => job.name === "reviews.check" && (job.data as { watchId: string }).watchId === watchId).at(-1)!.data as object);
 const paid = (path: string) => harness.fake.requests.filter((request) => request.path === path).length;
 const SHOP = { placeId: "shop", name: "My Shop", rating: 4.1, reviews: 20 };
 
@@ -27,7 +29,7 @@ async function withWatch(kind: "own" | "competitor" = "own") {
   const user = await readyUser();
   const base = `/projects/${user.project.id}`;
   const watch = await user.api.ok("POST", `${base}/review-watches`, { place: SHOP, kind });
-  await run("reviews.check", { watchId: watch.id });
+  await check(watch.id);
   return { ...user, base, watch };
 }
 
@@ -80,7 +82,7 @@ describe("review watch", () => {
     expect((await api.ok("POST", `/review-watches/${watch.id}/checks?dryRun=1`)).estimate).toEqual({ min: 0.01, max: 0.01 });
     await api.ok("POST", `/review-watches/${watch.id}/checks`);
     expect((await api.post(`/review-watches/${watch.id}/checks`)).status).toBe(409);
-    await run("reviews.check", { watchId: watch.id });
+    await check(watch.id);
     const news = await api.ok("GET", `${base}/reviews?status=new`);
     expect(news.reviews).toMatchObject([{ text: "New complaint", business: "My Shop", url: null }]);
     expect((await api.ok("GET", `${base}/reviews?status=ignored`)).reviews).toMatchObject([{ text: "Edited", ownerAnswer: "Sorry" }]);
@@ -101,12 +103,41 @@ describe("review watch", () => {
     await run("scheduler.daily");
     expect(queued() - before).toBe(1);
     harness.fake.failures.set("/v1/maps/reviews", [{ status: 402, code: "INSUFFICIENT_BALANCE" }]);
-    await run("reviews.check", { watchId: watch.id });
+    await check(watch.id);
     expect((await api.ok("GET", `${base}/review-watches`))[0]).toMatchObject({ checking: false, lastError: expect.stringMatching(/credits/) });
     // Nothing claimed it, so a stray job buys nothing.
     const calls = paid("/v1/maps/reviews");
-    await run("reviews.check", { watchId: watch.id });
+    await check(watch.id);
     expect(paid("/v1/maps/reviews")).toBe(calls);
+  });
+
+  it("does not call an old review news because it moved into the newest 50", async () => {
+    const { api, base, watch } = await withWatch();
+    const at = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+    harness.fake.answers.set("/v1/maps/reviews", [{ reviews: [{ reviewId: "fresh", rating: 1, timestamp: at(0) }, { reviewId: "ancient", rating: 1, timestamp: at(1500) }] }]);
+    await api.ok("POST", `/review-watches/${watch.id}/checks`);
+    await check(watch.id);
+    expect((await api.ok("GET", `${base}/reviews?status=new`)).reviews).toMatchObject([{ reviewId: "fresh" }]);
+    expect((await api.ok("GET", `${base}/reviews`)).total).toBe(22);
+  });
+
+  it("pays once when two jobs wait for the same watch, and says when a check was lost", async () => {
+    const { api, base, watch } = await withWatch();
+    const { dataDb, schema } = data;
+    const jobs = () => harness.enqueued.filter((job) => job.name === "reviews.check" && (job.data as { watchId: string }).watchId === watch.id).map((job) => job.data as { watchId: string; claim: string });
+    await api.ok("POST", `/review-watches/${watch.id}/checks`);
+    const old = new Date(Date.now() - 31 * 60_000);
+    await dataDb.update(schema.reviewWatches).set({ checkingSince: old }).where(eq(schema.reviewWatches.id, watch.id));
+    await api.ok("POST", `/review-watches/${watch.id}/checks`);
+    const before = paid("/v1/maps/reviews");
+    const second = jobs().at(-1)!;
+    await Promise.all([run("reviews.check", { watchId: watch.id, claim: old.toISOString() }), run("reviews.check", second), run("reviews.check", second)]);
+    expect(paid("/v1/maps/reviews") - before).toBe(1);
+
+    await api.ok("POST", `/review-watches/${watch.id}/checks`);
+    await dataDb.update(schema.reviewWatches).set({ checkingSince: old }).where(eq(schema.reviewWatches.id, watch.id));
+    await run("maintenance.cleanup");
+    expect((await api.ok("GET", `${base}/review-watches`))[0]).toMatchObject({ checking: false, lastError: expect.stringMatching(/Interrupted/) });
   });
 
   it("keeps businesses, reviews and replies to their owner", async () => {
@@ -159,9 +190,30 @@ describe("email summary", () => {
     expect(mail?.text).toContain("/settings#summary");
     await dataDb.update(schema.leads).set({ nextContactOn: null }).where(eq(schema.leads.projectId, user.project.id));
     expect(await send()).toEqual([]);
+    // A failure is told once, and only for checks on a schedule.
+    await dataDb.update(schema.reviewWatches).set({ lastError: "No credits", lastFailedAt: new Date() }).where(eq(schema.reviewWatches.id, user.watch.id));
+    expect((await send())[0]?.subject).toBe("OpenReach: scheduled checks failed");
+    expect(await send()).toEqual([]);
+    await dataDb.update(schema.reviewWatches).set({ schedule: "manual", lastFailedAt: new Date() }).where(eq(schema.reviewWatches.id, user.watch.id));
+    expect(await send()).toEqual([]);
     await user.api.ok("PUT", "/settings/summary", { summary: "off" });
     await dataDb.update(schema.placeReviews).set({ createdAt: new Date(Date.now() + 1000) }).where(eq(schema.placeReviews.reviewId, "rev0"));
     expect(await send()).toEqual([]);
+  });
+});
+
+describe("trying out the summary", () => {
+  it("works before anything is set, and leaves room for a password reset", async () => {
+    const { api, project, email } = await readyUser();
+    const { dataDb, schema } = data;
+    await api.ok("POST", `/projects/${project.id}/leads`, { leads: [{ placeId: "l", name: "L" }] });
+    await dataDb.update(schema.leads).set({ nextContactOn: "2026-01-01" }).where(eq(schema.leads.projectId, project.id));
+    for (let i = 0; i < 5; i += 1) expect(await api.ok("POST", "/settings/summary/send")).toEqual({ result: "sent" });
+    expect((await api.post("/settings/summary/send")).body.error).toMatchObject({ code: "too_many_emails" });
+    const { sendMail } = await import("../src/lib/mail");
+    mails.length = 0;
+    await sendMail({ to: email, subject: "Reset", text: "x" });
+    expect(mails).toHaveLength(1);
   });
 });
 

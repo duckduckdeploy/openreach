@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db, schema } from "../db";
 import { requireSessionUser, requireUser } from "../lib/context";
 import { encrypt, newApiKey } from "../lib/crypto";
+import { safeError } from "../lib/log";
 import { AppError, badRequest, notFound, parse, uuidParam } from "../lib/errors";
 import { env } from "../env";
 import { canSendMail } from "../lib/mail";
@@ -97,7 +98,12 @@ export async function accountRoutes(app: FastifyInstance) {
   /** Sends one now, to see what it looks like. */
   app.post("/settings/summary/send", async (request) => {
     const user = await requireSessionUser(request);
-    return { ok: true, data: { result: await sendSummary(user.id, { force: true }) } };
+    const result = await sendSummary(user.id, { force: true }).catch((error: unknown) => {
+      if (error instanceof AppError) throw error;
+      request.log.error({ err: safeError(error) }, "summary not sent");
+      throw new AppError(502, "email_failed", "The mail server did not take the email. Try again later.");
+    });
+    return { ok: true, data: { result } };
   });
 
   // Spend the app has made with the user's key. The account's remaining balance is GET /balance.

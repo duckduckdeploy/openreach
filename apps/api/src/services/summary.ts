@@ -1,5 +1,5 @@
 import type { SummarySchedule } from "@openreach/shared";
-import { and, count, desc, eq, gt, inArray, isNotNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNotNull, lte, ne, notInArray, sql } from "drizzle-orm";
 import { dataDb, db, schema } from "../db";
 import { env } from "../env";
 import { canSendMail, sendMail } from "../lib/mail";
@@ -76,7 +76,7 @@ export async function composeSummary(userId: string, zone: string, since: Date, 
         .from(schema.monitorRuns)
         .where(and(eq(schema.monitorRuns.projectId, project.id), inArray(schema.monitorRuns.status, ["completed", "failed"]), gt(schema.monitorRuns.createdAt, since)))
         .orderBy(schema.monitorRuns.monitorId, desc(schema.monitorRuns.createdAt)),
-      dataDb.select({ error: schema.reviewWatches.lastError }).from(schema.reviewWatches).where(and(eq(schema.reviewWatches.projectId, project.id), isNotNull(schema.reviewWatches.lastError))),
+      dataDb.select({ error: schema.reviewWatches.lastError }).from(schema.reviewWatches).where(and(eq(schema.reviewWatches.projectId, project.id), ne(schema.reviewWatches.schedule, "manual"), isNotNull(schema.reviewWatches.lastError), gt(schema.reviewWatches.lastFailedAt, since))),
     ]);
     const people = (dueLeads?.n ?? 0) + (dueCreators?.n ?? 0);
     const failures = [...failedRuns.filter((run) => run.status === "failed"), ...failedReviews];
@@ -109,12 +109,12 @@ export async function composeSummary(userId: string, zone: string, since: Date, 
 export async function sendSummary(userId: string, { force = false, now = new Date() } = {}): Promise<"sent" | "nothing_new" | "off"> {
   const [row] = await db
     .select({ email: schema.user.email, verified: schema.user.emailVerified, settings: schema.userSettings })
-    .from(schema.userSettings)
-    .innerJoin(schema.user, eq(schema.user.id, schema.userSettings.userId))
-    .where(eq(schema.userSettings.userId, userId))
+    .from(schema.user)
+    .leftJoin(schema.userSettings, eq(schema.userSettings.userId, schema.user.id))
+    .where(eq(schema.user.id, userId))
     .limit(1);
-  if (!row?.verified || !canSendMail() || (row.settings.summary === "off" && !force)) return "off";
-  const { summary, summaryZone, summarySentAt } = row.settings;
+  if (!row?.verified || !canSendMail() || ((row.settings?.summary ?? "off") === "off" && !force)) return "off";
+  const { summary = "off", summaryZone = "UTC", summarySentAt = null } = row.settings ?? {};
   const period = new Date(now.getTime() - (summary === "daily" ? 1 : 7) * 86_400_000);
   // After a pause, or a first one asked for by hand, a period's worth is enough.
   const since = summarySentAt && !force ? summarySentAt : period;

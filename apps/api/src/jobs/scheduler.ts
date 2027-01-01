@@ -4,7 +4,7 @@ import { nextRunAfter } from "../lib/pool";
 import { AppError, isRunInProgress } from "../lib/errors";
 import { cleanupOAuth } from "../services/oauth";
 import { failMonitorRun, startMonitorRun } from "../services/monitors";
-import { claimCheck, failCheck } from "../services/reviews";
+import { claimCheck, claimed, failCheck, releaseLostChecks } from "../services/reviews";
 import { claimDueSummaries } from "../services/summary";
 import { dispatch } from "./dispatch";
 import { defineJob, enqueue } from "./queue";
@@ -71,15 +71,15 @@ async function startDueReviewChecks(now: Date) {
     .orderBy(asc(schema.reviewWatches.nextRunAt))
     .limit(500);
   for (const { watch, userId } of due) {
-    const claimed = await dataDb
+    const due = await dataDb
       .update(schema.reviewWatches)
       .set({ nextRunAt: nextRunAfter(watch.schedule, watch.nextRunAt ?? now, now, watch.createdAt.getUTCDate()) })
       .where(and(eq(schema.reviewWatches.id, watch.id), lte(schema.reviewWatches.nextRunAt, now)))
       .returning({ id: schema.reviewWatches.id });
-    if (!claimed.length) continue;
+    if (!due.length) continue;
     try {
-      await claimCheck(watch.id);
-      await dispatch("reviews.check", { watchId: watch.id }, userId, (message) => failCheck(watch.id, message));
+      const check = await claimCheck(watch.id);
+      await dispatch("reviews.check", claimed(check), userId, (message) => failCheck(watch.id, message));
     } catch (error) {
       // One under way already reads the same reviews; only a queue outage is worth another try.
       if (!isRunInProgress(error) && retrySoon(error)) await dataDb.update(schema.reviewWatches).set({ nextRunAt: new Date(now.getTime() + RETRY_MS) }).where(eq(schema.reviewWatches.id, watch.id));
@@ -105,6 +105,7 @@ defineJob("scheduler.daily", 1, async (_data, log) => {
 defineJob("maintenance.cleanup", 1, async () => {
   await dataDb.delete(schema.apiCache).where(lt(schema.apiCache.expiresAt, new Date()));
   await cleanupOAuth();
+  await releaseLostChecks();
   const abandoned = { status: "failed" as const, error: "Interrupted before it finished", finishedAt: new Date() };
   for (const table of [schema.monitorRuns, schema.leadSearches, schema.leadChecks] as const) {
     await dataDb

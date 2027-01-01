@@ -7,7 +7,7 @@ export type JobMap = {
   "leads.run": { searchId: string };
   "leads.check": { runId: string };
   "monitor.run": { runId: string };
-  "reviews.check": { watchId: string };
+  "reviews.check": { watchId: string; claim: string };
   "summary.send": { userId: string };
   "scheduler.tick": Record<string, never>;
   "scheduler.daily": Record<string, never>;

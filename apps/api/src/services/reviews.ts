@@ -1,6 +1,6 @@
 import { REVIEW_SCHEDULES, REVIEW_WATCH_KINDS, RUNS_PER_MONTH, SCORING_MODEL } from "@openreach/shared";
 import { estimateCost, isYepApiError, type MapsReview, type YepApi } from "@openreach/yepapi";
-import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { sha256 } from "../lib/crypto";
@@ -15,6 +15,8 @@ type Project = typeof schema.projects.$inferSelect;
 
 /** The newest reviews read each time: as many as the lowest price covers. */
 const DEPTH = 50;
+/** Google can hold a review back for days before it shows. */
+const PUBLISH_DELAY_MS = 7 * 86_400_000;
 /** After this long a check counts as lost to a crash and another may start. */
 const ABANDONED = sql`now() - interval '30 minutes'`;
 
@@ -79,8 +81,23 @@ export async function claimCheck(watchId: string): Promise<ReviewWatch> {
   return row;
 }
 
-export async function failCheck(watchId: string, message: string) {
-  await dataDb.update(schema.reviewWatches).set({ checkingSince: null, lastError: message }).where(eq(schema.reviewWatches.id, watchId));
+/** What the queued job carries: only the check that made this claim may run under it. */
+export const claimed = (watch: ReviewWatch) => ({ watchId: watch.id, claim: (watch.checkingSince as Date).toISOString() });
+
+/** `claim`: only while that claim still holds, so a check that came too late cannot end a newer one. */
+export async function failCheck(watchId: string, message: string, claim?: Date) {
+  await dataDb
+    .update(schema.reviewWatches)
+    .set({ checkingSince: null, lastError: message, lastFailedAt: new Date() })
+    .where(and(eq(schema.reviewWatches.id, watchId), claim && eq(schema.reviewWatches.checkingSince, claim)));
+}
+
+/** Lets go of checks whose worker died, and says so. Nothing is bought again by itself: the lost call may have been billed. */
+export async function releaseLostChecks() {
+  await dataDb
+    .update(schema.reviewWatches)
+    .set({ checkingSince: null, lastError: "Interrupted before it finished. Check again, or wait for the next one.", lastFailedAt: new Date() })
+    .where(lt(schema.reviewWatches.checkingSince, ABANDONED));
 }
 
 /** "2026-01-31 08:00:00 +00:00" and ISO times; null for anything else. */
@@ -95,21 +112,31 @@ const https = (url: string | undefined) => (url && /^https:\/\//i.test(url) ? ur
 
 /**
  * Reads a watched business's newest reviews and keeps the ones not seen before. The first check
- * brings in what was already there as read: only what comes after it is news.
+ * brings in what was already there as read: only what comes after it is news. `claim` is the one the
+ * job was queued with; taking it here, in one step, means two jobs never pay for the same check.
  */
-export async function checkReviews(watchId: string) {
+export async function checkReviews(watchId: string, claim: string) {
+  const mine = new Date();
+  const [taken] = await dataDb
+    .update(schema.reviewWatches)
+    .set({ checkingSince: mine })
+    .where(and(eq(schema.reviewWatches.id, watchId), eq(schema.reviewWatches.checkingSince, new Date(claim))))
+    .returning({ id: schema.reviewWatches.id });
+  if (!taken) return;
   const [row] = await dataDb
     .select({ watch: schema.reviewWatches, project: schema.projects })
     .from(schema.reviewWatches)
     .innerJoin(schema.projects, eq(schema.projects.id, schema.reviewWatches.projectId))
-    .where(and(eq(schema.reviewWatches.id, watchId), isNotNull(schema.reviewWatches.checkingSince)))
+    .where(eq(schema.reviewWatches.id, watchId))
     .limit(1);
   if (!row) return;
   const { watch, project } = row;
   try {
     const yep = await getYep({ userId: project.userId, projectId: project.id, feature: "reviews" });
     const { data } = await yep.maps.reviews({ place_id: watch.placeId, sort_by: "newest", depth: DEPTH, language: project.language }, { timeoutMs: 120_000 });
-    const first = watch.lastCheckedAt == null;
+    // When an old review is taken down, an older one moves into the newest 50: unseen, but not news.
+    const newsAfter = watch.lastCheckedAt && watch.lastCheckedAt.getTime() - PUBLISH_DELAY_MS;
+    const isNews = (at: Date | null) => newsAfter != null && (at == null || at.getTime() > newsAfter);
     const found = new Map(data.reviews.map((review) => [idOf(review), review]));
     const values = [...found].map(([reviewId, review]) => ({
       ...storable({ author: review.author?.slice(0, 200) ?? null, text: (review.text ?? review.originalText ?? "").slice(0, 5000), ownerAnswer: review.ownerAnswer?.slice(0, 5000) ?? null }),
@@ -119,7 +146,7 @@ export async function checkReviews(watchId: string) {
       rating: review.rating ?? null,
       url: https(review.reviewUrl),
       publishedAt: reviewTime(review.timestamp),
-      status: first ? ("read" as const) : ("new" as const),
+      status: isNews(reviewTime(review.timestamp)) ? ("new" as const) : ("read" as const),
     }));
     if (values.length) {
       await dataDb
@@ -134,9 +161,9 @@ export async function checkReviews(watchId: string) {
     await dataDb
       .update(schema.reviewWatches)
       .set({ checkingSince: null, lastCheckedAt: new Date(), lastError: null, rating: data.rating ?? watch.rating, totalReviews: data.totalReviews ?? watch.totalReviews })
-      .where(eq(schema.reviewWatches.id, watchId));
+      .where(and(eq(schema.reviewWatches.id, watchId), eq(schema.reviewWatches.checkingSince, mine)));
   } catch (error) {
-    await failCheck(watchId, errorMessage(error));
+    await failCheck(watchId, errorMessage(error), mine);
   }
 }
 

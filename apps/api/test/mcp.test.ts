@@ -133,7 +133,7 @@ describe("MCP server", () => {
     const { call } = await agent();
     expect((await call("watch_reviews", { place_id: "mine", name: "My Shop", dry_run: true })).json).toMatchObject({ dryRun: true, estimate: { run: { max: 0.01 } } });
     const watch = (await call("watch_reviews", { place_id: "mine", name: "My Shop", max_cost_usd: 0.05 })).json;
-    await checkReviews(watch.id);
+    await checkReviews(watch.id, (harness.enqueued.findLast((job) => job.name === "reviews.check")!.data as { claim: string }).claim);
     expect((await call("list_review_watches")).json[0]).toMatchObject({ name: "My Shop", kind: "own", checking: false, kept: 20 });
     const { reviews } = (await call("list_reviews", { status: "unanswered", max_rating: 3, limit: 5 })).json;
     expect((await call("draft_review_reply", { review_id: reviews[0].id, max_cost_usd: 0.05 })).json).toMatchObject({ costUsd: 0.01, draft: expect.stringContaining("Thank you") });

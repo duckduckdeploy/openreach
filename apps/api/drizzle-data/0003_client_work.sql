@@ -49,6 +49,7 @@ CREATE TABLE "review_watches" (
 	"checking_since" timestamp with time zone,
 	"last_checked_at" timestamp with time zone,
 	"last_error" text,
+	"last_failed_at" timestamp with time zone,
 	"next_run_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );

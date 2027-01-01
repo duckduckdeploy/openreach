@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { env } from "../env";
+import { AppError } from "./errors";
 
 /** Whether this install can send email (SMTP_URL). Without it, password reset links come from the command line. */
 export const canSendMail = () => Boolean(env.SMTP_URL);
@@ -18,7 +19,8 @@ function withinLimits(to: string, summary: boolean): boolean {
   if (windows.hour !== hour) toAddress.clear();
   if (windows.day !== day) today = 0;
   Object.assign(windows, { hour, day });
-  const address = to.toLowerCase();
+  // Counted apart, so trying out the summary never holds back a password reset.
+  const address = `${summary ? "summary " : ""}${to.toLowerCase()}`;
   const sent = toAddress.get(address) ?? 0;
   if (sent >= PER_ADDRESS_AN_HOUR || today >= (summary ? SUMMARIES_UNTIL : ALL_A_DAY)) return false;
   toAddress.set(address, sent + 1);
@@ -28,7 +30,7 @@ function withinLimits(to: string, summary: boolean): boolean {
 
 export async function sendMail({ summary = false, ...message }: { to: string; subject: string; text: string; summary?: boolean }) {
   if (!env.SMTP_URL) throw new Error("SMTP_URL is not set");
-  if (!withinLimits(message.to, summary)) throw new Error("too many emails for now");
+  if (!withinLimits(message.to, summary)) throw new AppError(429, "too_many_emails", "Too many emails for now. Try again in an hour.");
   const transport = nodemailer.createTransport(env.SMTP_URL);
   try {
     await transport.sendMail({ from: env.MAIL_FROM, ...message });

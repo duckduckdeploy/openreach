@@ -411,6 +411,7 @@ export const reviewWatches = pgTable(
     checkingSince: timestamp("checking_since", { withTimezone: true }),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
     lastError: text("last_error"),
+    lastFailedAt: timestamp("last_failed_at", { withTimezone: true }),
     nextRunAt: timestamp("next_run_at", { withTimezone: true }),
     createdAt: createdAt(),
   },

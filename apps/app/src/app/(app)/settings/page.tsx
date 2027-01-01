@@ -185,6 +185,8 @@ function SummaryCard({ settings, email }: { settings: Me["settings"]; email: str
               <p className="text-[13px] text-muted" role="status">
                 {send.data?.result === "sent"
                   ? `Sent to ${email}.`
+                  : send.data?.result === "off"
+                    ? "Confirm your email address first, then try again."
                   : send.data?.result === "nothing_new"
                     ? "Nothing is new in the last few days, so there is nothing to send."
                     : settings.summary !== "off" && settings.summaryNextAt
@@ -211,13 +213,13 @@ function ReportBrandCard() {
     <div id="report-brand" className="scroll-mt-6">
       <Card>
         <CardHeader title="Your brand on reports" description="Shown on every client report, also on those already shared." />
-        {brand.data ? <BrandForm key={String(brand.dataUpdatedAt)} brand={brand.data} onSaved={(saved) => queryClient.setQueryData(["report-brand"], saved)} /> : brand.isPending ? <Spinner /> : <ErrorNote error={brand.error} />}
+        {brand.data ? <BrandForm version={brand.dataUpdatedAt} brand={brand.data} onSaved={(saved) => queryClient.setQueryData(["report-brand"], saved)} /> : brand.isPending ? <Spinner /> : <ErrorNote error={brand.error} />}
       </Card>
     </div>
   );
 }
 
-function BrandForm({ brand, onSaved }: { brand: Brand; onSaved: (brand: Brand) => void }) {
+function BrandForm({ brand, version, onSaved }: { brand: Brand; version: number; onSaved: (brand: Brand) => void }) {
   const [name, setName] = useState(brand.name ?? "");
   const [credit, setCredit] = useState(brand.credit);
   const save = useMutation({ mutationFn: () => api<Brand>("/settings/report-brand", { method: "PUT", body: { name: name.trim() || null, credit } }), onSuccess: onSaved });
@@ -235,7 +237,7 @@ function BrandForm({ brand, onSaved }: { brand: Brand; onSaved: (brand: Brand) =
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        {brand.hasLogo && <img src={`/api/settings/report-brand/logo?v=${Date.now()}`} alt="Your logo" className="max-h-12 max-w-52 rounded-sm bg-white object-contain p-1" />}
+        {brand.hasLogo && <img src={`/api/settings/report-brand/logo?v=${version}`} alt="Your logo" className="max-h-12 max-w-52 rounded-sm bg-white object-contain p-1" />}
         <label className="text-[13px]">
           <span className="mb-1 block font-medium">Logo</span>
           <input
