@@ -15,6 +15,7 @@ import {
 } from "@openreach/shared";
 import { estimateCost, type GoogleSerpResult, isYepApiError, type YepApi } from "@openreach/yepapi";
 import { API_NAMES, apiAvailable, CommunityApiError, type CommunityHit, searchApi } from "./community";
+import { DIRECT_PAGE_USD, searchDirect } from "./direct-search";
 import { mapLimit } from "./pool";
 
 /**
@@ -32,7 +33,7 @@ export type SearchRequest = {
   excludes?: string[];
   competitors?: string[];
   sources: string[];
-  /** Google results per search: 10 or 20. */
+  /** Results per search: 10 or 20 from Google, one or two pages from a direct search. */
   depth?: number;
   /** Topic mode: phrasings per term ("best …", "looking for …"). */
   phrasings?: number;
@@ -40,6 +41,8 @@ export type SearchRequest = {
   since?: Date;
   /** Overrides `since` for some sources: a monitor's sources can be searched up to different times. */
   sinceBySource?: Record<string, Date>;
+  /** Where news is searched from. */
+  market?: { locationCode: number; language: string };
 };
 
 const sinceOf = (request: SearchRequest, sourceId: string) => request.sinceBySource?.[sourceId] ?? request.since;
@@ -48,16 +51,18 @@ const sinceOf = (request: SearchRequest, sourceId: string) => request.sinceBySou
  * `retries`: other forms of the same Google search, run in order only while HybridAPI's Google has
  * dropped the operator (results are not on the source); see `honoured`.
  */
-export type PlannedSearch = { source: Source; query: string; retries?: string[]; via: "api" | "serp"; term: string };
+export type PlannedSearch = { source: Source; query: string; retries?: string[]; via: "api" | "direct" | "serp"; term: string };
 
-/** `serpUsd` is the price when the first try of every search works; retries can add up to `serpUsdMax`. */
-export type SearchPlan = { searches: PlannedSearch[]; serpSearches: number; apiSearches: number; serpUsd: number; serpUsdMax: number };
+/** `usd` is the price when the first try of every search works; retries and second pages can add up to `usdMax`. */
+export type SearchPlan = { searches: PlannedSearch[]; serpSearches: number; directSearches: number; apiSearches: number; usd: number; usdMax: number };
 
 const serpUsdOf = (query: string, depth: number) => estimateCost("/v1/serp/google", { query, depth }).max ?? 0;
 const cents = (usd: number) => Math.round(usd * 100) / 100;
 /** Results scored per AI request. HybridAPI bills at least $0.01 a request. */
 export const AI_BATCH = 25;
 export const AI_MIN_USD = 0.01;
+
+const pagesFor = (depth: number) => Math.ceil(depth / 10);
 
 const negate = (word: string) => (/\s/.test(word) ? null : `-${word}`);
 
@@ -74,6 +79,8 @@ export function planSearches(request: SearchRequest): SearchPlan {
       for (const query of queries) {
         if (viaApi) {
           searches.push({ source, query, via: "api", term });
+        } else if (source.direct) {
+          searches.push({ source, query, via: "direct", term });
         } else {
           // site: first, for results from the source only. HybridAPI's Google drops operators on some
           // calls (whole page on the source, or none of it), so a dropped one is tried once more in
@@ -89,13 +96,15 @@ export function planSearches(request: SearchRequest): SearchPlan {
     }
   }
   const serp = searches.filter((s) => s.via === "serp");
+  const direct = searches.filter((s) => s.via === "direct").length;
   const priceOf = (queries: string[]) => cents(queries.reduce((sum, query) => sum + serpUsdOf(query, depth), 0));
   return {
     searches,
     serpSearches: serp.length,
-    apiSearches: searches.length - serp.length,
-    serpUsd: priceOf(serp.map((s) => s.query)),
-    serpUsdMax: priceOf(serp.flatMap((s) => [s.query, ...(s.retries ?? [])])),
+    directSearches: direct,
+    apiSearches: searches.length - serp.length - direct,
+    usd: cents(priceOf(serp.map((s) => s.query)) + direct * DIRECT_PAGE_USD),
+    usdMax: cents(priceOf(serp.flatMap((s) => [s.query, ...(s.retries ?? [])])) + direct * pagesFor(depth) * DIRECT_PAGE_USD),
   };
 }
 
@@ -194,7 +203,7 @@ export async function runSearches(
   const pending = new Map<string, number>();
   for (const { source } of plan.searches) pending.set(source.id, (pending.get(source.id) ?? 0) + 1);
   // Every first try is counted from the start, so a retry never takes the money of a search still to come.
-  let committed = plan.serpUsd;
+  let committed = plan.usd;
   const answeredSearch = (id: string) => {
     const left = (pending.get(id) ?? 1) - 1;
     pending.set(id, left);
@@ -207,6 +216,22 @@ export async function runSearches(
       if (search.via === "api" && search.source.api) {
         const hits = await searchApi(search.source.api, search.query, { since: sinceOf(request, search.source.id), limit: 30, userId: hooks.userId });
         raw.push(...hits.map((hit) => fromApi(search, hit)));
+      } else if (search.via === "direct" && search.source.direct) {
+        let cursor: string | undefined;
+        for (let page = 0; page < pagesFor(depth); page++) {
+          if (page > 0) {
+            if (hooks.maxCostUsd != null && committed + DIRECT_PAGE_USD > hooks.maxCostUsd + 1e-9) {
+              warnings.add("Some searches stopped after one page, to stay under the spending limit.");
+              break;
+            }
+            committed += DIRECT_PAGE_USD;
+          }
+          const res = await searchDirect(yep, search.source.direct, search.query, { mode: request.mode, since: sinceOf(request, search.source.id), excludes: request.excludes ?? [], market: request.market, cursor });
+          costUsd += res.costUsd;
+          raw.push(...res.hits.map((hit) => fromApi(search, hit)));
+          cursor = res.next;
+          if (!cursor) break;
+        }
       } else {
         // Results on the source are kept from every try; the next form runs after a dropped operator
         // or an upstream failure. The search fails only when every form failed.

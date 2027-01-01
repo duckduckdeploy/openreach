@@ -6,6 +6,13 @@ Notable changes to OpenReach. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
+- Reddit, X, YouTube, TikTok and Google News are searched directly through HybridAPI, $0.01 a page, instead of through Google at $0.03
+  or more. Results carry the author, the date and the number of replies. News sites are a new source.
+- Read a Reddit or X thread with its replies in OpenReach, and get a reply drafted that follows the subreddit's rules and says who you
+  are. You edit it and post it yourself.
+- "Can I post here?": a subreddit's members, activity and rules, with the ones about promotion marked.
+- The subreddit finder shows members and a description, and finds subreddits named for your topic.
+- Three MCP tools: `read_thread`, `check_subreddit` and `draft_reply`.
 - Lead checks: website speed on a phone, contact details, a screenshot, what reviews complain about and whether a business runs
   Google ads. Each lead gets plain reasons to contact it and a score from 0 to 100. The price is shown first, and parts checked
   in the last 30 days are not charged again.

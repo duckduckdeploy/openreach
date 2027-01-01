@@ -137,7 +137,8 @@ describe("paid lookups", () => {
     const sources = await api.ok("GET", "/sources");
     expect(sources.sources.find((s: { id: string }) => s.id === "hackernews")).toMatchObject({ via: "api" });
     // Without Reddit app credentials, Reddit goes through Google.
-    expect(sources.sources.find((s: { id: string }) => s.id === "reddit")).toMatchObject({ via: "google" });
+    expect(sources.sources.find((s: { id: string }) => s.id === "reddit")).toMatchObject({ via: "direct" });
+    expect(sources.sources.find((s: { id: string }) => s.id === "quora")).toMatchObject({ via: "google" });
     const fields = await api.ok("GET", "/filter-fields");
     expect(fields.leads.map((f: { key: string }) => f.key)).toContain("website");
     expect(fields.leadPresets.length).toBeGreaterThan(2);

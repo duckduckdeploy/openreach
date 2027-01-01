@@ -51,7 +51,7 @@ export const differences: WhyCard[] = [
   },
   {
     title: 'Honest by design',
-    body: 'No scraping around sites that block it, no automated posting, comments or DMs. OpenReach finds and organises; you reach out as yourself.',
+    body: 'No automated posting, comments or DMs. OpenReach finds and organises; you reach out as yourself.',
   },
 ];
 

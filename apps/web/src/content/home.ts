@@ -75,13 +75,13 @@ export const homeFaqs: Faq[] = [
   {
     question: 'Does it scrape sites or post for me?',
     answer: [
-      'Neither. Data comes from a licensed data provider and from official APIs, and OpenReach never works around a site that blocks automated visits. It never posts, comments or sends messages: you reach out yourself.',
+      'It has no scraper of its own: data comes from HybridAPI, a third-party data provider, and from the free official APIs of Hacker News, GitHub and Stack Exchange. It never posts, comments or sends messages: you reach out yourself.',
     ],
   },
   {
     question: 'Can my AI agent use it?',
     answer: [
-      'Yes. OpenReach has an MCP server with 53 tools and a Claude Code plugin with ready-made skills. Every paid tool shows its price first and takes a spending ceiling. See [Connect your agent](/docs/mcp).',
+      'Yes. OpenReach has an MCP server with 56 tools and a Claude Code plugin with ready-made skills. Every paid tool shows its price first and takes a spending ceiling. See [Connect your agent](/docs/mcp).',
     ],
   },
   {

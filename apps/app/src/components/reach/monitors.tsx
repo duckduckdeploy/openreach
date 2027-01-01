@@ -34,7 +34,7 @@ export type Monitor = {
   active: boolean;
   lastRunAt: string | null;
   nextRunAt: string | null;
-  estimate: MonitorEstimate & { searches: number; googleSearches: number; freeSearches: number };
+  estimate: MonitorEstimate & { searches: number; googleSearches: number; directSearches: number; freeSearches: number };
   mentions: { total: number; unread: number };
   lastRun: Run | null;
 };
@@ -342,7 +342,7 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
             {rows.length ? (
               <ul>
                 {rows.map((item) => (
-                  <MentionRow key={item.id} item={item} showIntent={kind === "topic"} actions={<StatusActions item={item} onStatus={(next) => setMentionStatus.mutate({ ids: [item.id], status: next })} />} />
+                  <MentionRow key={item.id} item={item} scopeId={project.id} showIntent={kind === "topic"} actions={<StatusActions item={item} onStatus={(next) => setMentionStatus.mutate({ ids: [item.id], status: next })} />} />
                 ))}
               </ul>
             ) : (

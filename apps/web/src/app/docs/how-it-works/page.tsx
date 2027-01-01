@@ -43,7 +43,8 @@ export default function HowItWorksPage() {
         rows={[
           ['YouTube, TikTok and Instagram creators', 'HybridAPI', 'Paid per call, from your key'],
           ['Businesses on Google Maps', 'Google’s official Places data, through HybridAPI', 'Paid per page of 20'],
-          ['Reddit, Quora, X, LinkedIn and most communities', 'Google search results restricted to each site, through HybridAPI', 'Paid per search'],
+          ['Reddit, X, YouTube and TikTok posts, Google News', 'HybridAPI’s own search of each platform', 'Paid per page'],
+          ['Quora, LinkedIn and most other communities', 'Google search results restricted to each site, through HybridAPI', 'Paid per search'],
           ['Hacker News', 'The official Algolia API', 'Free'],
           ['GitHub issues and discussions', 'The official GitHub search API', 'Free'],
           ['Stack Overflow', 'The official Stack Exchange API', 'Free'],
@@ -56,7 +57,10 @@ export default function HowItWorksPage() {
       />
       <Callout title="What OpenReach never does">
         <ul className="list-[square] space-y-1 pl-5">
-          <li>It never works around a site that blocks automated visits: no disguised browsers, no proxies to get past a refusal.</li>
+          <li>
+            It has no scraper of its own. Reddit, X, YouTube, TikTok, Instagram and Google data is bought from HybridAPI, a third-party provider; it does not
+            come from those platforms’ own APIs.
+          </li>
           <li>It never posts, comments, likes or sends messages for you. You reach out yourself.</li>
           <li>It only shows what people and businesses publish: a bio, a website, the phone number on a Maps listing.</li>
         </ul>

@@ -73,12 +73,13 @@ export function searchRequest(monitor: Searchable, now = new Date()): SearchRequ
 /** Price of one run and of a month on the schedule. AI scoring is token-priced, so it adds a minimum and no maximum. */
 export function estimateMonitor(monitor: Searchable & Pick<Monitor, "aiScoring" | "schedule">) {
   const plan = planSearches(searchRequest(monitor));
-  const run = { min: plan.serpUsd + (monitor.aiScoring ? AI_MIN_USD : 0), max: monitor.aiScoring ? null : plan.serpUsdMax };
+  const run = { min: plan.usd + (monitor.aiScoring ? AI_MIN_USD : 0), max: monitor.aiScoring ? null : plan.usdMax };
   const perMonth = RUNS_PER_MONTH[monitor.schedule];
   const round = (n: number) => Math.round(n * 100) / 100;
   return {
     searches: plan.searches.length,
     googleSearches: plan.serpSearches,
+    directSearches: plan.directSearches,
     freeSearches: plan.apiSearches,
     run: { min: round(run.min), max: run.max == null ? null : round(run.max) },
     month: { min: round(run.min * perMonth), max: run.max == null ? null : round(run.max * perMonth) },
@@ -169,7 +170,7 @@ export async function processMonitorRun(runId: string) {
   }
 
   const startedAt = new Date();
-  const request = searchRequest(monitor, startedAt);
+  const request = { ...searchRequest(monitor, startedAt), market: { locationCode: project.locationCode, language: project.language } };
   let cancelled = false;
   let lastCheck = 0;
   let costUsd = 0;

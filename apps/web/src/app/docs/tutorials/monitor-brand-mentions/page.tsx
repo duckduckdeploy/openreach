@@ -45,7 +45,7 @@ export default function MonitorMentionsPage() {
 
       <Callout tone="cost" title="What it costs">
         <p>
-          From $0.03 per community searched through Google, per brand term. Hacker News, GitHub and Stack Overflow are free. The monitor shows its price
+          Per brand term: $0.01 each for Reddit, X, YouTube, TikTok and news, from $0.03 for a community searched through Google. Hacker News, GitHub and Stack Overflow are free. The monitor shows its price
           per run and per month before you save it; the optional AI check adds from $0.01 per 25 new results.
         </p>
       </Callout>

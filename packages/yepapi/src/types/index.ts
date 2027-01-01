@@ -8,6 +8,7 @@ import type * as Ai from './ai';
 import type * as Maps from './maps';
 import type * as Scrape from './scrape';
 import type * as Social from './social';
+import type * as Com from './community';
 
 export type * from './common';
 export type * from './serp';
@@ -20,6 +21,7 @@ export type * from './ai';
 export type * from './maps';
 export type * from './scrape';
 export type * from './social';
+export type * from './community';
 export type * from './locations';
 
 /** Every endpoint the client covers, keyed by path. */
@@ -132,6 +134,21 @@ export interface EndpointMap {
   '/v1/instagram/user-similar': { params: Social.InstagramUserParams; data: Social.InstagramSimilarData };
   '/v1/instagram/hashtag': { params: Social.InstagramHashtagParams; data: Social.InstagramHashtagData };
 
+  '/v1/reddit/search': { params: Com.RedditSearchParams; data: Com.RedditPostsData };
+  '/v1/reddit/search-subreddits': { params: Com.SubredditSearchParams; data: Com.SubredditSearchData };
+  '/v1/reddit/subreddit': { params: Com.SubredditParams; data: Com.Subreddit };
+  '/v1/reddit/subreddit-posts': { params: Com.SubredditPostsParams; data: Com.RedditPostsData };
+  '/v1/reddit/subreddit-rules': { params: Com.SubredditParams; data: Com.SubredditRulesData };
+  '/v1/reddit/post': { params: Com.RedditUrlParams; data: Com.RedditPost };
+  '/v1/reddit/post-comments': { params: Com.RedditCommentsParams; data: Com.RedditCommentsData };
+
+  '/v1/twitter/search': { params: Com.XSearchParams; data: Com.XSearchData };
+  '/v1/twitter/user': { params: Com.XUserParams; data: Com.XUser };
+  '/v1/twitter/user-tweets': { params: Com.XUserTweetsParams; data: Com.TweetsData };
+  '/v1/twitter/tweet': { params: Com.TweetParams; data: Com.Tweet };
+  '/v1/twitter/tweet-replies': { params: Com.TweetRepliesParams; data: Com.TweetsData };
+
+  '/v1/serp/google-news': { params: Com.GoogleNewsParams; data: Com.GoogleNewsData };
 }
 
 export type YepEndpoint = keyof EndpointMap;

@@ -18,9 +18,10 @@ export const priceRows: PriceRow[] = [
   { action: 'Website check', unit: 'Phone speed, homepage and a screenshot of one business’s website', price: '$0.08', href: '/tools/lead-finder' },
   { action: 'Review check', unit: 'What one business’s latest 100 Google reviews complain about', price: '$0.01 – $0.02', href: '/tools/lead-finder' },
   { action: 'Message draft', unit: 'One email, direct message or call script, written by AI', price: 'from $0.01', href: '/tools/lead-finder' },
-  { action: 'Community search', unit: 'One community through Google, 10 results', price: 'from $0.03', href: '/tools/brand-monitoring' },
+  { action: 'Reddit, X, YouTube, TikTok or news search', unit: 'One page of results', price: '$0.01', href: '/tools/brand-monitoring' },
+  { action: 'Other community search', unit: 'One community through Google, 10 results', price: 'from $0.03', href: '/tools/brand-monitoring' },
   { action: 'Hacker News, GitHub, Stack Overflow', unit: 'Searched through their free official APIs', price: 'Free', href: '/tools/brand-monitoring' },
-  { action: 'Subreddit finder', unit: 'One topic in three phrasings, 20 results each', price: 'from $0.18', href: '/tools/subreddit-finder' },
+  { action: 'Subreddit finder', unit: 'One topic in three phrasings', price: 'from $0.04', href: '/tools/subreddit-finder' },
   { action: 'AI check', unit: 'Relevance, intent and sentiment of up to 25 results', price: 'from $0.01', href: '/tools/reddit-lead-generation' },
 ];
 
@@ -34,7 +35,7 @@ export interface CreditExample {
 export const creditExamples: CreditExample[] = [
   { amount: 'about 1,400', what: 'businesses from Google Maps', detail: '70 pages of 20, $0.07 each' },
   { amount: 'about 200', what: 'creators analysed', detail: 'profile and recent posts, $0.02 – $0.03' },
-  { amount: 'up to 8', what: 'brand mention checks', detail: '23 communities each, from $0.60' },
+  { amount: 'up to 9', what: 'brand mention checks', detail: '24 communities each, from $0.53' },
 ];
 
 export interface Faq {
