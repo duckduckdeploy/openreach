@@ -89,6 +89,8 @@ export const pricing: Readonly<Record<YepEndpoint, PriceRule>> = {
   '/v1/seo/onpage/instant': flat(0.03),
   '/v1/seo/onpage/content': flat(0.03),
   '/v1/seo/onpage/lighthouse': flat(0.05),
+  '/v1/seo/ai/chatgpt': flat(0.05),
+  '/v1/seo/ai/gemini': flat(0.05),
 
   '/v1/ai/chat': { kind: 'tokens', minUsd: 0.01 },
   '/v1/ai/models': { kind: 'free' },

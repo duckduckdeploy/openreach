@@ -127,6 +127,8 @@ export interface YepApi {
   };
   ai: {
     chat: Method<'/v1/ai/chat'>;
+    chatgpt: Method<'/v1/seo/ai/chatgpt'>;
+    gemini: Method<'/v1/seo/ai/gemini'>;
     /** Free. The docs call it keyless, but the live API rejects requests without the key. */
     models: (options?: CallOptions) => Promise<YepResult<EndpointData<'/v1/ai/models'>>>;
   };
@@ -334,6 +336,8 @@ export function createYepApi(options: YepApiOptions): YepApi {
     },
     ai: {
       chat: method('/v1/ai/chat'),
+      chatgpt: method('/v1/seo/ai/chatgpt'),
+      gemini: method('/v1/seo/ai/gemini'),
       models: (callOptions) => call('/v1/ai/models', undefined, callOptions),
     },
     account: {

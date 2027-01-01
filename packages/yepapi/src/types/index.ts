@@ -148,6 +148,8 @@ export interface EndpointMap {
   '/v1/twitter/tweet': { params: Com.TweetParams; data: Com.Tweet };
   '/v1/twitter/tweet-replies': { params: Com.TweetRepliesParams; data: Com.TweetsData };
 
+  '/v1/seo/ai/chatgpt': { params: Ai.AssistantParams; data: Ai.AssistantData };
+  '/v1/seo/ai/gemini': { params: Ai.AssistantParams; data: Ai.AssistantData };
   '/v1/serp/google-news': { params: Com.GoogleNewsParams; data: Com.GoogleNewsData };
 }
 

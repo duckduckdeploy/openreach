@@ -166,6 +166,13 @@ export function handle(path: string, body: any): unknown {
       return tweet(0, "Anyone know a good invoicing app for plumbers?", "joeplumber");
     case "/v1/twitter/tweet-replies":
       return { tweets: [tweet(1, "I like a paper notebook"), tweet(2, "Following")], cursor: null };
+    case "/v1/seo/ai/chatgpt":
+    case "/v1/seo/ai/gemini": {
+      const model = path.split("/").at(-1);
+      return { keyword: body.keyword, model, response: `For **${body.keyword}**:\n\n- [HubSpot](https://acme.example/hidden) is popular\n${model === "chatgpt" ? "- Acme is simpler\n" : ""}`, references: [{ title: "Best tools", url: "https://www.reviews.example/best", domain: "www.reviews.example", snippet: "" }, { title: "Bad", url: "javascript:alert(1)", domain: "x" }, ...(model === "chatgpt" ? [{ title: "Acme", url: "https://blog.acme.example/post", domain: "blog.acme.example" }] : [])] };
+    }
+    case "/v1/serp/google-ai-mode":
+      return { query: body.query, totalResults: 0, itemTypes: ["aiOverview"], results: [{ position: 1, type: "aiOverview", title: "", url: "", description: "", domain: "", data: { markdown: "It depends on your needs.", references: [{ title: "Guide", url: "https://www.reviews.example/guide", domain: "www.reviews.example" }] } }] };
     case "/v1/serp/google-news":
       return { query: body.query, totalResults: 2, results: [{ position: 1, type: "newsSearch", title: `${withoutOperators(String(body.query))} raises prices`, url: "https://www.daily.example/story", description: "", domain: "www.daily.example" }, { position: 2, type: "newsSearch", title: "Unconnected story", url: "https://www.other.example/x", description: "", domain: "www.other.example" }] };
     case "/v1/serp/google":

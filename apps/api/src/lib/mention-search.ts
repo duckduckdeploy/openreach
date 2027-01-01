@@ -134,7 +134,7 @@ function communityOf(source: Source, result: GoogleSerpResult): string | null {
   return after?.trim() || name;
 }
 
-const contains = (haystack: string, needle: string) => haystack.toLowerCase().includes(needle.toLowerCase());
+export const contains = (haystack: string, needle: string) => haystack.toLowerCase().includes(needle.toLowerCase());
 
 type Raw = Omit<Mention, "intent" | "sentiment" | "signals">;
 

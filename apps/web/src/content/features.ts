@@ -1,4 +1,4 @@
-import { AtSign, Bot, BotMessageSquare, Camera, Clapperboard, FileText, MapPinned, MessagesSquare, Music2, Star, UsersRound, type LucideIcon } from 'lucide-react';
+import { AtSign, Bot, BotMessageSquare, Camera, Clapperboard, FileText, MapPinned, MessagesSquare, Music2, Star, UsersRound, type LucideIcon, Sparkles } from 'lucide-react';
 import type { Brand } from '@/components/brand-icon';
 import type { Faq } from './pricing';
 
@@ -192,6 +192,33 @@ export const features: Feature[] = [
     ],
   },
   {
+    slug: 'ai-answers',
+    name: 'AI answers',
+    seoTitle: 'AI Visibility Check: ChatGPT, Gemini, AI Mode',
+    h1: 'AI visibility check',
+    headline: 'See if the assistants recommend you.',
+    summary: 'Ask ChatGPT, Gemini and Google AI Mode what a buyer would ask, and see who they name and which pages they cite.',
+    description: 'Open-source AI visibility check: see whether ChatGPT, Gemini and Google AI Mode name your brand or a competitor, and which pages their answers cite.',
+    whatTitle: 'How the AI visibility check works',
+    icon: Sparkles,
+    worksWith: ['chatgpt'],
+    what: [
+      'Type up to three questions a buyer would ask, such as “best invoicing app for plumbers”. OpenReach puts each one to ChatGPT, Gemini and Google AI Mode in your project’s country and language, and shows whether the answer names you, which competitors it names, and in what order.',
+      'You also get the pages the answers cite. Those are the reviews, lists and forum threads the assistants read, so they are a sensible place to start if you want to be mentioned. Answers change from one time to the next: treat a check as a sample, not a ranking.',
+    ],
+    capabilities: [
+      { title: 'You and your competitors', body: 'How many answers name each, and who comes first.' },
+      { title: 'Cited pages', body: 'The sites the assistants read, by how many answers cite them.' },
+      { title: 'The full answers', body: 'Read what a buyer would read, with its sources.' },
+      { title: 'For your agent', body: 'The same check as the MCP tool `ai_answers`.' },
+    ],
+    costs: [
+      { action: 'ChatGPT or Gemini', unit: 'One question', price: '$0.05' },
+      { action: 'Google AI Mode', unit: 'One question', price: '$0.01' },
+    ],
+    costNote: 'One question to all three is $0.11.',
+  },
+  {
     slug: 'google-review-monitoring',
     name: 'Google reviews',
     seoTitle: 'Google Review Monitoring and Reply Drafts',
@@ -261,7 +288,7 @@ export const features: Feature[] = [
       'Each platform has its own page with example prompts and the tools it uses: the [Reddit MCP server](/features/reddit-mcp), [YouTube MCP server](/features/youtube-mcp), [Instagram MCP server](/features/instagram-mcp) and [TikTok MCP server](/features/tiktok-mcp).',
     ],
     capabilities: [
-      { title: '56 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
+      { title: '57 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
       { title: 'Spending controls', body: 'dry_run and max_cost_usd on every paid tool, plus your monthly limit.' },
       { title: 'OAuth or API keys', body: 'Sign in from ChatGPT or Claude, or use an API key from Settings.' },
       { title: 'Skills', body: 'A Claude Code plugin with five marketing workflows.' },

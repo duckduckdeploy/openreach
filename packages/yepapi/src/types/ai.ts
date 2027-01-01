@@ -75,3 +75,20 @@ export interface AiModel {
 }
 
 export type AiModelsData = unknown;
+
+/** What ChatGPT or Gemini answers a visitor, with the pages it cites. */
+export interface AssistantParams {
+  keyword: string;
+  /** Two-letter country code. Default `us`. */
+  location?: string;
+  language?: string;
+  /** Skip the answer kept for an hour. */
+  fresh?: boolean;
+}
+export interface AssistantData {
+  keyword?: string;
+  model?: string;
+  /** Markdown. */
+  response?: string;
+  references?: { title?: string | null; url?: string | null; domain?: string | null; snippet?: string | null }[];
+}

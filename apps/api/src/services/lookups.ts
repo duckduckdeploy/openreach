@@ -6,7 +6,9 @@ import { EMAIL_USD, emailMethod, findLeadEmails, MAPS_PAGE_USD, searchPlaces } f
 import { affordableForAi, AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, type SearchRequest } from "../lib/mention-search";
 import { mapLimit } from "../lib/pool";
 import { checkSubreddit, draftThreadReply, readRules, readThread, type ReplyFor, RULES_USD, SUBREDDIT_USD, THREAD_USD, threadOf, requireThread } from "../lib/threads";
+import { askEngines, ENGINE_IDS, ENGINES } from "../lib/ai-answers";
 import { plain } from "../lib/community";
+import { AppError } from "../lib/errors";
 import { errorMessage, isFatalForRun } from "../lib/yep";
 
 /**
@@ -428,6 +430,31 @@ export const lookups: Lookup[] = [
       }
       const draft = await draftThreadReply(yep, thread, rules, p, i.instructions);
       return { data: { url: i.url, reply: draft.reply, promotionRules: rules.filter((rule) => rule.aboutPromotion), locked: thread.locked, warnings }, costUsd: round(costUsd + draft.costUsd) };
+    },
+  }),
+  define({
+    name: "ai_answers",
+    title: "What AI assistants answer",
+    description:
+      "Asks ChatGPT, Gemini and Google's AI Mode what a buyer would ask, and reports whether each answer names the user's brand or its competitors, in which order, and which pages it cites. Ask without naming the brand (\"best invoicing app for plumbers\"), or every answer will name it. Answers vary from one time to the next, so read the result as a sample. The cited pages are where being listed or mentioned would help.",
+    feature: "ai-answers",
+    ttl: DAY,
+    input: z.object({
+      questions: z.array(z.string().trim().min(3).max(300)).min(1).max(3).describe("What a buyer would ask, without the brand's name"),
+      engines: z.array(z.enum(ENGINE_IDS)).min(1).max(ENGINE_IDS.length).default([...ENGINE_IDS]).transform((ids) => [...new Set(ids)]),
+      brand: z.array(z.string().trim().min(2).max(80)).max(5).default([]).describe("Names the brand goes by. Default: the project's name"),
+      competitors: z.array(z.string().trim().min(2).max(80)).max(8).default([]),
+    }),
+    estimate: (i) => {
+      const price = i.engines.reduce((sum, engine) => sum + ENGINES[engine].usd, 0);
+      return flat(round(i.questions.length * price), `${i.questions.length} question${i.questions.length === 1 ? "" : "s"} × (${i.engines.map((engine) => `${ENGINES[engine].name} $${ENGINES[engine].usd.toFixed(2)}`).join(" + ")})`);
+    },
+    run: async (yep, i, p) => {
+      const names = i.brand.length ? i.brand : p.name ? [p.name] : [];
+      if (!names.length) throw new AppError(400, "bad_request", "Say what your brand is called, in brand.");
+      const own = new Set(names.map((name) => name.toLowerCase()));
+      const { costUsd, ...data } = await askEngines(yep, [...new Set(i.questions)], i.engines, { names, domain: p.domain ? p.domain.replace(/^www\./, "").toLowerCase() : null }, [...new Set(i.competitors)].filter((name) => !own.has(name.toLowerCase())), p);
+      return { data, costUsd: round(costUsd), partial: data.warnings.length > 0 };
     },
   }),
 ];

@@ -352,3 +352,35 @@ describe("lead searches", () => {
     expect((await api.ok("GET", `/projects/${project.id}/leads?q=Site Co`)).leads[0].emails).toEqual(expect.arrayContaining(["hello@siteco.example"]));
   });
 });
+
+describe("AI answers", () => {
+  const ask = { questions: ["best crm for plumbers"], competitors: ["HubSpot", "Pipedrive"] };
+
+  it("says who each assistant names, in order, and what it cites", async () => {
+    const { api, project } = await readyUser({ name: "Acme", domain: "acme.example" });
+    const path = `/projects/${project.id}/lookups/ai_answers`;
+    expect((await api.ok("POST", `${path}?dryRun=1`, ask)).estimate).toMatchObject({ min: 0.11, max: 0.11 });
+    const res = await api.ok("POST", path, ask);
+    expect(res.costUsd).toBe(0.11);
+    const [chatgpt, gemini, google] = res.data.answers;
+    expect(chatgpt).toMatchObject({ engine: "chatgpt", names: ["HubSpot", "Acme"], namesYou: true, citesYou: true });
+    // The address behind a link is not a mention, and only web pages count as sources.
+    expect(gemini).toMatchObject({ engine: "gemini", names: ["HubSpot"], namesYou: false, citesYou: false, cited: [{ domain: "reviews.example" }] });
+    expect(gemini.text).not.toContain("acme.example");
+    expect(google).toMatchObject({ engine: "google", names: [], text: "It depends on your needs." });
+    expect(res.data.named).toEqual([{ name: "HubSpot", you: false, answers: 2, first: 2 }, { name: "Acme", you: true, answers: 1, first: 0 }, { name: "Pipedrive", you: false, answers: 0, first: 0 }]);
+    expect(res.data.sites[0]).toMatchObject({ domain: "reviews.example", answers: 3 });
+  });
+
+  it("keeps the answers that came when one assistant fails, and fails when none did", async () => {
+    const { api, project } = await readyUser({ name: "Acme" });
+    const path = `/projects/${project.id}/lookups/ai_answers`;
+    harness.fake.failures.set("/v1/seo/ai/chatgpt", [{ status: 503, code: "UPSTREAM_ERROR" }]);
+    const res = await api.ok("POST", path, ask);
+    expect(res.costUsd).toBe(0.06);
+    expect(res.data.answers).toHaveLength(2);
+    expect(res.data.warnings).toEqual([expect.stringMatching(/^ChatGPT did not answer/)]);
+    harness.fake.failures.set("/v1/seo/ai/chatgpt", [{ status: 402, code: "INSUFFICIENT_BALANCE" }]);
+    expect((await api.post(path, { ...ask, engines: ["chatgpt"] })).body.error?.code).toBe("yepapi_no_credits");
+  });
+});

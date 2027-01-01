@@ -81,7 +81,7 @@ export const homeFaqs: Faq[] = [
   {
     question: 'Can my AI agent use it?',
     answer: [
-      'Yes. OpenReach has an MCP server with 56 tools and a Claude Code plugin with ready-made skills. Every paid tool shows its price first and takes a spending ceiling. See [Connect your agent](/docs/mcp).',
+      'Yes. OpenReach has an MCP server with 57 tools and a Claude Code plugin with ready-made skills. Every paid tool shows its price first and takes a spending ceiling. See [Connect your agent](/docs/mcp).',
     ],
   },
   {
