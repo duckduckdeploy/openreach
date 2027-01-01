@@ -108,10 +108,10 @@ export function intentOf(item: { title: string; snippet: string; comments?: numb
  */
 export function parseResultMeta(text: string | null | undefined, now = Date.now()): { comments: number | null; publishedAt: string | null } {
   if (!text) return { comments: null, publishedAt: null };
-  const replies = text.match(/(\d[\d,.]*)\+?\s*(K\+?)?\s*(comments?|answers?|replies|posts?|reactions?)/i);
+  const replies = text.match(/(?<!\d)(\d[\d,.]{0,14})\+?\s*(?:(K\+?)\s*)?(comments?|answers?|replies|posts?|reactions?)/i);
   let comments: number | null = null;
   if (replies?.[1]) comments = Math.round(Number(replies[1].replace(/,/g, "")) * (replies[2] ? 1000 : 1));
-  const ago = text.match(/(\d+)\s*(minute|hour|day|week|month|year)s?\s+ago/i);
+  const ago = text.match(/(?<!\d)(\d{1,9})\s*(minute|hour|day|week|month|year)s?\s+ago/i);
   let publishedAt: string | null = null;
   if (ago?.[1] && ago[2]) {
     const ms = { minute: 6e4, hour: 3.6e6, day: 8.64e7, week: 6.048e8, month: 2.63e9, year: 3.156e10 }[ago[2].toLowerCase() as "day"] ?? 0;

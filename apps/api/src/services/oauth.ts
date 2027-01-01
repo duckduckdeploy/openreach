@@ -17,6 +17,7 @@
  *   in Settings at any time
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { trimEndOf } from "@openreach/shared";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import { env } from "../env";
@@ -28,7 +29,7 @@ const REFRESH_TTL_S = 60 * 24 * 3600;
 const CODE_TTL_MS = 10 * 60_000;
 const REQUEST_TTL_MS = 10 * 60_000;
 
-const base = (url: string) => url.replace(/\/+$/, "");
+const base = (url: string) => trimEndOf(url, "/");
 export const issuer = () => base(env.API_URL);
 export const resourceUrl = () => `${base(env.API_URL)}/mcp`;
 

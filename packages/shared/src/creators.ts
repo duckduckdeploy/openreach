@@ -88,9 +88,16 @@ export function extractEmails(...texts: (string | null | undefined)[]): string[]
 
 const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"')]+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|me|ee|tv|gg|app|link|bio|page)\/[^\s<>"')]*/gi;
 
+/** Cuts trailing characters off without a regular expression, which is slow on long runs of them. */
+export function trimEndOf(text: string, chars: string): string {
+  let end = text.length;
+  while (end > 0 && chars.includes(text.charAt(end - 1))) end--;
+  return text.slice(0, end);
+}
+
 export function extractLinks(...texts: (string | null | undefined)[]): string[] {
   const found = new Set<string>();
-  for (const text of texts) for (const link of text?.match(URL_IN_TEXT) ?? []) found.add(link.replace(/[.,;:!?]+$/, ""));
+  for (const text of texts) for (const link of text?.match(URL_IN_TEXT) ?? []) found.add(trimEndOf(link, ".,;:!?"));
   return [...found];
 }
 
@@ -135,7 +142,7 @@ export function postStats(posts: CreatorPost[], followers: number | null, platfo
 
 /** "2 weeks ago", "5 months ago" → an approximate ISO date, for YouTube listings that give no date. */
 export function relativeToDate(text: string | null | undefined, now = Date.now()): string | null {
-  const match = text?.match(/(\d+)\s*(second|minute|hour|day|week|month|year)s?\s+ago/i);
+  const match = text?.match(/(?<!\d)(\d{1,9})\s*(second|minute|hour|day|week|month|year)s?\s+ago/i);
   if (!match?.[1] || !match[2]) return null;
   const unit = match[2].toLowerCase();
   const ms = { second: 1e3, minute: 6e4, hour: 3.6e6, day: 8.64e7, week: 6.048e8, month: 2.63e9, year: 3.156e10 }[unit] ?? 0;

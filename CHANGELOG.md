@@ -21,3 +21,4 @@ Notable changes to OpenReach. The format follows [Keep a Changelog](https://keep
 - `docker compose up --build` failed because Node 26 images no longer include corepack.
 - Findings of a security audit, and packages with known vulnerabilities.
 - Share images are drawn only for the site's own page titles.
+- Very long junk text no longer slows down sign-in for connected apps or reading search results and profiles.
