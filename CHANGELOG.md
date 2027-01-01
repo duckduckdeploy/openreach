@@ -14,6 +14,8 @@ Notable changes to OpenReach. The format follows [Keep a Changelog](https://keep
 - Five MCP tools: `check_leads`, `get_lead_check`, `draft_messages`, `list_follow_ups` and `log_contact`.
 - Start from your website: OpenReach reads the homepage, fills in a new project and suggests three first searches, each with its
   price. Also as the MCP tool `describe_website`.
+- People: invite a colleague to work in one project, or a client to look at it. Searches run on the owner's HybridAPI key and limits,
+  and the owner can change or end access at any time.
 - Connections, per project: news in a Slack channel, a live CSV link for Google Sheets or Excel, leads to HubSpot as companies, and
   signed webhooks for Zapier, Make, n8n or your own code. Also the MCP tool `export_to_hubspot`.
 - Client reports: a month's results, compared with the time before, as a private link or a PDF with your name and logo. Reports

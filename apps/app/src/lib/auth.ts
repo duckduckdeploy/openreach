@@ -14,9 +14,12 @@ const afterConfirming = (next: string | null) => `/sign-in?confirmed=1${next ? `
 export const signIn = (email: string, password: string, next: string | null) =>
   api("/auth/sign-in/email", { method: "POST", body: { email, password, callbackURL: afterConfirming(next) } });
 
+/** The invitation someone is signing up for, which also lets them in where new accounts are turned off. */
+export const inviteIn = (next: string | null) => /^\/invite\/([\w-]{43})$/.exec(next ?? "")?.[1];
+
 /** `token` is null when the address has to be confirmed by email first. */
 export const signUp = (name: string, email: string, password: string, next: string | null) =>
-  api<{ token: string | null }>("/auth/sign-up/email", { method: "POST", body: { name, email, password, callbackURL: afterConfirming(next) } });
+  api<{ token: string | null }>("/auth/sign-up/email", { method: "POST", body: { name, email, password, callbackURL: afterConfirming(next) }, headers: inviteIn(next) ? { "x-openreach-invite": inviteIn(next)! } : undefined });
 
 /** What this install offers on the sign-in pages. */
 export type SignInOptions = { signUp: boolean; resetByEmail: boolean };

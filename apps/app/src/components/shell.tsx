@@ -7,7 +7,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { signOut } from "@/lib/auth";
-import { useMe, useProject } from "@/lib/hooks";
+import { useMe, useProject, useProjects } from "@/lib/hooks";
 import { BalanceAlert, BalanceChip, BalancePanel } from "./balance";
 import { Logo } from "./logo";
 import { TOOLS } from "./research/tool-catalog";
@@ -56,7 +56,7 @@ function ProjectNav({ projectId, pathname }: { projectId: string; pathname: stri
         <p className="truncate font-mono text-xs text-muted">{project.data?.domain ?? "no domain"}</p>
       </div>
       <nav className="space-y-0.5" aria-label="Project">
-        {projectNav.map((item) => {
+        {projectNav.filter((item) => item.href !== "/connections" || project.data?.role === "owner").map((item) => {
           const href = `${base}${item.href}`;
           const active = item.href === "" ? pathname === base : pathname.startsWith(href);
           return <NavLink key={item.href} href={href} label={item.label} icon={item.icon} active={active} />;
@@ -73,6 +73,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const params = useParams<{ projectId?: string }>();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const projects = useProjects();
+  const role = projects.data?.find((project) => project.id === params.projectId)?.role;
+  const shared = role !== undefined && role !== "owner";
 
   const unauthenticated = me.error instanceof ApiError && me.error.status === 401;
   useEffect(() => {
@@ -108,7 +111,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     router.replace("/sign-in");
   }
 
-  const needsKey = !me.data.settings.hasYepapiKey;
+  // A project someone else shares runs on its owner's key.
+  const needsKey = !me.data.settings.hasYepapiKey && !shared;
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
@@ -177,7 +181,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         )}
-        {!needsKey && <BalanceAlert />}
+        {!needsKey && !shared && <BalanceAlert />}
         {/* Research views use the full width, so wide tables and four-card rows fit without scrolling. */}
         <div className={cx("mx-auto px-4 py-6 lg:px-8 lg:py-8", pathname.startsWith("/tools/") || pathname.startsWith("/p/") ? "max-w-none" : "max-w-6xl")}>{children}</div>
       </main>

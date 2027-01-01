@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
 import { ExportButton, MoreRows } from "@/components/research/lookup-ui";
-import { Button, Card, CardHeader, EmptyState, ErrorNote, Input, Select, Spinner } from "@/components/ui";
+import { Button, Card, CardHeader, EmptyState, ErrorNote, Input, Select, Spinner, useCanEdit } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
 import { fetchAll, inChunks } from "@/lib/pages";
@@ -55,7 +55,8 @@ function useSavedList<T, R extends Row<T> = Row<T>>(project: Project, kind: "cre
 function BulkBar({ count, onStatus, onNext, onTag, onDelete, pending, children }: { count: number; onStatus: (status: PipelineStatus) => void; onNext: (day: string | null) => void; onTag: (tags: string[]) => void; onDelete: () => void; pending: boolean; children?: React.ReactNode }) {
   const [tag, setTag] = useState("");
   const [dating, setDating] = useState(false);
-  if (!count) return null;
+  const canEdit = useCanEdit();
+  if (!count || !canEdit) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-accent-soft/40 px-4 py-2 text-[13px]">
       <span className="font-medium">{count} selected</span>
@@ -115,6 +116,8 @@ function ListFilters({ status, onStatus, search, onSearch, extra }: { status: st
   );
 }
 
+const NotesHint = () => (useCanEdit() ? "Add notes" : "Details");
+
 function workColumns<T>(onStatus: (row: Row<T>, status: PipelineStatus) => void, onNotes: (row: Row<T>) => void): Column<Row<T>>[] {
   return [
     { key: "status", header: "Status", sortValue: (r) => PIPELINE.indexOf(r.status), render: (r) => <StatusSelect value={r.status} onChange={(status) => onStatus(r, status)} label="Outreach status" /> },
@@ -135,7 +138,7 @@ function workColumns<T>(onStatus: (row: Row<T>, status: PipelineStatus) => void,
       render: (r) => (
         <button type="button" onClick={() => onNotes(r)} className="flex max-w-56 items-center gap-1.5 text-left text-[13px] text-muted hover:text-ink">
           <StickyNote className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{r.notes || (r.tags.length ? r.tags.map((t) => `#${t}`).join(" ") : "Add notes")}</span>
+          <span className="truncate">{r.notes || (r.tags.length ? r.tags.map((t) => `#${t}`).join(" ") : <NotesHint />)}</span>
         </button>
       ),
     },

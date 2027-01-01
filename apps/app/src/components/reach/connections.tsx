@@ -26,7 +26,8 @@ export type Connection = {
 type Created = Connection & { signingKey?: string; link?: string };
 
 const connectionsKey = (projectId: string) => ["connections", projectId];
-export const useConnections = (project: Project) => useQuery({ queryKey: connectionsKey(project.id), queryFn: () => api<Connection[]>(`/projects/${project.id}/connections`) });
+/** The owner's only: others get an empty answer without asking. */
+export const useConnections = (project: Project) => useQuery({ enabled: project.role === "owner", queryKey: connectionsKey(project.id), queryFn: () => api<Connection[]>(`/projects/${project.id}/connections`) });
 
 const KINDS: Record<ConnectionKind, { title: string; text: string; icon: typeof Webhook }> = {
   slack: { title: "Slack", text: "News in a channel as soon as a scheduled check finds it.", icon: MessageSquare },

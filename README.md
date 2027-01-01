@@ -93,6 +93,10 @@ No monthly plan: the software is free, and data is paid per lookup, under a mont
     <td>A month's results next to the time before, as a private link or a PDF with your name and logo. An email summary tells you what's new</td>
   </tr>
   <tr>
+    <td width="26%">👥 People</td>
+    <td>Let a colleague work in one project, or a client look at it, without sharing your account or key</td>
+  </tr>
+  <tr>
     <td width="26%">🔌 Connections</td>
     <td>News in Slack, leads to HubSpot, a live link for Google Sheets or Excel, and signed webhooks for everything else</td>
   </tr>

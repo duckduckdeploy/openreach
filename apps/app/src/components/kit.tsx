@@ -361,7 +361,7 @@ export function RunProgress({
           <p className="text-sm font-medium">{title}</p>
         </div>
         {onCancel && (
-          <Button size="sm" onClick={onCancel} loading={cancelling}>
+          <Button edits size="sm" onClick={onCancel} loading={cancelling}>
             Cancel
           </Button>
         )}

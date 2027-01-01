@@ -32,13 +32,13 @@ export default function OwnReport() {
   return (
     <ReportPage
       report={report.data.view}
-      logo="/api/settings/report-brand/logo"
+      logo={`/api/reports/${reportId}/logo`}
       toolbar={
         <>
           <Link href={`/p/${report.data.projectId}/reports`} className="mr-auto inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
             <ArrowLeft className="size-3.5" aria-hidden /> Reports
           </Link>
-          <ShareReport report={report.data} />
+          {report.data.canShare && <ShareReport report={report.data} />}
           <Button size="sm" onClick={() => window.print()}>
             <Printer className="size-3.5" aria-hidden /> Print or save as PDF
           </Button>

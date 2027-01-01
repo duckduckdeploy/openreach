@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { FirstSearches } from "@/components/reach/first-searches";
 import { useFollowUps } from "@/components/reach/follow-ups";
+import { LeaveProject, People } from "@/components/reach/people";
 import { ProjectPage } from "@/components/reach/project-page";
 import { Button, Card, CardHeader, ErrorNote, Field, Input, PageHeader, Stat, Textarea } from "@/components/ui";
 import { api, num, usd } from "@/lib/api";
@@ -21,7 +22,7 @@ function About({ project }: { project: Project }) {
   const [competitors, setCompetitors] = useState((project.competitors ?? []).join(", "));
   const save = useMutation({
     mutationFn: () => api<Project>(`/projects/${project.id}`, { method: "PATCH", body: { description: description.trim() || null, keywords: split(keywords), competitors: split(competitors) } }),
-    onSuccess: (updated) => queryClient.setQueryData(["project", project.id], updated),
+    onSuccess: (updated) => queryClient.setQueryData(["project", project.id], { ...project, ...updated }),
   });
   const changed = description !== (project.description ?? "") || keywords !== (project.keywords ?? []).join(", ") || competitors !== (project.competitors ?? []).join(", ");
   return (
@@ -65,7 +66,7 @@ function Messages({ project }: { project: Project }) {
   const [tone, setTone] = useState(saved.tone ?? "");
   const save = useMutation({
     mutationFn: () => api<Project>(`/projects/${project.id}`, { method: "PATCH", body: { outreach: { sender: sender.trim() || undefined, offer: offer.trim() || undefined, tone: tone.trim() || undefined } } }),
-    onSuccess: (updated) => queryClient.setQueryData(["project", project.id], updated),
+    onSuccess: (updated) => queryClient.setQueryData(["project", project.id], { ...project, ...updated }),
   });
   const changed = sender !== (saved.sender ?? "") || offer !== (saved.offer ?? "") || tone !== (saved.tone ?? "");
   return (
@@ -109,7 +110,7 @@ function SpendingLimit({ project }: { project: Project }) {
   const [value, setValue] = useState(project.monthlyLimitUsd?.toString() ?? "");
   const save = useMutation({
     mutationFn: () => api<Project>(`/projects/${project.id}/limit`, { method: "PUT", body: { monthlyLimitUsd: value.trim() ? Number(value) : null } }),
-    onSuccess: (updated) => queryClient.setQueryData(["project", project.id], updated),
+    onSuccess: (updated) => queryClient.setQueryData(["project", project.id], { ...project, ...updated }),
   });
   return (
     <div id="limit" className="scroll-mt-6">
@@ -166,7 +167,7 @@ function Overview({ project }: { project: Project }) {
 
   return (
     <>
-      <PageHeader title={project.name} description={project.description || project.domain || undefined} />
+      <PageHeader title={project.name} description={project.description || project.domain || undefined} action={project.role !== "owner" && <LeaveProject project={project} />} />
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Creators saved" value={num(creators.data)} sub={contacted.data ? `${num(contacted.data)} contacted` : undefined} />
         <Stat label="Leads" value={num(leads.data)} />
@@ -175,11 +176,12 @@ function Overview({ project }: { project: Project }) {
         <Stat label="New conversations" value={num(conversations.data)} />
         <Stat label="Market" value={project.country.toUpperCase()} sub={project.locationName} />
       </div>
-      <FirstSearches project={project} />
+      {project.role !== "view" && <FirstSearches project={project} />}
       <div className="space-y-6">
-        <About key={project.id} project={project} />
-        <Messages key={`${project.id}-messages`} project={project} />
-        <SpendingLimit key={`${project.id}-limit`} project={project} />
+        {project.role !== "view" && <About key={project.id} project={project} />}
+        {project.role !== "view" && <Messages key={`${project.id}-messages`} project={project} />}
+        {project.role === "owner" && <People key={`${project.id}-people`} project={project} />}
+        {project.role === "owner" && <SpendingLimit key={`${project.id}-limit`} project={project} />}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {areas.map((area) => (
             <li key={area.href}>

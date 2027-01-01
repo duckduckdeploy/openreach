@@ -21,6 +21,7 @@ export async function deleteUserData(userId: string) {
   await dataDb.transaction(async (tx) => {
     // Creators, leads, searches, monitors and mentions hang off the project and go with it.
     await tx.delete(schema.projects).where(eq(schema.projects.userId, userId));
+    await tx.delete(schema.projectMembers).where(eq(schema.projectMembers.userId, userId));
     await tx.delete(schema.apiCache).where(eq(schema.apiCache.userId, userId));
     await tx.delete(schema.reportBrands).where(eq(schema.reportBrands.userId, userId));
   });

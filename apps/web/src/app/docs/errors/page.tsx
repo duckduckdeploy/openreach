@@ -29,6 +29,7 @@ export default function ErrorsPage() {
           ['yepapi_key_invalid', '400', 'HybridAPI rejected the key. Copy the whole key again from HybridAPI and replace it in Settings.'],
           ['yepapi_no_credits', '402', 'Your HybridAPI balance is empty. Top up at hybridapi.com; OpenReach cannot do it for you.'],
           ['yepapi_account_frozen', '402', 'HybridAPI froze the account pending a billing review. Contact HybridAPI support.'],
+          ['owner_cannot_pay', '402 or 400', 'You are working in a project someone shared with you, and their HybridAPI account cannot pay now. Ask them.'],
           ['budget_reached', '402', 'Your monthly OpenReach spending limit, or the project’s own, is reached. Raise or clear it in Settings or on the project’s overview, or wait for the next month (UTC).'],
           ['cost_ceiling_exceeded', '400', 'The call could cost more than the max_cost_usd you gave. Raise the ceiling or ask for less (fewer pages, communities or grid points). details.estimate has the price.'],
         ]}
@@ -50,6 +51,9 @@ export default function ErrorsPage() {
           ['creator_not_found', '404', 'No account with that handle on that platform. Check the spelling, or paste the profile link.'],
           ['conflict', '409', 'A run is already going for that monitor, or you have the most lead searches running at once (details.reason is run_in_progress). Wait, or cancel one. Also returned when deleting a lead search that is still running.'],
           ['limit_reached', '409', 'The account holds the most it can: 100 projects, 50 monitors, or 50,000 saved leads or creators. Delete some to add more.'],
+          ['view_only', '403', 'You may look at this project but not change it. Ask its owner for more access.'],
+          ['invite_not_found', '404', 'The invitation was used or replaced, or has expired. Ask for a new one.'],
+          ['wrong_account', '403', 'The invitation is for another email address. Sign in with that one.'],
           ['forbidden', '403', 'Agents and connected apps cannot do this. Do it from the dashboard, signed in.'],
           ['too_large', '400', 'A lead search would make more Google Maps calls than this install allows (500 by default). Use fewer queries, places, grid points or pages.'],
           ['daily_limit', '429', 'The free tools on the website allow a few searches a day per visitor. Sign up to keep going.'],

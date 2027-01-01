@@ -192,13 +192,13 @@ function MonitorCard({ monitor, project, onChanged }: { monitor: Monitor; projec
           {last?.warnings.length ? <p className="mt-1 text-xs text-warn">{last.warnings[0]}</p> : null}
         </div>
         <div className="flex items-center gap-1">
-          <Button size="sm" onClick={() => run.mutate()} loading={run.isPending} disabled={isActive(last?.status)}>
+          <Button edits size="sm" onClick={() => run.mutate()} loading={run.isPending} disabled={isActive(last?.status)}>
             <Play className="size-3.5" aria-hidden /> Run now
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => toggle.mutate()} loading={toggle.isPending} title={monitor.active ? "Pause the schedule" : "Resume the schedule"}>
+          <Button edits size="sm" variant="ghost" onClick={() => toggle.mutate()} loading={toggle.isPending} title={monitor.active ? "Pause the schedule" : "Resume the schedule"}>
             <Pause className="size-3.5" aria-hidden /> {monitor.active ? "Pause" : "Resume"}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(true)} aria-label={`Delete ${monitor.name}`}>
+          <Button edits size="sm" variant="ghost" onClick={() => setConfirmDelete(true)} aria-label={`Delete ${monitor.name}`}>
             <Trash2 className="size-3.5" aria-hidden />
           </Button>
         </div>
@@ -270,7 +270,7 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
         />
       ) : list.length > 0 ? (
         <div className="mb-5">
-          <Button variant="secondary" onClick={() => setCreating(true)}>
+          <Button edits variant="secondary" onClick={() => setCreating(true)}>
             <Plus className="size-4" aria-hidden /> New {copy.noun}
           </Button>
         </div>
@@ -278,7 +278,7 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
       {monitors.isPending && <Spinner />}
       <ErrorNote error={monitors.error} />
       {monitors.data && list.length === 0 && !creating && (
-        <EmptyState title={kind === "brand" ? "Know when people talk about you" : "Hear when people ask for what you sell"} action={<Button variant="primary" onClick={() => setCreating(true)}>Create a {copy.noun}</Button>}>
+        <EmptyState title={kind === "brand" ? "Know when people talk about you" : "Hear when people ask for what you sell"} action={<Button edits variant="primary" onClick={() => setCreating(true)}>Create a {copy.noun}</Button>}>
           {kind === "brand"
             ? "A brand monitor searches Reddit, Hacker News, GitHub, Stack Overflow, Quora, X, LinkedIn, Product Hunt and review sites for your name on a schedule, and lists what's new here."
             : "A conversation monitor looks for threads where people ask for recommendations or alternatives in your space, scores how ready they are to buy, and lists them here."}
@@ -330,7 +330,7 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
                   )}
                   <Segmented label="Sort" value={sort} onChange={setSort} options={[{ id: "newest", label: "Newest" }, { id: "intent", label: "Intent" }]} />
                   {unread.length > 0 && (
-                    <Button size="sm" variant="ghost" onClick={() => setMentionStatus.mutate({ ids: unread.map((m) => m.id), status: "read" })} loading={setMentionStatus.isPending}>
+                    <Button edits size="sm" variant="ghost" onClick={() => setMentionStatus.mutate({ ids: unread.map((m) => m.id), status: "read" })} loading={setMentionStatus.isPending}>
                       <CheckCheck className="size-3.5" aria-hidden /> Mark {unread.length} read
                     </Button>
                   )}

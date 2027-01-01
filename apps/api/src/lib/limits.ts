@@ -22,7 +22,7 @@ export async function assertProjectRoom(userId: string) {
   if ((row?.n ?? 0) >= MAX_PROJECTS) throw limitReached(`An account can have ${MAX_PROJECTS} projects. Delete one to add another.`);
 }
 
-/** Room for `adding` more rows across all of the user's projects. */
+/** Room for `adding` more rows across all of the owner's projects. Someone a project is shared with (`shared`: its ID) can fill half of that at most. */
 const ROOM = {
   monitors: { max: MAX_MONITORS, name: "monitors" },
   reviewWatches: { max: MAX_REVIEW_WATCHES, name: "businesses with watched reviews" },
@@ -31,9 +31,13 @@ const ROOM = {
   creators: { max: MAX_SAVED, name: "saved creators" },
 };
 
-export async function assertRoom(userId: string, kind: keyof typeof ROOM, adding = 1) {
+export async function assertRoom(userId: string, kind: keyof typeof ROOM, adding = 1, shared?: string) {
   const table = schema[kind];
   const [row] = await dataDb.select({ n: count() }).from(table).innerJoin(schema.projects, eq(schema.projects.id, table.projectId)).where(eq(schema.projects.userId, userId));
   const { max, name } = ROOM[kind];
+  if (shared) {
+    const [here] = await dataDb.select({ n: count() }).from(table).where(eq(table.projectId, shared));
+    if ((here?.n ?? 0) + adding > max / 2) throw limitReached(`A shared project can have ${(max / 2).toLocaleString("en-US")} ${name}. Ask its owner to add more.`);
+  }
   if ((row?.n ?? 0) + adding > max) throw limitReached(`An account can have ${max.toLocaleString("en-US")} ${name}. Delete some to add more.`);
 }

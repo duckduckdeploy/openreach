@@ -21,7 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { CheckPart, ConnectionEvent, ConnectionKind, ContactChannel, Creator, Draft, DraftChannel, FeedList, FirstSearches, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, ReportData, ReviewWatchKind, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
+import type { CheckPart, ConnectionEvent, ConnectionKind, ContactChannel, Creator, Draft, DraftChannel, FeedList, FirstSearches, Lead, LeadCheck, MemberRole, MentionStatus, Outreach, PipelineStatus, ReportData, ReviewWatchKind, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
 
 import { createdAt, updatedAt } from "./columns";
 
@@ -509,4 +509,25 @@ export const connections = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("connections_project_idx").on(t.projectId)],
+);
+
+/** People the owner lets into a project. A row without a user is an invitation not yet accepted. */
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    // Lowercase. Only an account with this address can accept.
+    email: text("email").notNull(),
+    role: text("role").$type<MemberRole>().notNull(),
+    userId: text("user_id"),
+    // The invitation link's token, hashed; gone once accepted.
+    tokenHash: text("token_hash").unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("project_members_email_unique").on(t.projectId, t.email), index("project_members_user_idx").on(t.userId)],
 );

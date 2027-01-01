@@ -119,7 +119,7 @@ export async function sendSummary(userId: string, { force = false, now = new Dat
   // After a pause, or a first one asked for by hand, a period's worth is enough.
   const since = summarySentAt && !force ? summarySentAt : period;
   const mail = await composeSummary(userId, summaryZone, since, now);
-  if (mail) await sendMail({ to: row.email, ...mail, summary: true });
+  if (mail) await sendMail({ to: row.email, ...mail, kind: "summary" });
   // A failed email throws before this, so the next summary covers the same time again.
   if (!force) await db.update(schema.userSettings).set({ summarySentAt: now }).where(eq(schema.userSettings.userId, userId));
   return mail ? "sent" : "nothing_new";

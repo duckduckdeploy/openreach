@@ -47,3 +47,4 @@ export const PIPELINE_LABELS: Record<PipelineStatus, string> = {
   lost: "Not a fit",
 };
 export * from "./connections";
+export * from "./members";

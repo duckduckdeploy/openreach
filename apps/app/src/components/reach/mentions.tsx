@@ -89,10 +89,10 @@ export function MentionRow({ item, showIntent, actions }: { item: FeedItem; show
 export function StatusActions({ item, onStatus }: { item: FeedItem; onStatus: (status: MentionStatus) => void }) {
   return (
     <div className="flex items-center gap-1">
-      <Button size="sm" variant={item.status === "replied" ? "secondary" : "ghost"} onClick={() => onStatus(item.status === "replied" ? "read" : "replied")} aria-pressed={item.status === "replied"} title="Mark as replied">
+      <Button edits size="sm" variant={item.status === "replied" ? "secondary" : "ghost"} onClick={() => onStatus(item.status === "replied" ? "read" : "replied")} aria-pressed={item.status === "replied"} title="Mark as replied">
         <Check className="size-3.5" aria-hidden /> Replied
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => onStatus(item.status === "ignored" ? "read" : "ignored")} aria-pressed={item.status === "ignored"} title={item.status === "ignored" ? "Bring back" : "Ignore"}>
+      <Button edits size="sm" variant="ghost" onClick={() => onStatus(item.status === "ignored" ? "read" : "ignored")} aria-pressed={item.status === "ignored"} title={item.status === "ignored" ? "Bring back" : "Ignore"}>
         <EyeOff className="size-3.5" aria-hidden /> {item.status === "ignored" ? "Restore" : "Ignore"}
       </Button>
     </div>

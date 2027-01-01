@@ -120,6 +120,13 @@ export default function RestApiPage() {
         with <code>monthlyLimitUsd</code> (or null) changes it. Changing it needs a signed-in session, so an agent cannot raise its own limit.
       </p>
 
+      <p>
+        <code>GET /projects</code> also lists projects others share with you. <code>role</code> is <code>owner</code>, <code>edit</code> or <code>view</code>; a
+        change you may not make answers 403 with <code>view_only</code>. Signed in, the owner manages people with{' '}
+        <code>GET/POST /projects/:projectId/members</code> and <code>PATCH/DELETE /projects/:projectId/members/:memberId</code>. See{' '}
+        <Link href="/docs/people">People</Link>.
+      </p>
+
       <h2 id="creators">Creators</h2>
       <DocTable
         caption="Creator routes"

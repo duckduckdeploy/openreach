@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, inArray, lte, notInArray, sql } from "drizzl
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
-import { requireProject, requireUser } from "../lib/context";
+import { EDIT, requireProject, requireUser, VIEW } from "../lib/context";
 import { day, today } from "../lib/dates";
 import { AppError, notFound, parse, uuidParam } from "../lib/errors";
 import { ceilingOf } from "../lib/limits";
@@ -33,7 +33,7 @@ const contactInput = z
 /** Writing to people and keeping track of it. Nothing here sends anything: the user does. */
 export async function outreachRoutes(app: FastifyInstance) {
   /** Writes drafts for saved leads. Paid; ?dryRun=1 for the price, ?maxCostUsd= for a ceiling. */
-  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/leads/drafts", async (request) => {
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/leads/drafts", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(draftInput, request.body);
@@ -47,7 +47,7 @@ export async function outreachRoutes(app: FastifyInstance) {
     return { ok: true, data: await draftForLeads(yep, rows, project, input, maxCostUsd) };
   });
 
-  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/contacts", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/contacts", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const q = parse(z.object(person).refine(onePerson, ONE_PERSON), request.query);
@@ -61,7 +61,7 @@ export async function outreachRoutes(app: FastifyInstance) {
   });
 
   /** Records that the user contacted someone, and moves them on in the list. */
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/contacts", async (request, reply) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/contacts", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(contactInput, request.body);
@@ -91,7 +91,7 @@ export async function outreachRoutes(app: FastifyInstance) {
   });
 
   /** Takes back an entry made by mistake. */
-  app.delete<{ Params: { projectId: string; contactId: string } }>("/projects/:projectId/contacts/:contactId", async (request) => {
+  app.delete<{ Params: { projectId: string; contactId: string } }>("/projects/:projectId/contacts/:contactId", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const id = uuidParam(request.params.contactId, "Contact");
@@ -108,7 +108,7 @@ export async function outreachRoutes(app: FastifyInstance) {
   });
 
   /** Everyone whose next contact is due by a day (today unless given), the longest waiting first. Won and lost ones are done. */
-  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/follow-ups", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/follow-ups", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const q = parse(z.object({ by: day.optional(), limit: z.coerce.number().int().min(1).max(500).default(200) }), request.query);

@@ -12,7 +12,7 @@ import { api, dateOnly } from "@/lib/api";
 import { lastMonth, localDay, showDay } from "@/lib/dates";
 import type { Project } from "@/lib/hooks";
 
-export type SavedReport = { id: string; projectId: string; title: string; note: string; fromDay: string; toDay: string; link: string | null; createdAt: string };
+export type SavedReport = { canShare: boolean; shared: boolean; id: string; projectId: string; title: string; note: string; fromDay: string; toDay: string; link: string | null; createdAt: string };
 
 const listKey = (projectId: string) => ["reports", projectId];
 
@@ -141,7 +141,7 @@ export function Reports({ project }: { project: Project }) {
         description="Show a client what a month brought. Share it as a private link or a PDF, with your logo."
         action={
           !adding && (
-            <Button variant="primary" onClick={() => setAdding(true)}>
+            <Button edits variant="primary" onClick={() => setAdding(true)}>
               <Plus className="size-4" aria-hidden /> New report
             </Button>
           )
@@ -171,15 +171,15 @@ export function Reports({ project }: { project: Project }) {
                     <Link href={`/report/${report.id}`} className="text-sm font-medium underline-offset-2 hover:underline">
                       {report.title}
                     </Link>
-                    {report.link ? <Badge tone="pos">link on</Badge> : <Badge>private</Badge>}
+                    {report.shared ? <Badge tone="pos">link on</Badge> : <Badge>private</Badge>}
                   </p>
                   <p className="mt-0.5 text-[13px] text-muted">
                     {showDay(report.fromDay)} to {showDay(report.toDay)}, made {dateOnly(report.createdAt)}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <ShareReport report={report} />
-                  <Button size="sm" variant="ghost" onClick={() => setRemoving(report)} aria-label={`Delete ${report.title}`}>
+                  {report.canShare && <ShareReport report={report} />}
+                  <Button edits size="sm" variant="ghost" disabled={report.shared && !report.canShare} onClick={() => setRemoving(report)} aria-label={`Delete ${report.title}`}>
                     <Trash2 className="size-3.5" aria-hidden />
                   </Button>
                 </div>

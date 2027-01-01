@@ -10,10 +10,10 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: string; body?: unknown; signal?: AbortSignal; query?: Record<string, string | number | boolean | undefined | null> };
+type Options = { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal; query?: Record<string, string | number | boolean | undefined | null> };
 
 // All requests go to the same origin; Next rewrites /api to the API server.
-export async function api<T>(path: string, { method = "GET", body, signal, query }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = "GET", body, headers, signal, query }: Options = {}): Promise<T> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
@@ -22,7 +22,7 @@ export async function api<T>(path: string, { method = "GET", body, signal, query
   const response = await fetch(url, {
     method,
     credentials: "include",
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    headers: { ...headers, ...(body === undefined ? {} : { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   });

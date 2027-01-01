@@ -43,6 +43,13 @@
       "when": 1798783777671,
       "tag": "0005_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798783830809,
+      "tag": "0006_project_members",
+      "breakpoints": true
     }
   ]
 }

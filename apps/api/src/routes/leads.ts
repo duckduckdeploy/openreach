@@ -5,7 +5,7 @@ import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
 import { clipped, optionalFlag, optionalList, optionalNumber, optionalText, textList } from "../lib/clip";
-import { requireProject, requireUser } from "../lib/context";
+import { EDIT, requireProject, requireUser, VIEW } from "../lib/context";
 import { day } from "../lib/dates";
 import { conflict, notFound, parse, uuidParam } from "../lib/errors";
 import { dedupeLeads, EMAIL_USD, emailMethod, findLeadEmails } from "../lib/leads";
@@ -55,7 +55,7 @@ const SORTS = {
 
 export async function leadRoutes(app: FastifyInstance) {
   // ── The lead list ─────────────────────────────────────────────────────────
-  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/leads", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/leads", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const q = parse(
@@ -101,11 +101,11 @@ export async function leadRoutes(app: FastifyInstance) {
     return { ok: true, data: { total: total?.n ?? 0, leads: rows.map(withReasons) } };
   });
 
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads", async (request, reply) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ leads: z.array(leadInput).min(1).max(1000), status: status.optional(), tags: tags.default([]) }), request.body);
-    await assertRoom(user.id, "leads", input.leads.length);
+    await assertRoom(user.id, "leads", input.leads.length, user.member && project.id);
     const rows = await dataDb
       .insert(schema.leads)
       .values(dedupeLeads(input.leads).map((lead) => ({ ...leadColumns(lead), projectId: project.id, status: input.status ?? "new", tags: input.tags, emails: lead.emails ?? [] })))
@@ -124,7 +124,7 @@ export async function leadRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: { saved: rows.length } });
   });
 
-  app.get<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId", async (request) => {
+  app.get<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const [row] = await dataDb.select().from(schema.leads).where(and(eq(schema.leads.id, uuidParam(request.params.leadId, "Lead")), eq(schema.leads.projectId, project.id))).limit(1);
@@ -132,7 +132,7 @@ export async function leadRoutes(app: FastifyInstance) {
     return { ok: true, data: withReasons(row) };
   });
 
-  app.patch<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId", async (request) => {
+  app.patch<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const id = uuidParam(request.params.leadId, "Lead");
@@ -146,7 +146,7 @@ export async function leadRoutes(app: FastifyInstance) {
     return { ok: true, data: withReasons(row) };
   });
 
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads/bulk", async (request) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads/bulk", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids, status: status.optional(), nextContactOn: day.nullable().optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
@@ -163,7 +163,7 @@ export async function leadRoutes(app: FastifyInstance) {
     return { ok: true, data: { updated: rows.length } };
   });
 
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads/delete", async (request) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads/delete", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids }), request.body);
@@ -172,7 +172,7 @@ export async function leadRoutes(app: FastifyInstance) {
   });
 
   /** Finds emails for saved leads with a website and stores them on the lead. Paid; ?dryRun=1 for the price. */
-  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/leads/emails", async (request) => {
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/leads/emails", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(100), method: emailMethod, again: z.boolean().default(false) }), request.body);
@@ -203,7 +203,7 @@ export async function leadRoutes(app: FastifyInstance) {
   });
 
   /** Starts a check of saved leads in the background (202). ?dryRun=1 returns its price only. */
-  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/lead-checks", async (request, reply) => {
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/lead-checks", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(leadCheckInput, request.body);
@@ -218,27 +218,27 @@ export async function leadRoutes(app: FastifyInstance) {
   });
 
   /** The project's latest check, or null. */
-  app.get<{ Params: { projectId: string } }>("/projects/:projectId/lead-checks/latest", async (request) => {
+  app.get<{ Params: { projectId: string } }>("/projects/:projectId/lead-checks/latest", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const run = await latestLeadCheck(project.id);
     return { ok: true, data: run && leadCheckView(run) };
   });
 
-  app.get<{ Params: { runId: string } }>("/lead-checks/:runId", async (request) => {
+  app.get<{ Params: { runId: string } }>("/lead-checks/:runId", VIEW, async (request) => {
     const user = await requireUser(request);
     const run = await requireLeadCheck(user.id, request.params.runId);
     return { ok: true, data: leadCheckView(run) };
   });
 
-  app.post<{ Params: { runId: string } }>("/lead-checks/:runId/cancel", async (request) => {
+  app.post<{ Params: { runId: string } }>("/lead-checks/:runId/cancel", EDIT, async (request) => {
     const user = await requireUser(request);
     const run = await requireLeadCheck(user.id, request.params.runId);
     await cancelLeadCheck(run.id);
     return { ok: true, data: leadCheckView(await requireLeadCheck(user.id, run.id)) };
   });
 
-  app.get<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId/screenshot", async (request, reply) => {
+  app.get<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId/screenshot", VIEW, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const id = uuidParam(request.params.leadId, "Lead");
@@ -253,7 +253,7 @@ export async function leadRoutes(app: FastifyInstance) {
   });
 
   // ── Lead searches ─────────────────────────────────────────────────────────
-  app.get<{ Params: { projectId: string } }>("/projects/:projectId/lead-searches", async (request) => {
+  app.get<{ Params: { projectId: string } }>("/projects/:projectId/lead-searches", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const rows = await dataDb.select().from(schema.leadSearches).where(eq(schema.leadSearches.projectId, project.id)).orderBy(desc(schema.leadSearches.createdAt)).limit(100);
@@ -261,7 +261,7 @@ export async function leadRoutes(app: FastifyInstance) {
   });
 
   /** Starts a lead search in the background (202). ?dryRun=1 returns its price and size only. */
-  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/lead-searches", async (request, reply) => {
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/lead-searches", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(leadSearchInput, request.body);
@@ -270,12 +270,12 @@ export async function leadRoutes(app: FastifyInstance) {
     assertWithinCeiling(estimate, ceilingOf(request.query.maxCostUsd));
     // Checked before queueing, so a missing key fails here and not silently in the worker.
     await getYep({ userId: user.id, projectId: project.id, feature: "leads" });
-    const search = await startLeadSearch(user.id, project.id, input);
+    const search = await startLeadSearch(user.id, project.id, input, Boolean(user.member));
     await dispatch("leads.run", { searchId: search.id }, user.id, (message) => failLeadSearch(search.id, message));
     return reply.status(202).send({ ok: true, data: { ...search, estimate } });
   });
 
-  app.get<{ Params: { searchId: string }; Querystring: { matched?: string; limit?: string; offset?: string } }>("/lead-searches/:searchId", async (request) => {
+  app.get<{ Params: { searchId: string }; Querystring: { matched?: string; limit?: string; offset?: string } }>("/lead-searches/:searchId", VIEW, async (request) => {
     const user = await requireUser(request);
     const search = await requireLeadSearch(user.id, request.params.searchId);
     const q = parse(z.object({ matched: z.enum(["all", "yes", "no"]).default("all"), limit: z.coerce.number().int().min(0).max(5000).default(1000), offset: z.coerce.number().int().min(0).default(0) }), request.query);
@@ -287,7 +287,7 @@ export async function leadRoutes(app: FastifyInstance) {
     return { ok: true, data: { ...search, places: places.map((place) => ({ ...place.data, matched: place.matched })) } };
   });
 
-  app.post<{ Params: { searchId: string } }>("/lead-searches/:searchId/cancel", async (request) => {
+  app.post<{ Params: { searchId: string } }>("/lead-searches/:searchId/cancel", EDIT, async (request) => {
     const user = await requireUser(request);
     const search = await requireLeadSearch(user.id, request.params.searchId);
     const [row] = await dataDb
@@ -298,7 +298,7 @@ export async function leadRoutes(app: FastifyInstance) {
     return { ok: true, data: row ?? search };
   });
 
-  app.delete<{ Params: { searchId: string } }>("/lead-searches/:searchId", async (request) => {
+  app.delete<{ Params: { searchId: string } }>("/lead-searches/:searchId", EDIT, async (request) => {
     const user = await requireUser(request);
     const search = await requireLeadSearch(user.id, request.params.searchId);
     if (search.status === "queued" || search.status === "running") throw conflict("Cancel the search before deleting it.");

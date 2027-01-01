@@ -251,7 +251,7 @@ export function LeadSearches({ project, onOpen }: { project: Project; onOpen: (s
         <NewSearch project={project} onStarted={() => setCreating(false)} onCancel={() => setCreating(false)} />
       ) : (
         <div className="mb-5">
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button edits variant="primary" onClick={() => setCreating(true)}>
             <Plus className="size-4" aria-hidden /> New lead search
           </Button>
         </div>

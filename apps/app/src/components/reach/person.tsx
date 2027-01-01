@@ -19,7 +19,7 @@ import { Check, Copy, Mail, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { Facts, SectionTitle, Segmented, SidePanel } from "@/components/kit";
-import { Badge, Button, cx, ErrorNote, Field, Input, Select, Textarea } from "@/components/ui";
+import { Badge, Button, cx, ErrorNote, Field, Input, Select, Textarea, useCanEdit } from "@/components/ui";
 import { api, dateOnly } from "@/lib/api";
 import { localDay, showDay } from "@/lib/dates";
 import type { Project } from "@/lib/hooks";
@@ -119,10 +119,11 @@ function History({ contacts }: { contacts: ReturnType<typeof useContacts> }) {
   const [note, setNote] = useState("");
   const [on, setOn] = useState(localDay());
   const [next, setNext] = useState<string | null>(null);
+  const canEdit = useCanEdit();
   return (
     <section className="space-y-3">
       <SectionTitle>Contact history</SectionTitle>
-      <form
+      {canEdit && <form
         className="space-y-2 rounded-md border border-line p-3"
         onSubmit={(event) => {
           event.preventDefault();
@@ -156,7 +157,7 @@ function History({ contacts }: { contacts: ReturnType<typeof useContacts> }) {
           <Check className="size-3.5" aria-hidden /> Add to history
         </Button>
         <ErrorNote error={add.error} />
-      </form>
+      </form>}
       <ErrorNote error={list.error ?? remove.error} />
       <ul className="space-y-2">
         {list.data?.map((contact) => (
@@ -167,7 +168,7 @@ function History({ contacts }: { contacts: ReturnType<typeof useContacts> }) {
               </p>
               {contact.note && <p className="mt-0.5 break-words whitespace-pre-wrap text-muted">{contact.note}</p>}
             </div>
-            <Button size="sm" variant="ghost" onClick={() => remove.mutate(contact.id)} disabled={remove.isPending} aria-label={`Remove the ${CONTACT_LABELS[contact.channel].toLowerCase()} entry of ${showDay(contact.contactedOn)}`}>
+            <Button edits size="sm" variant="ghost" onClick={() => remove.mutate(contact.id)} disabled={remove.isPending} aria-label={`Remove the ${CONTACT_LABELS[contact.channel].toLowerCase()} entry of ${showDay(contact.contactedOn)}`}>
               <Trash2 className="size-3.5" aria-hidden />
             </Button>
           </li>
@@ -309,25 +310,26 @@ function PanelBody({ project, row, kind, onPatch, onChange, saving, error }: Omi
   const [tags, setTags] = useState(row.tags.join(", "));
   const contacts = useContacts(project, kind, row.id, onChange);
   const lead = kind === "leads" ? (row as LeadRow) : null;
+  const canEdit = useCanEdit();
   const changed = notes !== row.notes || tagList(tags).join() !== row.tags.join();
   return (
     <>
       <section className="space-y-2">
         <SectionTitle>Next contact</SectionTitle>
-        <NextContact value={row.nextContactOn} onChange={(nextContactOn) => onPatch(row.id, { nextContactOn })} />
+        {canEdit ? <NextContact value={row.nextContactOn} onChange={(nextContactOn) => onPatch(row.id, { nextContactOn })} /> : <DueDay day={row.nextContactOn} />}
         {row.lastContactedOn && <p className="text-xs text-muted">Last contacted {showDay(row.lastContactedOn)}</p>}
       </section>
       <ErrorNote error={error} />
       {lead && <Why key={lead.checks.screenshot?.at} project={project} row={lead} />}
-      {lead && <DraftBox project={project} row={lead} onChange={onChange} sending={contacts.add.isPending} onSent={(channel) => contacts.add.mutate({ channel, note: "", contactedOn: localDay() })} />}
+      {lead && canEdit && <DraftBox project={project} row={lead} onChange={onChange} sending={contacts.add.isPending} onSent={(channel) => contacts.add.mutate({ channel, note: "", contactedOn: localDay() })} />}
       <History contacts={contacts} />
       <section className="space-y-3">
         <SectionTitle>Notes and tags</SectionTitle>
-        <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={4} maxLength={5000} aria-label="Notes" />
+        <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={4} maxLength={5000} aria-label="Notes" readOnly={!canEdit} />
         <Field label="Tags" hint="Comma separated, e.g. launch, tier-1">
-          <Input value={tags} onChange={(event) => setTags(event.target.value)} />
+          <Input readOnly={!canEdit} value={tags} onChange={(event) => setTags(event.target.value)} />
         </Field>
-        <Button variant="primary" loading={saving} disabled={!changed} onClick={() => onPatch(row.id, { notes, tags: tagList(tags) })}>
+        <Button edits variant="primary" loading={saving} disabled={!changed} onClick={() => onPatch(row.id, { notes, tags: tagList(tags) })}>
           Save notes
         </Button>
       </section>
