@@ -20,6 +20,8 @@ const projectInput = z.object({
   locationName: z.string().trim().max(200).optional(),
   country: z.string().trim().length(2).toLowerCase().optional(),
   language: z.string().trim().min(2).max(10).optional(),
+  // For message drafts: who they come from, what is offered and how they sound.
+  outreach: z.object({ sender: z.string().trim().max(200).optional(), offer: z.string().trim().max(1000).optional(), tone: z.string().trim().max(300).optional() }).optional(),
 });
 
 const contextNotes = z.record(z.string(), z.unknown()).refine((notes) => Buffer.byteLength(JSON.stringify(notes)) <= MAX_CONTEXT_BYTES, `Context notes can hold ${MAX_CONTEXT_BYTES / 1000} KB`);

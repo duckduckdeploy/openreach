@@ -52,6 +52,7 @@ export const pricing: Readonly<Record<YepEndpoint, PriceRule>> = {
   '/v1/serp/google-autocomplete': flat(0.01),
   '/v1/serp/google-ai-mode': flat(0.01),
   '/v1/serp/bing': serpPages,
+  '/v1/serp/google-ads': { ...serpPages, pageSize: 40 },
 
   '/v1/seo/keywords': flat(0.15),
   '/v1/seo/keywords/overview': volume(0.03, 0.03, 'keywords', { clickstreamDoubles: true }),
@@ -101,6 +102,7 @@ export const pricing: Readonly<Record<YepEndpoint, PriceRule>> = {
 
   '/v1/scrape': flat(0.01),
   '/v1/scrape/js': flat(0.02),
+  '/v1/scrape/screenshot': flat(0.02),
 
   '/v1/youtube/search': flat(0.01),
   '/v1/youtube/channel': flat(0.01),

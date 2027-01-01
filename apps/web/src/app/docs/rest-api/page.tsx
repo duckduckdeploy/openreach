@@ -131,12 +131,20 @@ export default function RestApiPage() {
         head={['Route', 'Notes']}
         mono={[0]}
         rows={[
-          ['GET /projects/:id/leads', '?status= &tag= &q= &website=yes|no &searchId= &sort=added|name|rating|reviews &order= &limit= &offset=.'],
+          ['GET /projects/:id/leads', '?status= &tag= &q= &website=yes|no &searchId= &sort=added|score|name|rating|reviews &order= &limit= &offset=. Each lead comes with its reasons and score.'],
           ['POST /projects/:id/leads', '{ leads, status?, tags? }. One row per Google Place per project.'],
-          ['PATCH /projects/:id/leads/:leadId', '{ status?, notes?, tags?, emails? }.'],
-          ['POST /projects/:id/leads/bulk', '{ ids, status?, addTags?, removeTags? }.'],
+          ['PATCH /projects/:id/leads/:leadId', '{ status?, notes?, tags?, emails?, nextContactOn? }.'],
+          ['POST /projects/:id/leads/bulk', '{ ids, status?, nextContactOn?, addTags?, removeTags? }.'],
           ['POST /projects/:id/leads/delete', '{ ids }.'],
           ['POST /projects/:id/leads/emails', 'Paid. { ids, again? }. Leads that have an email already are skipped unless again is true. ?dryRun=1, ?maxCostUsd=.'],
+          ['POST /projects/:id/lead-checks', 'Paid. { ids, parts?: website|screenshot|reviews|ads, again? } starts a check (202). Parts checked in the last 30 days are skipped unless again is true. ?dryRun=1, ?maxCostUsd=.'],
+          ['GET /projects/:id/lead-checks/latest; GET /lead-checks/:runId', 'A check’s progress, spend and warnings.'],
+          ['POST /lead-checks/:runId/cancel', 'Stop a check; what it found stays.'],
+          ['GET /projects/:id/leads/:leadId/screenshot', 'The homepage as a phone shows it, as a PNG.'],
+          ['POST /projects/:id/leads/drafts', 'Paid. { ids, channel?: email|dm|call, instructions? } writes drafts for up to 10 leads. ?dryRun=1, ?maxCostUsd=.'],
+          ['GET, POST /projects/:id/contacts', 'The contact history of one lead or creator: ?leadId= or ?creatorId=. POST { leadId or creatorId, channel, note?, contactedOn?, nextContactOn?, status? }.'],
+          ['DELETE /projects/:id/contacts/:contactId', 'Remove an entry made by mistake.'],
+          ['GET /projects/:id/follow-ups', 'Leads and creators due by a day: ?by=YYYY-MM-DD, today (UTC) if left out.'],
           ['GET, POST /projects/:id/lead-searches', 'POST { queries, locations?, mode: text|grid, grid?, pages, params?, filters?, autoSave? } starts a search (202). ?dryRun=1 returns its size and price.'],
           ['GET /lead-searches/:searchId', 'Progress and spend, with the places found: ?matched=all|yes|no &limit= &offset=.'],
           ['POST /lead-searches/:searchId/cancel; DELETE /lead-searches/:searchId', 'Cancel a running search, or delete a finished one (saved leads stay).'],

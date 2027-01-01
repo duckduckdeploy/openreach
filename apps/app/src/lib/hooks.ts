@@ -1,5 +1,6 @@
 "use client";
 
+import type { Outreach } from "@openreach/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type { Me, SignInOptions } from "./auth";
@@ -13,6 +14,8 @@ export type Project = {
   keywords?: string[];
   competitors?: string[];
   context?: Record<string, unknown>;
+  /** Who message drafts come from, what they offer and how they sound. */
+  outreach?: Outreach;
   locationCode: number;
   locationName: string;
   /** ISO 3166-1 alpha-2, lowercase. */

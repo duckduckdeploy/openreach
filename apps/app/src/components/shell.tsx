@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AtSign, ChevronLeft, FolderKanban, Hash, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, MessageCircleQuestion, type Search, Settings, Users, Wrench, X } from "lucide-react";
+import { AtSign, CalendarClock, ChevronLeft, FolderKanban, Hash, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, MessageCircleQuestion, type Search, Settings, Users, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,6 +18,7 @@ const projectNav = [
   { href: "", label: "Overview", icon: LayoutDashboard },
   { href: "/creators", label: "Influencers", icon: Users },
   { href: "/leads", label: "Leads", icon: MapPin },
+  { href: "/follow-ups", label: "Follow-ups", icon: CalendarClock },
   { href: "/mentions", label: "Brand mentions", icon: AtSign },
   { href: "/conversations", label: "Customer conversations", icon: MessageCircleQuestion },
   { href: "/communities", label: "Communities", icon: Hash },

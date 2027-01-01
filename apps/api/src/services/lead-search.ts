@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
-import { type Lead, LEAD_FIELDS, matches, ruleGroupSchema } from "@openreach/shared";
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { type Lead, LEAD_FIELDS, leadReasons, leadScore, matches, ruleGroupSchema, websiteDomain } from "@openreach/shared";
+import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import type { LeadSearchParams } from "../db/data-schema";
@@ -119,7 +119,10 @@ export async function failLeadSearch(searchId: string, message: string) {
 }
 
 /** The lead-list columns for a place. Saving again refreshes the place's data and keeps status, notes and tags. */
-export const leadColumns = (lead: Lead) => ({
+export const leadColumns = (given: Lead) => {
+  // Agents may leave the domain out; without it a business with a website would count as having none.
+  const lead = { ...given, domain: given.domain ?? websiteDomain(given.website) };
+  return {
   placeId: lead.placeId,
   name: lead.name,
   category: lead.category,
@@ -130,7 +133,11 @@ export const leadColumns = (lead: Lead) => ({
   reviews: lead.reviews,
   address: lead.address,
   data: lead,
-});
+  score: leadScore(leadReasons(lead)),
+  };
+};
+
+const sameSite = sql`(${schema.leads.domain} is not distinct from excluded.domain)`;
 
 export const leadUpsertSet = {
   name: sql`excluded.name`,
@@ -142,8 +149,22 @@ export const leadUpsertSet = {
   reviews: sql`excluded.reviews`,
   address: sql`excluded.address`,
   data: sql`excluded.data`,
+  // What was learned about the old website says nothing about a new one.
+  checks: sql`case when ${sameSite} then ${schema.leads.checks} else ${schema.leads.checks} - '{speed,page,ads,screenshot}'::text[] end`,
+  // A checked lead keeps the score its check gave it.
+  score: sql`case when ${schema.leads.checks} = '{}'::jsonb or not ${sameSite} then excluded.score else ${schema.leads.score} end`,
   updatedAt: sql`now()`,
 };
+
+/** Checked leads keep their checks when saved again, but their rating and reviews may have changed: brings the score they sort by up to date. */
+export async function rescore(ids: string[]) {
+  if (!ids.length) return;
+  const rows = await dataDb.select({ id: schema.leads.id, data: schema.leads.data, checks: schema.leads.checks, score: schema.leads.score }).from(schema.leads).where(and(inArray(schema.leads.id, ids), ne(schema.leads.checks, {})));
+  for (const row of rows) {
+    const score = leadScore(leadReasons(row.data, row.checks));
+    if (score !== row.score) await dataDb.update(schema.leads).set({ score }).where(eq(schema.leads.id, row.id));
+  }
+}
 
 /**
  * Runs every unit of a lead search, a few at a time. Places are stored as they come in, so a
@@ -215,6 +236,7 @@ export async function processLeadSearch(searchId: string) {
           .onConflictDoUpdate({ target: [schema.leads.projectId, schema.leads.placeId], set: leadUpsertSet })
           .returning({ id: schema.leads.id });
         saved = inserted.length;
+        await rescore(inserted.map((lead) => lead.id));
       }
       await dataDb
         .update(schema.leadSearches)

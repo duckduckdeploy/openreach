@@ -20,7 +20,7 @@ export default function HowItWorksPage() {
           ['Dashboard', 'The web app where you search, save and work through lists and feeds.'],
           ['API', 'Every feature as REST routes. The dashboard, the MCP server and your own scripts all use it.'],
           ['MCP server', 'The same features as tools for AI agents, at /mcp on the API.'],
-          ['Background worker', 'Runs lead searches and monitor runs, and starts scheduled monitors.'],
+          ['Background worker', 'Runs lead searches, lead checks and monitor runs, and starts scheduled monitors.'],
           ['Databases', 'Accounts, keys and usage in one Postgres database; projects and everything in them in another.'],
         ]}
       />
@@ -31,7 +31,7 @@ export default function HowItWorksPage() {
         It keeps what is worth keeping:
       </p>
       <ul>
-        <li>saved creators and leads, each with an outreach status, notes and tags,</li>
+        <li>saved creators and leads, each with an outreach status, notes, tags, a contact history and a next contact date,</li>
         <li>lead searches that cover whole cities in the background,</li>
         <li>brand monitors and conversation monitors that check on a schedule and fill a feed.</li>
       </ul>
@@ -49,6 +49,8 @@ export default function HowItWorksPage() {
           ['Stack Overflow', 'The official Stack Exchange API', 'Free'],
           ['Reddit (self-hosted, optional)', 'Reddit’s official API, with the install’s own app credentials', 'Free'],
           ['Lead emails', 'A business’s own homepage, through HybridAPI', 'Paid per lead'],
+          ['Lead checks', 'A speed test and screenshot of the homepage, Google reviews and Google’s ads library, through HybridAPI', 'Paid per lead'],
+          ['Message drafts', 'An AI model, through HybridAPI, from the facts the checks found', 'Paid per draft'],
         ]}
       />
       <Callout title="What OpenReach never does">

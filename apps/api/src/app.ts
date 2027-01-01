@@ -13,6 +13,7 @@ import { leadRoutes } from "./routes/leads";
 import { oauthPublicRoutes, oauthSessionRoutes } from "./routes/oauth";
 import { lookupRoutes } from "./routes/lookups";
 import { monitorRoutes } from "./routes/monitors";
+import { outreachRoutes } from "./routes/outreach";
 import { projectRoutes } from "./routes/projects";
 import { publicToolRoutes } from "./routes/public-tools";
 
@@ -106,6 +107,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       await api.register(lookupRoutes);
       await api.register(creatorRoutes);
       await api.register(leadRoutes);
+      await api.register(outreachRoutes);
       await api.register(monitorRoutes);
       await api.register(oauthSessionRoutes);
     },

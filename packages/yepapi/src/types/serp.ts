@@ -163,3 +163,24 @@ export interface GoogleSerpData {
   /** Present when `stop_at_domain` was sent; the call is billed $0.01 x pagesFetched. */
   pagesFetched?: number;
 }
+
+export interface GoogleAdsParams {
+  /** The advertiser's domain; keywords are refused. */
+  query: string;
+  /** Ads to return, billed per 40. Default 10, maximum 100. */
+  depth?: number;
+  /** A country's location code. Default 2840 (United States). */
+  location_code?: number;
+}
+
+export interface GoogleAdsData {
+  query: string;
+  /** About how many ads were found. */
+  totalResults?: number;
+  results: {
+    /** The advertiser; agencies and partners advertising the domain appear too. */
+    title?: string;
+    url?: string;
+    data?: { verified?: boolean; format?: string; firstShown?: string; lastShown?: string; advertiserId?: string };
+  }[];
+}

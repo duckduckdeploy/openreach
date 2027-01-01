@@ -144,7 +144,22 @@ export function handle(path: string, body: any): unknown {
       if (page > 0) results.push(results[0]!, place(shift % 12, bias?.latitude, bias?.longitude));
       return { query: body.query, totalResults: results.length, results, ...(page < 1 ? { nextPageToken: String(page + 1) } : {}) };
     }
+    case "/v1/maps/reviews": {
+      const said = ["Called three times, they never answered the phone.", "No one returned my call, left a voicemail.", "Great work, very tidy.", "Rude on the phone.", "Nobody picked up when I rang."];
+      const reviews = Array.from({ length: 20 }, (_, i) => ({ rating: i % 5 === 2 ? 5 : 2, text: said[i % 5], author: `Customer ${i}`, localGuide: false, ownerAnswer: i === 0 ? "Sorry to hear that" : undefined }));
+      return { placeId: body.place_id, sortBy: body.sort_by, depth: body.depth, reviewCount: reviews.length, totalReviews: 20, reviews };
+    }
+    case "/v1/seo/onpage/lighthouse":
+      return { url: body.url, device: body.device, performanceScore: 0.31, accessibilityScore: 0.8, bestPracticesScore: 0.9, seoScore: 0.64, firstContentfulPaint: 4100, largestContentfulPaint: 8120, cumulativeLayoutShift: 0.1, speedIndex: 7000, totalBlockingTime: 900 };
+    case "/v1/scrape/screenshot":
+      return { url: body.url, width: body.width, height: body.height, image: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" };
+    case "/v1/serp/google-ads":
+      return { query: body.query, totalResults: 12, results: [{ title: "Ace Ltd", url: "https://adstransparency.google.com/x", data: { verified: true, format: "text", firstShown: "2026-01-01 08:00:00 +00:00", lastShown: new Date().toISOString().replace("T", " ").replace(/\.\d+Z/, " +00:00") } }] };
     case "/v1/scrape":
+      if (body.format === "html") {
+        const host = new URL(body.url).hostname.replace(/^www\./, "");
+        return { url: body.url, statusCode: 200, format: "html", content: `<html><head><title>Home</title><script>var a = "tel:";</script></head><body><h1>Welcome</h1><p>${"We fix pipes in town. ".repeat(20)}</p><a href="mailto:hello@${host}">Write to us</a><a href="https://www.facebook.com/ace">Facebook</a><footer>© 2019 Ace</footer></body></html>` };
+      }
       return { url: body.url, statusCode: 200, title: "Home", markdown: `# Welcome\nCall us or write to [hello@${new URL(body.url).hostname.replace(/^www\./, "")}](mailto:hello@${new URL(body.url).hostname.replace(/^www\./, "")}). Owner: joe.plumber@gmail.com` };
 
     case "/v1/youtube/search":
@@ -174,6 +189,11 @@ export function handle(path: string, body: any): unknown {
 
     case "/v1/ai/chat": {
       const prompt = String(body.messages?.at(-1)?.content ?? "");
+      if (prompt.includes("BUSINESS FACTS")) {
+        const facts = JSON.parse(prompt.slice(prompt.lastIndexOf("BUSINESS FACTS") + 15));
+        const reply = { subject: `A note for ${facts.business}`, body: `Hi, I noticed: ${facts.reasons[0] ?? "your profile"}. Would a quick call help?` };
+        return { model: body.model, message: { role: "assistant", content: "```json\n" + JSON.stringify(reply) + "\n```" }, usage: { promptTokens: 400, completionTokens: 120, totalTokens: 520 }, costUsd: 0.01 };
+      }
       // Scoring requests: every item relevant except ones whose title says "unrelated".
       const list = prompt.slice(prompt.lastIndexOf("\n\n") + 2);
       let items: { i: number; title: string }[] = [];
@@ -217,12 +237,15 @@ export type FakeYepApi = {
   requests: { path: string; body: any }[];
   /** Per-path queue of error replies; each entry answers one request, then is removed. */
   failures: Map<string, { status: number; code: string; message?: string }[]>;
+  /** Per-path queue of `data` to answer with in place of the usual; a promise holds the request until it settles. */
+  answers: Map<string, unknown[]>;
   close(): Promise<void>;
 };
 
 export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
   const requests: FakeYepApi["requests"] = [];
   const failures: FakeYepApi["failures"] = new Map();
+  const answers: FakeYepApi["answers"] = new Map();
   const server = createServer((req, res) => {
     const send = (status: number, payload: unknown) => {
       res.writeHead(status, { "content-type": "application/json", "x-request-id": "fake" });
@@ -252,7 +275,7 @@ export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
     }
     let raw = "";
     req.on("data", (chunk) => (raw += chunk));
-    req.on("end", () => {
+    req.on("end", async () => {
       let body: any = {};
       try {
         body = raw ? JSON.parse(raw) : {};
@@ -264,7 +287,7 @@ export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
       if (failure) return send(failure.status, { ok: false, error: { code: failure.code, message: failure.message ?? failure.code } });
       if (path === "/v1/serp/google" && !body.query) return send(400, { ok: false, error: { code: "VALIDATION_ERROR", message: "query is required" } });
       try {
-        const data = handle(path, body);
+        const data = answers.get(path)?.length ? await answers.get(path)?.shift() : handle(path, body);
         if (data === null) return send(404, { ok: false, error: { code: "NOT_FOUND", message: `No fake for ${path}` } });
         send(200, { ok: true, data });
       } catch (error) {
@@ -279,6 +302,7 @@ export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
     url: `http://127.0.0.1:${bound}`,
     requests,
     failures,
+    answers,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

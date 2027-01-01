@@ -7,6 +7,9 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
+  customType,
+  date,
   doublePrecision,
   index,
   integer,
@@ -18,9 +21,11 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { Creator, Lead, PipelineStatus, RuleGroup, Schedule, Sentiment, MentionStatus } from "@openreach/shared";
+import type { CheckPart, ContactChannel, Creator, Draft, DraftChannel, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
 
 import { createdAt, updatedAt } from "./columns";
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export type RunStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
@@ -58,6 +63,8 @@ export const projects = pgTable(
     language: text("language").notNull().default("en"),
     // Free-form notes shared with agents over MCP (goal, audience, offer).
     context: jsonb("context").$type<Record<string, unknown>>().notNull().default({}),
+    // Who message drafts come from, what they offer and how they sound.
+    outreach: jsonb("outreach").$type<Outreach>().notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -89,10 +96,12 @@ export const creators = pgTable(
     notes: text("notes").notNull().default(""),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     analysedAt: timestamp("analysed_at", { withTimezone: true }),
+    nextContactOn: date("next_contact_on"),
+    lastContactedOn: date("last_contacted_on"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("creators_unique").on(t.projectId, t.platform, t.platformId)],
+  (t) => [uniqueIndex("creators_unique").on(t.projectId, t.platform, t.platformId), index("creators_due_idx").on(t.projectId, t.nextContactOn)],
 );
 
 // ── Leads ───────────────────────────────────────────────────────────────────
@@ -121,10 +130,88 @@ export const leads = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     // The lead search that first found it, if any.
     searchId: uuid("search_id"),
+    // What paid checks found, each part with its own date. The reasons shown are worked out from this
+    // and `data` whenever a lead is read; `score` is only their stored total, to sort by.
+    checks: jsonb("checks").$type<LeadCheck>().notNull().default({}),
+    score: integer("score").notNull().default(0),
+    drafts: jsonb("drafts").$type<Partial<Record<DraftChannel, Draft>>>().notNull().default({}),
+    nextContactOn: date("next_contact_on"),
+    lastContactedOn: date("last_contacted_on"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("leads_unique").on(t.projectId, t.placeId)],
+  (t) => [uniqueIndex("leads_unique").on(t.projectId, t.placeId), index("leads_due_idx").on(t.projectId, t.nextContactOn)],
+);
+
+/** A lead's homepage as a phone shows it. In its own table so lists never load it. */
+export const leadScreenshots = pgTable(
+  "lead_screenshots",
+  {
+    leadId: uuid("lead_id")
+      .primaryKey()
+      .references(() => leads.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    image: bytea("image").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("lead_screenshots_user_idx").on(t.userId, t.createdAt)],
+);
+
+/** One run of paid checks over saved leads, in the background. */
+export const leadChecks = pgTable(
+  "lead_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    leadIds: uuid("lead_ids").array().notNull(),
+    parts: text("parts").array().$type<CheckPart[]>().notNull(),
+    // Pay again for parts checked recently.
+    again: boolean("again").notNull().default(false),
+    // The most this run may spend: the price shown when it was started.
+    maxCostUsd: doublePrecision("max_cost_usd").notNull(),
+    status: text("status").$type<RunStatus>().notNull().default("queued"),
+    // Asked to stop. It ends once the calls under way are stored.
+    stopping: boolean("stopping").notNull().default(false),
+    done: integer("done").notNull().default(0),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    warnings: text("warnings").array().notNull().default(sql`'{}'::text[]`),
+    error: text("error"),
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("lead_checks_project_idx").on(t.projectId, t.createdAt),
+    // One at a time per project, so two started together cannot pay for the same leads.
+    uniqueIndex("lead_checks_active_unique").on(t.projectId).where(sql`${t.status} in ('queued', 'running')`),
+  ],
+);
+
+/** Each time the user contacted a saved lead or creator, as they recorded it. OpenReach sends nothing itself. */
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+    creatorId: uuid("creator_id").references(() => creators.id, { onDelete: "cascade" }),
+    channel: text("channel").$type<ContactChannel>().notNull(),
+    note: text("note").notNull().default(""),
+    contactedOn: date("contacted_on").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("contacts_lead_idx").on(t.leadId),
+    index("contacts_creator_idx").on(t.creatorId),
+    index("contacts_project_idx").on(t.projectId, t.contactedOn),
+    check("contacts_one_person", sql`num_nonnulls(${t.leadId}, ${t.creatorId}) = 1`),
+  ],
 );
 
 export type LeadSearchParams = {

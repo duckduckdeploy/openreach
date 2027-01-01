@@ -15,6 +15,13 @@
       "when": 1798659494987,
       "tag": "0001_run_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798781686757,
+      "tag": "0002_lead_checks_and_contacts",
+      "breakpoints": true
     }
   ]
 }

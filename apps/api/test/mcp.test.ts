@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { processLeadCheck } from "../src/services/lead-checks";
 import { processLeadSearch } from "../src/services/lead-search";
 import { getApp, readyUser } from "./client";
 import { harness } from "./harness";
@@ -51,12 +52,12 @@ describe("MCP server", () => {
     expect(init.body.result.instructions).toMatch(/Never contact anyone/);
     const { body } = await rpc({ apiKey: key }, "tools/list");
     const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean }; inputSchema: { properties: Record<string, unknown> } }[];
-    expect(tools).toHaveLength(38);
-    for (const name of ["find_creators", "analyse_creators", "find_leads", "brand_mentions", "find_conversations", "find_subreddits", "start_lead_search", "find_saved_lead_emails", "reanalyse_creators"]) {
+    expect(tools).toHaveLength(43);
+    for (const name of ["find_creators", "analyse_creators", "find_leads", "brand_mentions", "find_conversations", "find_subreddits", "start_lead_search", "find_saved_lead_emails", "reanalyse_creators", "check_leads", "draft_messages"]) {
       const tool = tools.find((t) => t.name === name);
       expect(Object.keys(tool!.inputSchema.properties), name).toEqual(expect.arrayContaining(["max_cost_usd", "dry_run"]));
     }
-    for (const name of ["list_sources", "list_creators", "list_leads", "list_mentions", "get_communities"]) {
+    for (const name of ["list_sources", "list_creators", "list_leads", "list_mentions", "get_communities", "list_follow_ups", "get_lead_check"]) {
       const tool = tools.find((t) => t.name === name);
       expect(tool?.annotations?.readOnlyHint, name).toBe(true);
       expect(tool?.inputSchema.properties).not.toHaveProperty("max_cost_usd");
@@ -107,6 +108,24 @@ describe("MCP server", () => {
     expect(progress.status).toBe("completed");
     expect(progress.places.every((p: { matched: boolean }) => p.matched)).toBe(true);
     expect((await call("list_leads", { search_id: search.id })).json.total).toBe(progress.saved);
+  });
+
+  it("checks leads, drafts messages and keeps the follow-ups", async () => {
+    const { call } = await agent();
+    await call("save_leads", { leads: [{ placeId: "ace", name: "Ace", website: "https://ace.example", domain: "ace.example", rating: 4.8, reviews: 90, status: "OPERATIONAL" }] });
+    const lead = (await call("list_leads")).json.leads[0];
+    // The outreach status, not the business's status on Google.
+    expect(lead).toMatchObject({ status: "new", googleStatus: "OPERATIONAL", score: 0, reasons: [] });
+    expect((await call("check_leads", { ids: [lead.id], dry_run: true })).json).toMatchObject({ dryRun: true, costUsd: 0, estimate: { max: 0.08 } });
+    const run = (await call("check_leads", { ids: [lead.id], max_cost_usd: 0.1 })).json;
+    await processLeadCheck(run.id);
+    expect((await call("get_lead_check", { run_id: run.id })).json).toMatchObject({ status: "completed", costUsd: 0.08 });
+    expect((await call("list_leads", { sort: "score" })).json.leads[0].reasons[0]).toMatch(/^Slow on a phone/);
+    expect((await call("draft_messages", { ids: [lead.id], channel: "dm", max_cost_usd: 0.05 })).json).toMatchObject({ costUsd: 0.01, drafts: [{ name: "Ace", channel: "dm" }] });
+    await call("log_contact", { lead_id: lead.id, channel: "dm", contacted_on: "2027-01-02", next_contact_on: "2027-01-05" });
+    expect((await call("list_follow_ups", { by: "2027-01-05" })).json).toMatchObject({ total: 1, leads: [{ name: "Ace", status: "contacted", nextContactOn: "2027-01-05" }] });
+    await call("update_leads", { ids: [lead.id], next_contact_on: null });
+    expect((await call("list_follow_ups", { by: "2027-01-05" })).json.total).toBe(0);
   });
 
   it("creates a monitor priced first, and reads the feed", async () => {

@@ -27,7 +27,11 @@ export default function CostsPage() {
           ['Google Maps search', '$0.07 per page of 20', 'Lead finder, lead searches'],
           ['Google search in one community', '$0.03 per 10 results', 'Communities searched through Google (HybridAPI charges more for searches limited to one site)'],
           ['Other Google search', '$0.01 per 10 results', 'Instagram profiles'],
-          ['Homepage read', '$0.01', 'Lead emails from a business’s website'],
+          ['Homepage read', '$0.01', 'Lead emails from a business’s website, website checks'],
+          ['Phone speed test', '$0.05', 'Website checks'],
+          ['Screenshot', '$0.02', 'Lead checks'],
+          ['Google reviews', '$0.01 – $0.02 per 100', 'Lead checks'],
+          ['Google ads lookup', '$0.01', 'Lead checks'],
           ['AI check', 'from $0.01 per request', 'Scoring up to 25 mentions or conversations'],
           ['Hacker News, GitHub, Stack Exchange', 'Free', 'Mentions and conversations, through their official APIs'],
         ]}
@@ -43,6 +47,8 @@ export default function CostsPage() {
           ['Analyse 10 creators', '$0.20 – $0.30'],
           ['60 businesses from Google Maps (3 pages)', '$0.21'],
           ['A lead search: 2 queries × 5 towns, 1 page each', 'up to $0.70'],
+          ['A full check of 20 leads: website, screenshot, reviews and ads', 'up to $2.20'],
+          ['Message drafts for 10 leads', 'from $0.10'],
           ['A brand check over 15 communities, 9 of them through Google', '$0.27 – $0.63'],
           ['Subreddit finder, one topic', '$0.18 – $0.42'],
         ]}

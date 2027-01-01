@@ -2,50 +2,23 @@
 
 import { type Creator, type Lead, PIPELINE, PIPELINE_LABELS, PLATFORM_IDS, PLATFORMS, type PipelineStatus } from "@openreach/shared";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Mail, RefreshCw, StickyNote, Trash2 } from "lucide-react";
+import { Mail, RefreshCw, SearchCheck, StickyNote, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { ConfirmDialog, SidePanel } from "@/components/kit";
+import { ConfirmDialog } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
 import { ExportButton, MoreRows } from "@/components/research/lookup-ui";
-import { Button, Card, CardHeader, EmptyState, ErrorNote, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
-import { api, dateOnly } from "@/lib/api";
+import { Button, Card, CardHeader, EmptyState, ErrorNote, Input, Select, Spinner } from "@/components/ui";
+import { api } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
 import { fetchAll, inChunks } from "@/lib/pages";
 import { type PriceRange, priceRange, useDryRun } from "@/lib/price";
 import { StatusSelect } from "./bits";
 import { creatorColumns, creatorCsv } from "./creators";
+import { CheckDialog, CheckProgress } from "./lead-check";
 import { leadColumns, leadCsv } from "./leads";
+import { DueDay, type LeadRow, NextContact, type Patch, PersonPanel, type Row, Score, tagList } from "./person";
 
-type Row<T> = { id: string; status: PipelineStatus; notes: string; tags: string[]; createdAt: string; data: T; emails?: string[] };
-
-const tagList = (text: string) => [...new Set(text.split(",").map((t) => t.trim()).filter(Boolean))];
-
-/** Notes and tags for one saved row, in a side panel. */
-function NotesPanel({ row, title, onClose, onSave, saving }: { row: Row<unknown> | null; title: string; onClose: () => void; onSave: (patch: { notes: string; tags: string[] }) => void; saving: boolean }) {
-  const [notes, setNotes] = useState(row?.notes ?? "");
-  const [tags, setTags] = useState(row?.tags.join(", ") ?? "");
-  const [seen, setSeen] = useState(row?.id);
-  if (row && seen !== row.id) {
-    setSeen(row.id);
-    setNotes(row.notes);
-    setTags(row.tags.join(", "));
-  }
-  return (
-    <SidePanel open={row !== null} onClose={onClose} title={title} subtitle={row ? `Saved ${dateOnly(row.createdAt)}` : undefined}>
-      <Field label="Notes" hint="What you sent, what they said, what's next.">
-        <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={8} maxLength={5000} />
-      </Field>
-      <Field label="Tags" hint="Comma separated, e.g. launch, tier-1">
-        <Input value={tags} onChange={(event) => setTags(event.target.value)} />
-      </Field>
-      <Button variant="primary" loading={saving} onClick={() => onSave({ notes, tags: tagList(tags) })}>
-        Save
-      </Button>
-    </SidePanel>
-  );
-}
-
-function useSavedList<T>(project: Project, kind: "creators" | "leads", query: Record<string, string | undefined>) {
+function useSavedList<T, R extends Row<T> = Row<T>>(project: Project, kind: "creators" | "leads", query: Record<string, string | undefined>) {
   const queryClient = useQueryClient();
   const path = `/projects/${project.id}/${kind}`;
   const list = useInfiniteQuery({
@@ -58,25 +31,29 @@ function useSavedList<T>(project: Project, kind: "creators" | "leads", query: Re
     },
     placeholderData: keepPreviousData,
   });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: [kind, project.id] });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["follow-ups", project.id] });
+    return queryClient.invalidateQueries({ queryKey: [kind, project.id] });
+  };
   const patch = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Partial<Pick<Row<T>, "status" | "notes" | "tags">> }) => api(`/projects/${project.id}/${kind}/${id}`, { method: "PATCH", body }),
+    mutationFn: ({ id, body }: { id: string; body: Patch }) => api(`/projects/${project.id}/${kind}/${id}`, { method: "PATCH", body }),
     onSuccess: refresh,
   });
   const bulk = useMutation({
-    mutationFn: (body: { ids: string[]; status?: PipelineStatus; addTags?: string[] }) => inChunks(body.ids, (ids) => api(`${path}/bulk`, { method: "POST", body: { ...body, ids } })),
+    mutationFn: (body: { ids: string[]; status?: PipelineStatus; addTags?: string[]; nextContactOn?: string | null }) => inChunks(body.ids, (ids) => api(`${path}/bulk`, { method: "POST", body: { ...body, ids } })),
     onSuccess: refresh,
   });
   const remove = useMutation({
     mutationFn: (all: string[]) => inChunks(all, (ids) => api(`${path}/delete`, { method: "POST", body: { ids } })),
     onSuccess: refresh,
   });
-  const rows = list.data?.pages.flatMap((page) => page[kind] as Row<T>[]) ?? [];
-  return { list, rows, total: list.data?.pages[0]?.total ?? 0, all: () => fetchAll<Row<T>>(path, kind, query), patch, bulk, remove, refresh };
+  const rows = list.data?.pages.flatMap((page) => page[kind] as unknown as R[]) ?? [];
+  return { list, rows, total: list.data?.pages[0]?.total ?? 0, all: () => fetchAll<R>(path, kind, query), patch, bulk, remove, refresh };
 }
 
-function BulkBar({ count, onStatus, onTag, onDelete, pending, children }: { count: number; onStatus: (status: PipelineStatus) => void; onTag: (tags: string[]) => void; onDelete: () => void; pending: boolean; children?: React.ReactNode }) {
+function BulkBar({ count, onStatus, onNext, onTag, onDelete, pending, children }: { count: number; onStatus: (status: PipelineStatus) => void; onNext: (day: string | null) => void; onTag: (tags: string[]) => void; onDelete: () => void; pending: boolean; children?: React.ReactNode }) {
   const [tag, setTag] = useState("");
+  const [dating, setDating] = useState(false);
   if (!count) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-accent-soft/40 px-4 py-2 text-[13px]">
@@ -99,6 +76,19 @@ function BulkBar({ count, onStatus, onTag, onDelete, pending, children }: { coun
       >
         <Input value={tag} onChange={(event) => setTag(event.target.value)} placeholder="Add tag" aria-label="Add tag" className="h-8 w-28 text-[13px]" />
       </form>
+      {dating ? (
+        <NextContact
+          value={null}
+          onChange={(day) => {
+            onNext(day);
+            setDating(false);
+          }}
+        />
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => setDating(true)} disabled={pending}>
+          Set next contact
+        </Button>
+      )}
       {children}
       <Button size="sm" variant="danger" onClick={onDelete}>
         <Trash2 className="size-3.5" aria-hidden /> Remove
@@ -127,6 +117,17 @@ function ListFilters({ status, onStatus, search, onSearch, extra }: { status: st
 function workColumns<T>(onStatus: (row: Row<T>, status: PipelineStatus) => void, onNotes: (row: Row<T>) => void): Column<Row<T>>[] {
   return [
     { key: "status", header: "Status", sortValue: (r) => PIPELINE.indexOf(r.status), render: (r) => <StatusSelect value={r.status} onChange={(status) => onStatus(r, status)} label="Outreach status" /> },
+    {
+      key: "next",
+      header: "Next contact",
+      sortValue: (r) => r.nextContactOn,
+      firstOrder: "asc",
+      render: (r) => (
+        <button type="button" onClick={() => onNotes(r)} className="hover:underline" aria-label={`Next contact: ${r.nextContactOn ?? "not set"}`}>
+          <DueDay day={r.nextContactOn} />
+        </button>
+      ),
+    },
     {
       key: "notes",
       header: "Notes",
@@ -188,7 +189,7 @@ export function SavedCreators({ project }: { project: Project }) {
                 </Select>
               }
             />
-            <ExportButton filename={`${project.name}-creators.csv`} rows={async () => (await saved.all()).map((r) => ({ ...creatorCsv([r.data])[0], status: PIPELINE_LABELS[r.status], notes: r.notes, tags: r.tags.join("; ") }))} />
+            <ExportButton filename={`${project.name}-creators.csv`} rows={async () => (await saved.all()).map((r) => ({ ...creatorCsv([r.data])[0], status: PIPELINE_LABELS[r.status], next_contact: r.nextContactOn, last_contacted: r.lastContactedOn, notes: r.notes, tags: r.tags.join("; ") }))} />
           </div>
         }
       />
@@ -196,6 +197,7 @@ export function SavedCreators({ project }: { project: Project }) {
         count={ids.length}
         pending={saved.bulk.isPending}
         onStatus={(s) => saved.bulk.mutate({ ids, status: s })}
+        onNext={(day) => saved.bulk.mutate({ ids, nextContactOn: day })}
         onTag={(tags) => saved.bulk.mutate({ ids, addTags: tags })}
         onDelete={() => setConfirmDelete(true)}
       >
@@ -222,12 +224,15 @@ export function SavedCreators({ project }: { project: Project }) {
         />
       )}
       <MoreRows shown={saved.rows.length} total={saved.total} loading={saved.list.isFetchingNextPage} onMore={() => void saved.list.fetchNextPage()} />
-      <NotesPanel
-        row={notesFor}
-        title={notesFor ? (notesFor.data.name ?? notesFor.data.handle) : ""}
+      <PersonPanel
+        project={project}
+        // The list's own copy once it reloads; the last one seen when a filter now hides the row.
+        person={notesFor && { kind: "creators", row: saved.rows.find((r) => r.id === notesFor.id) ?? notesFor }}
         onClose={() => setNotesFor(null)}
         saving={saved.patch.isPending}
-        onSave={(body) => notesFor && saved.patch.mutate({ id: notesFor.id, body }, { onSuccess: () => setNotesFor(null) })}
+        error={saved.patch.error}
+        onPatch={(id, body) => saved.patch.mutate({ id, body })}
+        onChange={() => void saved.refresh()}
       />
       <ConfirmDialog
         open={confirmDelete}
@@ -246,7 +251,7 @@ export function SavedCreators({ project }: { project: Project }) {
           })
         }
       >
-        Their notes and status go with them. You can save them again from a search.
+        Their notes, history and status go with them. You can save them again from a search.
       </ConfirmDialog>
     </Card>
   );
@@ -259,10 +264,11 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
   const [status, setStatus] = useState("");
   const [website, setWebsite] = useState("");
   const [search, setSearch] = useState("");
-  const saved = useSavedList<Lead>(project, "leads", { status: status || undefined, website: website || undefined, q: search || undefined, searchId });
+  const saved = useSavedList<Lead, LeadRow>(project, "leads", { status: status || undefined, website: website || undefined, q: search || undefined, searchId });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [notesFor, setNotesFor] = useState<Row<Lead> | null>(null);
+  const [notesFor, setNotesFor] = useState<LeadRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [checking, setChecking] = useState(false);
   const emails = useMutation({
     mutationFn: (ids: string[]) => api<{ checked: number; withEmails: number }>(`/projects/${project.id}/leads/emails`, { method: "POST", body: { ids, method: "website" } }),
     onSuccess: saved.refresh,
@@ -274,13 +280,27 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
   const merged = saved.rows.map((r) => ({ ...withEmails(r), _row: r }));
   const columns: Column<(typeof merged)[number]>[] = [
     ...leadColumns().map((c) => c as unknown as Column<(typeof merged)[number]>),
+    {
+      key: "score",
+      header: "Score",
+      title: "How many reasons there are to contact them, 0 to 100",
+      sortValue: (r) => r._row.score,
+      render: (r) => (
+        <button type="button" onClick={() => setNotesFor(r._row)} className="flex max-w-72 items-center gap-2 text-left text-[13px] text-muted hover:text-ink">
+          <Score value={r._row.score} />
+          <span className="truncate">{r._row.reasons[0]?.text ?? "No reasons yet"}</span>
+        </button>
+      ),
+    },
     ...workColumns<Lead>(
       (row, s) => saved.patch.mutate({ id: row.id, body: { status: s } }),
-      (row) => setNotesFor(row),
+      (row) => setNotesFor(row as LeadRow),
     ).map((c) => ({ ...c, render: (r: (typeof merged)[number]) => c.render(r._row), sortValue: c.sortValue ? (r: (typeof merged)[number]) => c.sortValue!(r._row) : undefined })),
   ];
 
   return (
+    <>
+    <CheckProgress project={project} onDone={() => void saved.refresh()} />
     <Card>
       <CardHeader
         title={`${saved.total} leads`}
@@ -299,7 +319,7 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
                 </Select>
               }
             />
-            <ExportButton filename={`${project.name}-leads.csv`} rows={async () => (await saved.all()).map((r) => ({ ...leadCsv([withEmails(r)])[0], status: PIPELINE_LABELS[r.status], notes: r.notes, tags: r.tags.join("; ") }))} />
+            <ExportButton filename={`${project.name}-leads.csv`} rows={async () => (await saved.all()).map((r) => ({ ...leadCsv([withEmails(r)])[0], status: PIPELINE_LABELS[r.status], score: r.score, reasons: r.reasons.map((reason) => reason.text).join("; "), next_contact: r.nextContactOn, last_contacted: r.lastContactedOn, notes: r.notes, tags: r.tags.join("; ") }))} />
           </div>
         }
       />
@@ -307,9 +327,13 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
         count={ids.length}
         pending={saved.bulk.isPending}
         onStatus={(s) => saved.bulk.mutate({ ids, status: s })}
+        onNext={(day) => saved.bulk.mutate({ ids, nextContactOn: day })}
         onTag={(tags) => saved.bulk.mutate({ ids, addTags: tags })}
         onDelete={() => setConfirmDelete(true)}
       >
+        <Button size="sm" onClick={() => setChecking(true)} title="Looks at each selected business's website and reviews for reasons to contact it. The price is shown first.">
+          <SearchCheck className="size-3.5" aria-hidden /> Check
+        </Button>
         <Button size="sm" loading={emails.isPending} disabled={emailPrice.estimate?.max === 0} onClick={() => emails.mutate(ids.slice(0, 100))} title="Reads each selected business's homepage for a contact email. Leads without a website, or with an email already, are skipped.">
           <Mail className="size-3.5" aria-hidden /> Find emails
           {emailPrice.estimate && (emailPrice.estimate.max === 0 ? " · none to look up" : ` · ${priceRange(emailPrice.estimate)}`)}
@@ -327,12 +351,15 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
         <DataTable rows={merged} columns={columns} rowKey={(r) => r._row.id} caption="Leads" selection={{ selected, onChange: setSelected, label: (r) => r.name }} empty="No leads match." />
       )}
       <MoreRows shown={saved.rows.length} total={saved.total} loading={saved.list.isFetchingNextPage} onMore={() => void saved.list.fetchNextPage()} />
-      <NotesPanel
-        row={notesFor}
-        title={notesFor?.data.name ?? ""}
+      <PersonPanel
+        project={project}
+        // The list's own copy once it reloads; the last one seen when a filter now hides the row.
+        person={notesFor && { kind: "leads", row: saved.rows.find((r) => r.id === notesFor.id) ?? notesFor }}
         onClose={() => setNotesFor(null)}
         saving={saved.patch.isPending}
-        onSave={(body) => notesFor && saved.patch.mutate({ id: notesFor.id, body }, { onSuccess: () => setNotesFor(null) })}
+        error={saved.patch.error}
+        onPatch={(id, body) => saved.patch.mutate({ id, body })}
+        onChange={() => void saved.refresh()}
       />
       <ConfirmDialog
         open={confirmDelete}
@@ -351,8 +378,10 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
           })
         }
       >
-        Their notes and status go with them. A later lead search may find and save them again.
+        Their notes, history and status go with them. A later lead search may find and save them again.
       </ConfirmDialog>
+      <CheckDialog project={project} ids={ids} open={checking} onClose={() => setChecking(false)} />
     </Card>
+    </>
   );
 }

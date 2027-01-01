@@ -69,7 +69,7 @@ defineJob("maintenance.cleanup", 1, async () => {
   await dataDb.delete(schema.apiCache).where(lt(schema.apiCache.expiresAt, new Date()));
   await cleanupOAuth();
   const abandoned = { status: "failed" as const, error: "Interrupted before it finished", finishedAt: new Date() };
-  for (const table of [schema.monitorRuns, schema.leadSearches] as const) {
+  for (const table of [schema.monitorRuns, schema.leadSearches, schema.leadChecks] as const) {
     await dataDb
       .update(table)
       .set(abandoned)

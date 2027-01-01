@@ -5,6 +5,7 @@ import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { clipped, optionalFlag, optionalList, optionalNumber, optionalText } from "../lib/clip";
 import { requireProject, requireUser } from "../lib/context";
+import { day } from "../lib/dates";
 import { analyseCreator, ANALYSE_USD } from "../lib/creators";
 import { notFound, parse, uuidParam } from "../lib/errors";
 import { assertRoom } from "../lib/limits";
@@ -153,11 +154,19 @@ export async function creatorRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: { saved: rows.length } });
   });
 
+  app.get<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", async (request) => {
+    const user = await requireUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    const [row] = await dataDb.select().from(schema.creators).where(and(eq(schema.creators.id, uuidParam(request.params.creatorId, "Creator")), eq(schema.creators.projectId, project.id))).limit(1);
+    if (!row) throw notFound("Creator");
+    return { ok: true, data: row };
+  });
+
   app.patch<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const id = uuidParam(request.params.creatorId, "Creator");
-    const input = parse(z.object({ status: status.optional(), notes: z.string().max(5000).optional(), tags: tags.optional() }), request.body);
+    const input = parse(z.object({ status: status.optional(), notes: z.string().max(5000).optional(), tags: tags.optional(), nextContactOn: day.nullable().optional() }), request.body);
     const [row] = await dataDb
       .update(schema.creators)
       .set({ ...input, updatedAt: new Date() })
@@ -170,11 +179,12 @@ export async function creatorRoutes(app: FastifyInstance) {
   app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators/bulk", async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
-    const input = parse(z.object({ ids, status: status.optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
+    const input = parse(z.object({ ids, status: status.optional(), nextContactOn: day.nullable().optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
     const rows = await dataDb
       .update(schema.creators)
       .set({
         status: input.status,
+        nextContactOn: input.nextContactOn,
         tags: sql`(select array(select distinct t from unnest(${schema.creators.tags} || ${textArray(input.addTags)}) t where not (t = any(${textArray(input.removeTags)}))))`,
         updatedAt: new Date(),
       })

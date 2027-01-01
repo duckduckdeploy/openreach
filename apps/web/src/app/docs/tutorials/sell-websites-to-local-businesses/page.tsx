@@ -166,15 +166,17 @@ export default function SellWebsitesPage() {
         </Step>
         <Step title="Upsell the businesses with weak sites">
           <p>
-            Run a second search for the same trades with a website, open the sites, and add the weak ones to the list with a note on what to fix.
-            Use <Ui>Find emails</Ui> to read a contact address from each homepage.
+            Run a second search for the same trades with a website, select the leads and press <Ui>Check</Ui>. Each one gets a score and plain
+            reasons, such as “Slow on a phone” or “Website is not set up for phone screens”, with a screenshot to show the owner. The check also
+            picks up an email address from the homepage.
           </p>
         </Step>
       </Steps>
 
       <Callout tone="cost" title="What it costs">
         <p>
-          $0.07 per Google Maps page of up to 20 businesses and $0.01 per homepage read for an email, on your own HybridAPI key. Saving, statuses,
+          $0.07 per Google Maps page of up to 20 businesses, $0.01 per homepage read for an email and $0.08 per website check with a
+          screenshot, on your own HybridAPI key. Saving, statuses,
           notes and export are free.
         </p>
       </Callout>
