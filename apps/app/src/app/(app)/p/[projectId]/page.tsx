@@ -155,7 +155,7 @@ function Overview({ project }: { project: Project }) {
   const keyword = project.keywords?.[0] ?? "";
 
   const areas = [
-    { href: `${p}/creators?tab=find${keyword ? `&q=${encodeURIComponent(keyword)}` : ""}`, icon: Users, title: "Find influencers", text: "Creators on YouTube, TikTok and Instagram who reach your audience." },
+    { href: `${p}/creators?tab=find${keyword ? `&q=${encodeURIComponent(keyword)}` : ""}`, icon: Users, title: "Find influencers", text: "Creators on YouTube, TikTok, Instagram and X who reach your audience." },
     { href: `${p}/leads`, icon: MapPin, title: "Build a lead list", text: "Businesses on Google Maps that fit your pitch, across whole cities." },
     { href: `${p}/follow-ups`, icon: CalendarClock, title: "Follow up", text: "Everyone you planned to contact today, with what was said before." },
     { href: `${p}/reviews`, icon: Star, title: "Watch your reviews", text: "New Google reviews of your business and your competitors, with replies drafted for you." },

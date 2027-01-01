@@ -14,7 +14,7 @@ import { textArray } from "../lib/sql";
 import { getYep } from "../lib/yep";
 import { assertWithinCeiling } from "../services/run-lookup";
 
-const platform = z.enum(PLATFORM_IDS as ["youtube", "tiktok", "instagram"]);
+const platform = z.enum(PLATFORM_IDS as ["youtube", "tiktok", "instagram", "x"]);
 const status = z.enum(PIPELINE);
 const tags = z.array(z.string().trim().min(1).max(40)).max(20);
 const ids = z.array(z.string().uuid()).min(1).max(1000);

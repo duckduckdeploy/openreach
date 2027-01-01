@@ -82,7 +82,7 @@ const creatorFaqs: Faq[] = [
   {
     question: 'How is the engagement rate worked out?',
     answer: [
-      'On TikTok and Instagram it is the average likes plus comments of a creator’s recent posts, divided by their followers. On YouTube, where listings show views and not likes, it is the average views of recent videos divided by subscribers. Both are shown as a percentage.',
+      'On TikTok, Instagram and X it is the average likes plus comments of a creator’s recent posts, divided by their followers. On YouTube, where listings show views and not likes, it is the average views of recent videos divided by subscribers. Both are shown as a percentage.',
     ],
   },
   {
@@ -134,7 +134,7 @@ const communityFaqs: Faq[] = [
 ];
 
 const influencerSteps: ToolSection[] = [
-  { title: 'Search a niche', body: 'Type the words your audience uses, pick YouTube, TikTok or Instagram, and a country.' },
+  { title: 'Search a niche', body: 'Type the words your audience uses, pick YouTube, TikTok, Instagram or X, and a country.' },
   { title: 'Shortlist', body: 'Creators who keep coming up for your niche rank first. Filter by followers, engagement or an email in the bio.' },
   { title: 'Analyse and save', body: 'Analyse the promising ones for real averages and contacts, then save them to a project with a status.' },
 ];
@@ -163,10 +163,10 @@ export const tools: ResearchTool[] = [
     absoluteTitle: true,
     h1: 'Influencer search tool',
     headline: 'Find creators who reach your audience.',
-    summary: 'Creators on YouTube, TikTok and Instagram for any niche, with followers, average views, engagement and contacts.',
-    description: 'Open-source influencer search tool: find creators on YouTube, TikTok and Instagram by niche, with followers, engagement rate and emails from their bio.',
-    lede: 'Search a niche once and see the creators who keep coming up for it on YouTube, TikTok or Instagram. Analyse the promising ones for their real reach, then keep a shortlist with where outreach stands.',
-    points: ['YouTube, TikTok and Instagram', 'Engagement and average views', 'Emails and links from the bio'],
+    summary: 'Creators on YouTube, TikTok, Instagram and X for any niche, with followers, average views, engagement and contacts.',
+    description: 'Open-source influencer search tool: find creators on YouTube, TikTok, Instagram and X by niche, with followers, engagement rate and emails from their bio.',
+    lede: 'Search a niche once and see the creators who keep coming up for it on YouTube, TikTok, Instagram or X. Analyse the promising ones for their real reach, then keep a shortlist with where outreach stands.',
+    points: ['YouTube, TikTok, Instagram and X', 'Engagement and average views', 'Emails and links from the bio'],
     appPath: '/tools/influencer-finder',
     worksWith: ['youtube', 'tiktok', 'instagram'],
     sectionsTitle: 'Influencer search results, explained',
@@ -184,7 +184,7 @@ export const tools: ResearchTool[] = [
     ],
     steps: influencerSteps,
     costs: [
-      { action: 'YouTube or TikTok search, one page', price: '$0.02' },
+      { action: 'YouTube, TikTok or X search, one page', price: '$0.02' },
       { action: 'Instagram search, one page', price: '$0.03' },
       { action: 'Analyse one creator (profile and recent posts)', price: '$0.02 – $0.03' },
     ],
@@ -634,7 +634,7 @@ export const tools: ResearchTool[] = [
 ];
 
 export const TOOL_GROUPS: { id: string; group: ToolGroup; title: string; lede: string }[] = [
-  { id: 'influencer-tools', group: 'Influencers', title: 'Influencer search tools', lede: 'Creators on YouTube, TikTok and Instagram for any niche, and the numbers that tell you if they are worth it.' },
+  { id: 'influencer-tools', group: 'Influencers', title: 'Influencer search tools', lede: 'Creators on YouTube, TikTok, Instagram and X for any niche, and the numbers that tell you if they are worth it.' },
   { id: 'lead-tools', group: 'Leads', title: 'Lead generation tools', lede: 'Local businesses from Google Maps, filtered for your pitch, with emails and a pipeline.' },
   { id: 'community-tools', group: 'Communities', title: 'Brand monitoring and community tools', lede: 'Where people talk about you, where they ask for what you sell, and where to be active.' },
 ];

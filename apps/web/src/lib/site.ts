@@ -22,7 +22,7 @@ export const SITE_NAME = 'OpenReach';
 /** Homepage title tag: keyword first. */
 export const SITE_TITLE = 'Open-Source Lead Generation Tool & Influencer Finder';
 export const SITE_DESCRIPTION =
-  'Open-source lead generation tool: find influencers on YouTube, TikTok and Instagram, local leads on Google Maps, brand mentions and customers on Reddit.';
+  'Open-source lead generation tool: find influencers on YouTube, TikTok, Instagram and X, local leads on Google Maps, brand mentions and customers on Reddit.';
 
 export const NAV_LINKS = [
   { href: '/tools', label: 'Tools' },

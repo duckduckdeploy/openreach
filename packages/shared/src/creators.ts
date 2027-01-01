@@ -1,6 +1,6 @@
 import type { FieldDef } from "./rules";
 
-export const PLATFORMS = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram" } as const;
+export const PLATFORMS = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", x: "X" } as const;
 export type Platform = keyof typeof PLATFORMS;
 export const PLATFORM_IDS = Object.keys(PLATFORMS) as Platform[];
 
@@ -20,7 +20,7 @@ export type CreatorPost = {
  */
 export type Creator = {
   platform: Platform;
-  /** Platform ID: a YouTube channel ID, a TikTok user ID or an Instagram user ID. */
+  /** Platform ID: a YouTube channel ID, a TikTok, Instagram or X user ID. */
   id: string;
   handle: string;
   name: string | null;

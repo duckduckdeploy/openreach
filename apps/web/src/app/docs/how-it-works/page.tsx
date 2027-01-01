@@ -41,7 +41,7 @@ export default function HowItWorksPage() {
         caption="Data sources"
         head={['Data', 'Source', 'Cost']}
         rows={[
-          ['YouTube, TikTok and Instagram creators', 'HybridAPI', 'Paid per call, from your key'],
+          ['YouTube, TikTok, Instagram and X creators', 'HybridAPI', 'Paid per call, from your key'],
           ['Businesses on Google Maps', 'Google’s official Places data, through HybridAPI', 'Paid per page of 20'],
           ['Reddit, X, YouTube and TikTok posts, Google News', 'HybridAPI’s own search of each platform', 'Paid per page'],
           ['Quora, LinkedIn and most other communities', 'Google search results restricted to each site, through HybridAPI', 'Paid per search'],

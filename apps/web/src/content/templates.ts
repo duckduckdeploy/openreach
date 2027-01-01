@@ -535,7 +535,7 @@ If you have a media kit or rate card, I’d love to see it. And if it’s not a 
       {
         id: 'paid-sponsorship',
         title: 'Paid sponsorship',
-        when: 'For a paid video, post or integration on YouTube, TikTok or Instagram. Send it to the business email in their bio or channel, not a DM, if they list one.',
+        when: 'For a paid video, post or integration on YouTube, TikTok, Instagram or X. Send it to the business email in their bio or channel, not a DM, if they list one.',
         subjects: ['Paid sponsorship: {product} × {channel_name}', 'Sponsorship for your {topic} videos'],
         body: `Hi {creator_name},
 
@@ -689,7 +689,7 @@ Could you send your media kit and rates for {deliverable}? We’ll decide within
     ],
     openreach: {
       title: 'Find creators and track every pitch',
-      body: 'OpenReach finds creators on YouTube, TikTok and Instagram for your niche, with followers, average views, engagement and the contacts in their bio, and keeps each one in an influencer CRM with a status and notes. It never contacts creators for you: you write and send every message yourself.',
+      body: 'OpenReach finds creators on YouTube, TikTok, Instagram and X for your niche, with followers, average views, engagement and the contacts in their bio, and keeps each one in an influencer CRM with a status and notes. It never contacts creators for you: you write and send every message yourself.',
       links: [
         { href: '/tools/influencer-search-tool', label: 'Open the influencer search tool' },
         { href: '/features/influencer-crm', label: 'See the influencer CRM' },

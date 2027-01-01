@@ -22,7 +22,7 @@ export const metadata = pageMeta({
 const textLink = 'font-medium text-accent-text underline decoration-accent-line underline-offset-4 transition-colors hover:decoration-accent';
 
 const everything = [
-  'Influencer search on YouTube, TikTok and Instagram',
+  'Influencer search on YouTube, TikTok, Instagram and X',
   'Creator analysis: engagement, average views, contacts',
   'Google Maps leads with filter rules and emails',
   'Lead searches across whole cities',

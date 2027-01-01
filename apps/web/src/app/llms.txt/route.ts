@@ -17,7 +17,7 @@ export function GET() {
     '',
     `> ${SITE_DESCRIPTION}`,
     '',
-    'OpenReach is an open-source (MIT) lead generation tool: influencer search on YouTube, TikTok and Instagram, local business leads from Google Maps, brand monitoring across 60+ communities, and finding people who ask for what you sell on Reddit, Quora and forums. It runs online or self-hosted with Docker, and AI agents can use every feature through its MCP server and REST API. It never posts or sends messages for its users, and never works around sites that block automated visits.',
+    'OpenReach is an open-source (MIT) lead generation tool: influencer search on YouTube, TikTok, Instagram and X, local business leads from Google Maps, brand monitoring across 60+ communities, and finding people who ask for what you sell on Reddit, Quora and forums. It runs online or self-hosted with Docker, and AI agents can use every feature through its MCP server and REST API. It never posts or sends messages for its users, and never works around sites that block automated visits.',
     '',
     `- Source code: ${GITHUB_URL}`,
     `- MCP server: ${MCP_URL}`,

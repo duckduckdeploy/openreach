@@ -42,7 +42,7 @@ function define<S extends z.ZodObject>(lookup: Lookup<S>): Lookup {
   return lookup as unknown as Lookup;
 }
 
-const platform = z.enum(PLATFORM_IDS as ["youtube", "tiktok", "instagram"]);
+const platform = z.enum(PLATFORM_IDS as ["youtube", "tiktok", "instagram", "x"]);
 const handle = z.string().trim().min(1).max(200).describe("Handle (with or without @), profile URL, or YouTube channel ID");
 const country = z.string().trim().length(2).toLowerCase().optional().describe("ISO country code, e.g. us. Defaults to the project's country.");
 const language = z.string().min(2).max(10).optional().describe("Language code, e.g. en. Defaults to the project's language.");
@@ -122,7 +122,7 @@ export const lookups: Lookup[] = [
     name: "find_creators",
     title: "Find creators",
     description:
-      "Creators on YouTube, TikTok or Instagram for a niche keyword, ranked by how often and how widely they appear for it. Returns followers where search shows them; run analyse_creator for averages, engagement and contacts.",
+      "Creators on YouTube, TikTok, Instagram or X for a niche keyword, ranked by how often and how widely they appear for it. Returns followers where search shows them; run analyse_creator for averages, engagement and contacts.",
     feature: "influencers",
     ttl: DAY,
     input: z.object({
