@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { clipped, optionalFlag, optionalList, optionalNumber, optionalText } from "../lib/clip";
-import { requireProject, requireUser } from "../lib/context";
+import { EDIT, requireProject, requireUser, VIEW } from "../lib/context";
 import { day } from "../lib/dates";
 import { analyseCreator, ANALYSE_USD } from "../lib/creators";
 import { notFound, parse, uuidParam } from "../lib/errors";
@@ -78,7 +78,7 @@ function columns(creator: Creator) {
 }
 
 export async function creatorRoutes(app: FastifyInstance) {
-  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/creators", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/creators", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const q = parse(
@@ -114,7 +114,7 @@ export async function creatorRoutes(app: FastifyInstance) {
   });
 
   // Saving a creator already in the list updates its numbers and keeps its status, notes and tags.
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators", async (request, reply) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ creators: z.array(creatorInput).min(1).max(500), status: status.optional(), tags: tags.default([]) }), request.body);
@@ -154,7 +154,7 @@ export async function creatorRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: { saved: rows.length } });
   });
 
-  app.get<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", async (request) => {
+  app.get<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const [row] = await dataDb.select().from(schema.creators).where(and(eq(schema.creators.id, uuidParam(request.params.creatorId, "Creator")), eq(schema.creators.projectId, project.id))).limit(1);
@@ -162,7 +162,7 @@ export async function creatorRoutes(app: FastifyInstance) {
     return { ok: true, data: row };
   });
 
-  app.patch<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", async (request) => {
+  app.patch<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const id = uuidParam(request.params.creatorId, "Creator");
@@ -176,7 +176,7 @@ export async function creatorRoutes(app: FastifyInstance) {
     return { ok: true, data: row };
   });
 
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators/bulk", async (request) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators/bulk", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids, status: status.optional(), nextContactOn: day.nullable().optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
@@ -193,7 +193,7 @@ export async function creatorRoutes(app: FastifyInstance) {
     return { ok: true, data: { updated: rows.length } };
   });
 
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators/delete", async (request) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators/delete", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids }), request.body);
@@ -205,7 +205,7 @@ export async function creatorRoutes(app: FastifyInstance) {
   });
 
   /** Re-reads saved creators' profiles and recent posts. Paid; ?dryRun=1 for the price, ?maxCostUsd= for a ceiling. */
-  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/creators/analyse", async (request) => {
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/creators/analyse", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(25) }), request.body);

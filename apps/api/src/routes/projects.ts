@@ -1,14 +1,15 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { countryByIso } from "@openreach/shared";
+import { countryByIso, type ProjectRole } from "@openreach/shared";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
-import { requireProject, requireSessionUser, requireUser } from "../lib/context";
+import { EDIT, requireProject, requireSessionUser, requireUser, VIEW } from "../lib/context";
 import { toDomain } from "../lib/domain";
 import { badRequest, parse } from "../lib/errors";
 import { assertProjectRoom, ceilingOf, MAX_CONTEXT_BYTES } from "../lib/limits";
 import { locationInfo } from "../lib/locations";
 import { getYep, monthSpend } from "../lib/yep";
+import { sharedProjects } from "../services/members";
 import { assertWithinCeiling } from "../services/run-lookup";
 import { describeWebsite, WEBSITE_ESTIMATE, websiteDomain, websiteInput } from "../services/website";
 
@@ -54,6 +55,9 @@ async function marketFields(input: { locationCode?: number; locationName?: strin
   return { country: input.country ?? info.country, locationName: input.locationName ?? info.name };
 }
 
+/** A project as its owner or a member sees it. */
+const projectView = ({ userId: _, ...project }: typeof schema.projects.$inferSelect, role: ProjectRole = "owner") => ({ ...project, role });
+
 export async function projectRoutes(app: FastifyInstance) {
   app.get("/projects", async (request) => {
     const user = await requireUser(request);
@@ -62,7 +66,8 @@ export async function projectRoutes(app: FastifyInstance) {
       .from(schema.projects)
       .where(eq(schema.projects.userId, user.id))
       .orderBy(desc(schema.projects.createdAt));
-    return { ok: true, data: rows };
+    const shared = await sharedProjects(user.id);
+    return { ok: true, data: [...rows.map((row) => projectView(row)), ...shared.map(({ project, role, owner }) => ({ ...projectView(project, role), sharedBy: owner }))] };
   });
 
   app.post("/projects", async (request, reply) => {
@@ -73,7 +78,7 @@ export async function projectRoutes(app: FastifyInstance) {
       .insert(schema.projects)
       .values({ ...input, ...(await marketFields(input)), domain: input.domain ? toDomain(input.domain) : null, userId: user.id })
       .returning();
-    return reply.status(201).send({ ok: true, data: project });
+    return reply.status(201).send({ ok: true, data: projectView(project!) });
   });
 
   /** Reads a website and suggests how to fill in a project for it. Paid; saves nothing. ?dryRun=1, ?maxCostUsd=. */
@@ -85,12 +90,12 @@ export async function projectRoutes(app: FastifyInstance) {
     return { ok: true, data: await describeWebsite(await getYep({ userId: user.id, feature: "projects" }), domain) };
   });
 
-  app.get<{ Params: { projectId: string } }>("/projects/:projectId", async (request) => {
+  app.get<{ Params: { projectId: string } }>("/projects/:projectId", VIEW, async (request) => {
     const user = await requireUser(request);
-    return { ok: true, data: await requireProject(user.id, request.params.projectId) };
+    return { ok: true, data: projectView(await requireProject(user.id, request.params.projectId), user.member?.role) };
   });
 
-  app.patch<{ Params: { projectId: string } }>("/projects/:projectId", async (request) => {
+  app.patch<{ Params: { projectId: string } }>("/projects/:projectId", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(
@@ -103,7 +108,7 @@ export async function projectRoutes(app: FastifyInstance) {
       .set({ ...input, ...(await marketFields(input, project.country)), domain: input.domain === undefined ? undefined : input.domain ? toDomain(input.domain) : null })
       .where(eq(schema.projects.id, project.id))
       .returning();
-    return { ok: true, data: updated };
+    return { ok: true, data: projectView(updated!, user.member?.role) };
   });
 
   /** The project's own monthly limit. Like the account's, only the signed-in user changes it: an agent cannot raise it. */
@@ -112,7 +117,7 @@ export async function projectRoutes(app: FastifyInstance) {
     const project = await requireProject(user.id, request.params.projectId);
     const { monthlyLimitUsd } = parse(z.object({ monthlyLimitUsd: z.number().positive().max(100000).nullable() }), request.body);
     const [updated] = await dataDb.update(schema.projects).set({ monthlyLimitUsd }).where(eq(schema.projects.id, project.id)).returning();
-    return { ok: true, data: updated };
+    return { ok: true, data: projectView(updated!, user.member?.role) };
   });
 
   app.get<{ Params: { projectId: string } }>("/projects/:projectId/spend", async (request) => {

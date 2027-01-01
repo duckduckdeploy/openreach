@@ -46,6 +46,12 @@ export default function PrivacyPage() {
         . OpenReach does not process payments.
       </p>
 
+      <h2>People you invite</h2>
+      <p>
+        When you invite someone to a project, OpenReach stores their email address and, where it can, emails them a link that names your email address. People in
+        a project see everything in it. Remove them to end that.
+      </p>
+
       <h2>Tools you connect</h2>
       <p>
         If you connect Slack, a webhook or HubSpot to a project, OpenReach sends them that project&apos;s news or the leads you choose. Their addresses and keys

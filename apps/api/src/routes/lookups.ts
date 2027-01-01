@@ -4,7 +4,7 @@ import { and, eq, gt, gte, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db, schema } from "../db";
-import { requireProject, requireUser } from "../lib/context";
+import { EDIT, requireProject, requireUser } from "../lib/context";
 import { parse } from "../lib/errors";
 import { locationInfo } from "../lib/locations";
 import { apiAvailable } from "../lib/community";
@@ -80,6 +80,7 @@ export async function lookupRoutes(app: FastifyInstance) {
    */
   app.post<{ Params: { projectId: string; name: string }; Querystring: { dryRun?: string; refresh?: string; cachedOnly?: string; maxCostUsd?: string } }>(
     "/projects/:projectId/lookups/:name",
+    EDIT,
     async (request) => {
       const user = await requireUser(request);
       const project = await requireProject(user.id, request.params.projectId);

@@ -65,7 +65,7 @@ export function FollowUps({ project }: { project: Project }) {
       render: (item) => (
         <span className="flex gap-1">
           {[1, 7].map((days) => (
-            <Button key={days} size="sm" variant="ghost" disabled={patch.isPending} onClick={() => patch.mutate({ item, body: { nextContactOn: localDay(days) } })}>
+            <Button edits key={days} size="sm" variant="ghost" disabled={patch.isPending} onClick={() => patch.mutate({ item, body: { nextContactOn: localDay(days) } })}>
               {days === 1 ? "Tomorrow" : "1 week"}
             </Button>
           ))}

@@ -47,7 +47,7 @@ export function FirstSearches({ project }: { project: Project }) {
         title="Good first searches"
         description="Suggested from your website. Each opens filled in, and you start it there."
         action={
-          <Button size="sm" variant="ghost" loading={dismiss.isPending} onClick={() => dismiss.mutate()}>
+          <Button edits size="sm" variant="ghost" loading={dismiss.isPending} onClick={() => dismiss.mutate()}>
             <X className="size-3.5" aria-hidden /> Hide
           </Button>
         }

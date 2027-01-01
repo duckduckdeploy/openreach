@@ -107,6 +107,14 @@ export const docPages: DocPage[] = [
     section: 'Tutorials',
   },
   {
+    slug: 'people',
+    title: 'People',
+    h1: 'Share a project with a colleague or a client',
+    seoTitle: 'Share a Project with Your Team or a Client',
+    description: 'Invite someone to one OpenReach project: to work in it on your key and limits, or only to look. Change or end their access at any time.',
+    section: 'Start here',
+  },
+  {
     slug: 'connections',
     title: 'Connections',
     h1: 'Connect Slack, Google Sheets, HubSpot and webhooks',

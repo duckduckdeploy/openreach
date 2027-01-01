@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ExternalLink, FolderPlus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
-import { Button, cx, ErrorNote, Select } from "@/components/ui";
+import { Button, cx, ErrorNote, Select, useCanEdit } from "@/components/ui";
 import { api, compact } from "@/lib/api";
 import { useProjects } from "@/lib/hooks";
 import { isToolsScope } from "@/lib/scope";
@@ -59,8 +59,9 @@ export function Percent({ value }: { value: number | null | undefined }) {
 }
 
 export function StatusSelect({ value, onChange, label }: { value: PipelineStatus; onChange: (status: PipelineStatus) => void; label: string }) {
+  const canEdit = useCanEdit();
   return (
-    <Select value={value} onChange={(event) => onChange(event.target.value as PipelineStatus)} aria-label={label} className="h-8 w-32 text-[13px]">
+    <Select value={value} onChange={(event) => onChange(event.target.value as PipelineStatus)} aria-label={label} disabled={!canEdit} className="h-8 w-32 text-[13px]">
       {PIPELINE.map((status) => (
         <option key={status} value={status}>
           {PIPELINE_LABELS[status]}
@@ -117,7 +118,7 @@ export function SaveToProject({ scopeId, kind, rows, onSaved, label = "Save" }: 
         {!inProject && (
           <Select value={chosen} onChange={(event) => setChosen(event.target.value)} aria-label="Project to save to" className="h-8 w-44 text-[13px]">
             <option value="">Choose a project…</option>
-            {projects.data?.map((project) => (
+            {projects.data?.filter((project) => project.role !== "view").map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
               </option>

@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
-import { requireProject, requireUser } from "../lib/context";
+import { EDIT, requireProject, requireUser, VIEW } from "../lib/context";
 import { notFound, parse, uuidParam } from "../lib/errors";
 import { assertRoom, ceilingOf } from "../lib/limits";
 import { AI_MIN_USD } from "../lib/mention-search";
@@ -18,7 +18,7 @@ type Paid = { dryRun?: string; maxCostUsd?: string };
 
 /** Google reviews of the user's own business and of competitors. Replies are drafted here and posted by the user. */
 export async function reviewRoutes(app: FastifyInstance) {
-  app.get<{ Params: { projectId: string } }>("/projects/:projectId/review-watches", async (request) => {
+  app.get<{ Params: { projectId: string } }>("/projects/:projectId/review-watches", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const [watches, counts] = await Promise.all([
@@ -36,7 +36,7 @@ export async function reviewRoutes(app: FastifyInstance) {
   });
 
   /** Starts watching a business and reads its reviews a first time. ?dryRun=1 for the price, ?maxCostUsd= for a ceiling on the first check. */
-  app.post<{ Params: { projectId: string }; Querystring: Paid }>("/projects/:projectId/review-watches", async (request, reply) => {
+  app.post<{ Params: { projectId: string }; Querystring: Paid }>("/projects/:projectId/review-watches", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(watchInput, request.body);
@@ -50,7 +50,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: watchView(check) });
   });
 
-  app.patch<{ Params: { watchId: string } }>("/review-watches/:watchId", async (request) => {
+  app.patch<{ Params: { watchId: string } }>("/review-watches/:watchId", EDIT, async (request) => {
     const user = await requireUser(request);
     const { watch } = await requireWatch(user.id, request.params.watchId);
     const input = parse(watchPatch, request.body);
@@ -63,7 +63,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, data: watchView(row!) };
   });
 
-  app.delete<{ Params: { watchId: string } }>("/review-watches/:watchId", async (request) => {
+  app.delete<{ Params: { watchId: string } }>("/review-watches/:watchId", EDIT, async (request) => {
     const user = await requireUser(request);
     const { watch } = await requireWatch(user.id, request.params.watchId);
     await dataDb.delete(schema.reviewWatches).where(eq(schema.reviewWatches.id, watch.id));
@@ -71,7 +71,7 @@ export async function reviewRoutes(app: FastifyInstance) {
   });
 
   /** Reads the newest reviews now, in the background (202). Paid. */
-  app.post<{ Params: { watchId: string }; Querystring: Paid }>("/review-watches/:watchId/checks", async (request, reply) => {
+  app.post<{ Params: { watchId: string }; Querystring: Paid }>("/review-watches/:watchId/checks", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const { watch, project } = await requireWatch(user.id, request.params.watchId);
     if (request.query.dryRun === "1") return { ok: true, data: { estimate: CHECK_ESTIMATE, dryRun: true } };
@@ -82,7 +82,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     return reply.status(202).send({ ok: true, data: { ...watchView(check), estimate: CHECK_ESTIMATE } });
   });
 
-  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/reviews", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/reviews", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const q = parse(
@@ -117,7 +117,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     return { ok: true, data: { total: total?.n ?? 0, reviews: rows.map((row) => ({ ...row.review, business: row.business, kind: row.kind })) } };
   });
 
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/reviews/status", async (request) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/reviews/status", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(500), status: z.enum(MENTION_STATUSES) }), request.body);
@@ -130,7 +130,7 @@ export async function reviewRoutes(app: FastifyInstance) {
   });
 
   /** Drafts a public reply to one review of the user's own business. Paid; nothing is posted. */
-  app.post<{ Params: { projectId: string; reviewId: string }; Querystring: Paid }>("/projects/:projectId/reviews/:reviewId/reply", async (request) => {
+  app.post<{ Params: { projectId: string; reviewId: string }; Querystring: Paid }>("/projects/:projectId/reviews/:reviewId/reply", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const { instructions } = parse(z.object({ instructions: z.string().trim().max(1000).optional() }), request.body ?? {});

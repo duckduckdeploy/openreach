@@ -11,7 +11,7 @@ export function safeError(error: unknown): unknown {
 }
 
 /** Links that open something by themselves (a CSV feed, a shared report) are keys: the log keeps only their start. */
-export const loggedUrl = (url: string) => url.replace(/(\/(?:feeds|shared-reports)\/[\w-]{6})[\w-]+/, "$1…");
+export const loggedUrl = (url: string) => url.replace(/(\/(?:feeds|shared-reports|invites)\/[\w-]{6})[\w-]+/, "$1…");
 
 /** What Fastify logs about a request, without the keys some addresses carry. */
 export const loggedRequest = (request: FastifyRequest) => ({ method: request.method, url: loggedUrl(request.url), host: request.host, remoteAddress: request.ip, remotePort: request.socket?.remotePort });

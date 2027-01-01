@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "../db";
 import { env } from "../env";
 import { deleteUserData, hasAccounts, revokeAccess } from "../services/account";
+import { isInvited } from "../services/members";
 import { notFound } from "./errors";
 import { canSendMail, sendMail } from "./mail";
 
@@ -19,7 +20,8 @@ function mailLater(to: string, subject: string, text: string) {
   void sendMail({ to, subject, text }).catch((error: unknown) => console.error(`Could not send "${subject}":`, (error as Error).message));
 }
 
-const signUpClosed = async () => env.SIGN_UP === "closed" && (await hasAccounts());
+/** Closed to everyone but the people invited to a project, who send their invitation along. */
+const signUpClosed = async (email: unknown, headers: Headers | undefined) => env.SIGN_UP === "closed" && (await hasAccounts()) && !(await isInvited(headers?.get("x-openreach-invite"), email));
 const closedError = () => new APIError("FORBIDDEN", { code: "SIGN_UP_CLOSED", message: "New accounts are turned off on this install" });
 
 // The app proxies /api/* to this server, so auth cookies are first-party to APP_URL.
@@ -90,7 +92,7 @@ export const auth = betterAuth({
   hooks: {
     // Before the library looks the address up: its answer would otherwise differ for one that has an account.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/sign-up/email" && (await signUpClosed())) throw closedError();
+      if (ctx.path === "/sign-up/email" && (await signUpClosed(ctx.body?.email, ctx.headers))) throw closedError();
     }),
   },
   // Deleting an account needs the password (or a sign-in within the last day) and takes everything with it.
@@ -98,10 +100,10 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
+        before: async (user, ctx) => {
           // The website's free tools run as a built-in account under this domain (services/public-tools.ts).
           if (user.email.toLowerCase().endsWith("@openreach.invalid")) throw new APIError("BAD_REQUEST", { message: "Use a real email address" });
-          if (await signUpClosed()) throw closedError();
+          if (await signUpClosed(user.email, ctx?.headers)) throw closedError();
           // Without a mail server nobody could confirm an address, and turning one on later must not lock these accounts out.
           if (!canSendMail()) return { data: { ...user, emailVerified: true } };
         },

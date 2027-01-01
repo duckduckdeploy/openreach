@@ -1,4 +1,5 @@
-import { and, eq } from "drizzle-orm";
+import type { MemberRole } from "@openreach/shared";
+import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { dataDb, db, schema } from "../db";
 import { auth } from "./auth";
@@ -7,7 +8,24 @@ import { AppError, notFound, unauthorized } from "./errors";
 import { userForAccessToken } from "../services/oauth";
 
 /** How the request authenticated. Only "session" may manage keys, Google links and connected apps. */
-export type AuthedUser = { id: string; email: string; name: string; via: "session" | "api_key" | "oauth" };
+export type AuthedUser = {
+  id: string;
+  email: string;
+  name: string;
+  via: "session" | "api_key" | "oauth";
+  /** Set when someone works in a project shared with them: `id` is then the project's owner, whose key and limits apply. */
+  member?: { id: string; role: MemberRole };
+};
+
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /** The least a member of the project must be allowed to do to use this route. Unset: the owner only. */
+    members?: MemberRole;
+  }
+}
+/** Route options: open to everyone in the project, or to those who may work in it. */
+export const VIEW = { config: { members: "view" } } as const;
+export const EDIT = { config: { members: "edit" } } as const;
 
 function toHeaders(request: FastifyRequest): Headers {
   const headers = new Headers();
@@ -51,7 +69,47 @@ export async function requireUser(request: FastifyRequest): Promise<AuthedUser> 
   if (!user) throw unauthorized();
   // The consent screen promises this. No MCP tool deletes anything either.
   if (user.via === "oauth" && request.method === "DELETE") throw new AppError(403, "forbidden", "Connected apps cannot delete anything. Do this from the dashboard");
-  return user;
+  const needed = request.routeOptions.config.members;
+  return needed ? withMembership(user, request, needed) : user;
+}
+
+/** The project a route is about, from the ID in its address. */
+function projectOf(request: FastifyRequest) {
+  const params = request.params as Record<string, string | undefined>;
+  const url = request.routeOptions.url ?? "";
+  const { monitors, monitorRuns, leadChecks, leadSearches, reviewWatches, reports } = schema;
+  const [id, table] = params.projectId
+    ? [params.projectId, null]
+    : params.monitorId
+      ? [params.monitorId, monitors]
+      : params.searchId
+        ? [params.searchId, leadSearches]
+        : params.watchId
+          ? [params.watchId, reviewWatches]
+          : params.reportId
+            ? [params.reportId, reports]
+            : [params.runId, url.includes("/monitor-runs/") ? monitorRuns : leadChecks];
+  if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
+  return table ? dataDb.select({ id: table.projectId }).from(table).where(eq(table.id, id)) : id;
+}
+
+/**
+ * Lets a member through as the project's owner, so every check, key and limit behind this one works
+ * as it does for the owner. Anyone else goes on as themselves and finds nothing. This is the only
+ * place that does it, and only for routes marked VIEW or EDIT.
+ */
+async function withMembership(user: AuthedUser, request: FastifyRequest, needed: MemberRole): Promise<AuthedUser> {
+  const project = projectOf(request);
+  if (!project) return user;
+  const [found] = await dataDb
+    .select({ ownerId: schema.projects.userId, role: schema.projectMembers.role })
+    .from(schema.projectMembers)
+    .innerJoin(schema.projects, eq(schema.projects.id, schema.projectMembers.projectId))
+    .where(and(eq(schema.projectMembers.userId, user.id), typeof project === "string" ? eq(schema.projectMembers.projectId, project) : inArray(schema.projectMembers.projectId, project)))
+    .limit(1);
+  if (!found) return user;
+  if (needed === "edit" && found.role !== "edit") throw new AppError(403, "view_only", "You can look at this project but not change it. Ask its owner for more access.");
+  return { ...user, id: found.ownerId, member: { id: user.id, role: found.role } };
 }
 
 /**

@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
-import { requireProject, requireUser } from "../lib/context";
+import { EDIT, requireProject, requireUser, VIEW } from "../lib/context";
 import { notFound, parse, uuidParam } from "../lib/errors";
 import { assertRoom } from "../lib/limits";
 import { rankCommunities } from "../lib/mention-search";
@@ -30,7 +30,7 @@ async function requireRun(userId: string, runId: string) {
 }
 
 export async function monitorRoutes(app: FastifyInstance) {
-  app.get<{ Params: { projectId: string }; Querystring: { kind?: string } }>("/projects/:projectId/monitors", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: { kind?: string } }>("/projects/:projectId/monitors", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const { kind } = parse(z.object({ kind: z.enum(["brand", "topic"]).optional() }), request.query);
@@ -65,7 +65,7 @@ export async function monitorRoutes(app: FastifyInstance) {
   });
 
   /** Creates a monitor. ?dryRun=1 returns the price of a run and of a month without saving. ?run=1 starts the first run right away; ?maxCostUsd= then refuses one that costs more, before anything is saved. */
-  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; run?: string; maxCostUsd?: string } }>("/projects/:projectId/monitors", async (request, reply) => {
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; run?: string; maxCostUsd?: string } }>("/projects/:projectId/monitors", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(monitorInput, request.body);
@@ -86,14 +86,14 @@ export async function monitorRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: { ...monitor, estimate: estimateMonitor(monitor), run } });
   });
 
-  app.get<{ Params: { monitorId: string } }>("/monitors/:monitorId", async (request) => {
+  app.get<{ Params: { monitorId: string } }>("/monitors/:monitorId", VIEW, async (request) => {
     const user = await requireUser(request);
     const { monitor } = await requireMonitor(user.id, request.params.monitorId);
     const runs = await dataDb.select().from(schema.monitorRuns).where(eq(schema.monitorRuns.monitorId, monitor.id)).orderBy(desc(schema.monitorRuns.createdAt)).limit(20);
     return { ok: true, data: { ...monitor, estimate: estimateMonitor(monitor), runs } };
   });
 
-  app.patch<{ Params: { monitorId: string } }>("/monitors/:monitorId", async (request) => {
+  app.patch<{ Params: { monitorId: string } }>("/monitors/:monitorId", EDIT, async (request) => {
     const user = await requireUser(request);
     const { monitor } = await requireMonitor(user.id, request.params.monitorId);
     const input = parse(monitorPatch, request.body);
@@ -112,7 +112,7 @@ export async function monitorRoutes(app: FastifyInstance) {
     return { ok: true, data: { ...row, estimate: estimateMonitor(row!) } };
   });
 
-  app.delete<{ Params: { monitorId: string } }>("/monitors/:monitorId", async (request) => {
+  app.delete<{ Params: { monitorId: string } }>("/monitors/:monitorId", EDIT, async (request) => {
     const user = await requireUser(request);
     const { monitor } = await requireMonitor(user.id, request.params.monitorId);
     await dataDb.update(schema.monitorRuns).set({ status: "cancelled", finishedAt: new Date() }).where(and(eq(schema.monitorRuns.monitorId, monitor.id), inArray(schema.monitorRuns.status, ["queued", "running"])));
@@ -121,7 +121,7 @@ export async function monitorRoutes(app: FastifyInstance) {
   });
 
   /** Runs a monitor now, in the background (202). Paid; ?dryRun=1 for the price, ?maxCostUsd= is the most it may spend. */
-  app.post<{ Params: { monitorId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/monitors/:monitorId/runs", async (request, reply) => {
+  app.post<{ Params: { monitorId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/monitors/:monitorId/runs", EDIT, async (request, reply) => {
     const user = await requireUser(request);
     const { monitor, project } = await requireMonitor(user.id, request.params.monitorId);
     const maxCostUsd = ceilingOf(request.query.maxCostUsd);
@@ -134,12 +134,12 @@ export async function monitorRoutes(app: FastifyInstance) {
     return reply.status(202).send({ ok: true, data: { ...run, estimate: estimate.run } });
   });
 
-  app.get<{ Params: { runId: string } }>("/monitor-runs/:runId", async (request) => {
+  app.get<{ Params: { runId: string } }>("/monitor-runs/:runId", VIEW, async (request) => {
     const user = await requireUser(request);
     return { ok: true, data: await requireRun(user.id, request.params.runId) };
   });
 
-  app.post<{ Params: { runId: string } }>("/monitor-runs/:runId/cancel", async (request) => {
+  app.post<{ Params: { runId: string } }>("/monitor-runs/:runId/cancel", EDIT, async (request) => {
     const user = await requireUser(request);
     const run = await requireRun(user.id, request.params.runId);
     const [row] = await dataDb
@@ -151,7 +151,7 @@ export async function monitorRoutes(app: FastifyInstance) {
   });
 
   // ── The feed ──────────────────────────────────────────────────────────────
-  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/mentions", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: Record<string, string | undefined> }>("/projects/:projectId/mentions", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const q = parse(
@@ -191,7 +191,7 @@ export async function monitorRoutes(app: FastifyInstance) {
     return { ok: true, data: { total: total?.n ?? 0, mentions: rows } };
   });
 
-  app.post<{ Params: { projectId: string } }>("/projects/:projectId/mentions/status", async (request) => {
+  app.post<{ Params: { projectId: string } }>("/projects/:projectId/mentions/status", EDIT, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const input = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(1000), status: mentionStatus }), request.body);
@@ -204,7 +204,7 @@ export async function monitorRoutes(app: FastifyInstance) {
   });
 
   /** Where a project's mentions or conversations come from, ranked: the communities worth being in. Free. */
-  app.get<{ Params: { projectId: string }; Querystring: { kind?: string; monitorId?: string } }>("/projects/:projectId/communities", async (request) => {
+  app.get<{ Params: { projectId: string }; Querystring: { kind?: string; monitorId?: string } }>("/projects/:projectId/communities", VIEW, async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const q = parse(z.object({ kind: z.enum(["brand", "topic"]).optional(), monitorId: z.string().uuid().optional() }), request.query);

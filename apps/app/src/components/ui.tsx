@@ -1,17 +1,25 @@
 "use client";
 
 import { Loader2, type LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { type ButtonHTMLAttributes, createContext, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useContext } from "react";
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
+
+/** False inside a project the user may only look at. The API refuses changes there either way. */
+export const CanEdit = createContext(true);
+export const useCanEdit = () => useContext(CanEdit);
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: "sm" | "md";
   loading?: boolean;
+  /** Changes the project: left out for someone who may only look. */
+  edits?: boolean;
 };
 
-export function Button({ variant = "secondary", size = "md", loading, className, children, disabled, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "md", loading, edits, className, children, disabled, ...rest }: ButtonProps) {
+  const canEdit = useCanEdit();
+  if (edits && !canEdit) return null;
   return (
     <button
       type="button"

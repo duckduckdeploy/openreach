@@ -162,7 +162,7 @@ export default function ProjectsPage() {
             <p className="truncate font-display text-base font-semibold">{project.name}</p>
             <p className="truncate font-mono text-xs text-muted">{project.domain ?? "no domain"}</p>
             <p className="mt-4 text-xs text-faint">
-              {project.locationName} · created {dateOnly(project.createdAt)}
+              {project.role === "owner" ? `${project.locationName} · created ${dateOnly(project.createdAt)}` : `Shared by ${project.sharedBy ?? "its owner"}${project.role === "view" ? " · view only" : ""}`}
             </p>
           </Link>
         ))}

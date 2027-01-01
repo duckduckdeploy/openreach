@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
-import { signIn, signUp } from "@/lib/auth";
+import { inviteIn, signIn, signUp } from "@/lib/auth";
 import { useSignInOptions } from "@/lib/hooks";
 import { Button, ErrorNote, Field, Input } from "./ui";
 
@@ -21,7 +21,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   /** The address a confirmation link was sent to. */
   const [confirming, setConfirming] = useState<string | null>(null);
   const isSignUp = mode === "sign-up";
-  const closed = useSignInOptions().data?.signUp === false;
+  const closed = useSignInOptions().data?.signUp === false && !inviteIn(next);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

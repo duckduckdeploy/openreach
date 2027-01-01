@@ -6,7 +6,7 @@ import { Check, Copy, EyeOff, PenLine, Play, Plus, Search, Star, Trash2 } from "
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog, Group, SCHEDULES, type Schedule, Segmented } from "@/components/kit";
 import { MoreRows } from "@/components/research/lookup-ui";
-import { Badge, Button, Card, CardHeader, cx, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, cx, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Textarea, useCanEdit } from "@/components/ui";
 import { api, dateTime, num } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
 import { useLookup } from "@/lib/lookup";
@@ -148,6 +148,7 @@ function WatchRow({ project, watch }: { project: Project; watch: Watch }) {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: watchesKey(project) });
   const [removing, setRemoving] = useState(false);
+  const canEdit = useCanEdit();
   const patch = useMutation({ mutationFn: (schedule: Schedule) => api(`/review-watches/${watch.id}`, { method: "PATCH", body: { schedule } }), onSuccess: refresh });
   const check = useMutation({ mutationFn: () => api(`/review-watches/${watch.id}/checks`, { method: "POST", body: {}, query: { maxCostUsd: watch.estimate.run.max ?? undefined } }), onSuccess: refresh });
   const remove = useMutation({
@@ -177,17 +178,17 @@ function WatchRow({ project, watch }: { project: Project; watch: Watch }) {
         <ErrorNote error={patch.error ?? check.error} />
       </div>
       <div className="flex items-center gap-1.5">
-        <Select value={watch.schedule} onChange={(event) => patch.mutate(event.target.value as Schedule)} aria-label={`How often to check ${watch.name}`} className="h-8 w-28 text-[13px]" disabled={patch.isPending}>
+        <Select value={watch.schedule} onChange={(event) => patch.mutate(event.target.value as Schedule)} aria-label={`How often to check ${watch.name}`} className="h-8 w-28 text-[13px]" disabled={patch.isPending || !canEdit}>
           {SCHEDULES.map((schedule) => (
             <option key={schedule} value={schedule}>
               {SCHEDULE_LABELS[schedule]}
             </option>
           ))}
         </Select>
-        <Button size="sm" loading={check.isPending || watch.checking} onClick={() => check.mutate()}>
+        <Button edits size="sm" loading={check.isPending || watch.checking} onClick={() => check.mutate()}>
           <Play className="size-3.5" aria-hidden /> Check now · {priceRange(watch.estimate.run)}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setRemoving(true)} aria-label={`Stop watching ${watch.name}`}>
+        <Button edits size="sm" variant="ghost" onClick={() => setRemoving(true)} aria-label={`Stop watching ${watch.name}`}>
           <Trash2 className="size-3.5" aria-hidden />
         </Button>
       </div>
@@ -233,16 +234,16 @@ function ReviewItem({ project, review, onStatus, onChange }: { project: Project;
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {canReply && (
-            <Button size="sm" onClick={() => setOpen(!open)} aria-expanded={open}>
+            <Button edits size="sm" onClick={() => setOpen(!open)} aria-expanded={open}>
               <PenLine className="size-3.5" aria-hidden /> Reply
             </Button>
           )}
           {review.kind === "own" && (
-            <Button size="sm" variant={review.status === "replied" ? "secondary" : "ghost"} aria-pressed={review.status === "replied"} onClick={() => onStatus(review.status === "replied" ? "read" : "replied")}>
+            <Button edits size="sm" variant={review.status === "replied" ? "secondary" : "ghost"} aria-pressed={review.status === "replied"} onClick={() => onStatus(review.status === "replied" ? "read" : "replied")}>
               <Check className="size-3.5" aria-hidden /> Replied
             </Button>
           )}
-          <Button size="sm" variant="ghost" aria-pressed={review.status === "ignored"} onClick={() => onStatus(review.status === "ignored" ? "read" : "ignored")}>
+          <Button edits size="sm" variant="ghost" aria-pressed={review.status === "ignored"} onClick={() => onStatus(review.status === "ignored" ? "read" : "ignored")}>
             <EyeOff className="size-3.5" aria-hidden /> {review.status === "ignored" ? "Restore" : "Ignore"}
           </Button>
         </div>
@@ -331,7 +332,7 @@ function Feed({ project, watches }: { project: Project; watches: Watch[] }) {
             )}
             <Segmented label="Show" value={filter} onChange={setFilter} options={FILTERS.map((option) => ({ ...option }))} />
             {unread.length > 0 && (
-              <Button size="sm" variant="ghost" loading={mark.isPending} onClick={() => mark.mutate({ ids: unread, status: "read" })}>
+              <Button edits size="sm" variant="ghost" loading={mark.isPending} onClick={() => mark.mutate({ ids: unread, status: "read" })}>
                 Mark {unread.length} read
               </Button>
             )}
@@ -376,7 +377,7 @@ export function Reviews({ project }: { project: Project }) {
         description="New reviews of your business and your competitors. Get a reply drafted, edit it and post it yourself."
         action={
           !adding && (
-            <Button variant="primary" onClick={() => setAdding(true)}>
+            <Button edits variant="primary" onClick={() => setAdding(true)}>
               <Plus className="size-4" aria-hidden /> Watch a business
             </Button>
           )
