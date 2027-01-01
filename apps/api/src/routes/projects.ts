@@ -3,11 +3,12 @@ import type { FastifyInstance } from "fastify";
 import { countryByIso } from "@openreach/shared";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
-import { requireProject, requireUser } from "../lib/context";
+import { requireProject, requireSessionUser, requireUser } from "../lib/context";
 import { toDomain } from "../lib/domain";
 import { badRequest, parse } from "../lib/errors";
 import { assertProjectRoom, MAX_CONTEXT_BYTES } from "../lib/limits";
 import { locationInfo } from "../lib/locations";
+import { monthSpend } from "../lib/yep";
 
 const projectInput = z.object({
   name: z.string().trim().min(1).max(120),
@@ -84,6 +85,21 @@ export async function projectRoutes(app: FastifyInstance) {
       .where(eq(schema.projects.id, project.id))
       .returning();
     return { ok: true, data: updated };
+  });
+
+  /** The project's own monthly limit. Like the account's, only the signed-in user changes it: an agent cannot raise it. */
+  app.put<{ Params: { projectId: string } }>("/projects/:projectId/limit", async (request) => {
+    const user = await requireSessionUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    const { monthlyLimitUsd } = parse(z.object({ monthlyLimitUsd: z.number().positive().max(100000).nullable() }), request.body);
+    const [updated] = await dataDb.update(schema.projects).set({ monthlyLimitUsd }).where(eq(schema.projects.id, project.id)).returning();
+    return { ok: true, data: updated };
+  });
+
+  app.get<{ Params: { projectId: string } }>("/projects/:projectId/spend", async (request) => {
+    const user = await requireUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    return { ok: true, data: { monthUsd: Math.round((await monthSpend(user.id, project.id)) * 100) / 100, monthlyLimitUsd: project.monthlyLimitUsd } };
   });
 
   app.delete<{ Params: { projectId: string } }>("/projects/:projectId", async (request) => {

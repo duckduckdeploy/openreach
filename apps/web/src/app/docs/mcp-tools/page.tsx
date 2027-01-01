@@ -15,7 +15,7 @@ export default function McpToolsPage() {
   return (
     <DocArticle slug={slug}>
       <p>
-        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 43 tools. Each one calls the same REST route the dashboard uses, with the caller’s
+        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 51 tools. Each one calls the same REST route the dashboard uses, with the caller’s
         API key, so validation, prices, caching and limits are identical. Most tools take an optional <code>project_id</code>; leave it out when the
         account has one project. With no project at all, paid lookups run on their own in the United States market unless the input names a country.
       </p>
@@ -112,6 +112,24 @@ export default function McpToolsPage() {
           ['draft_messages', 'AI drafts of an email, direct message or call script for up to 10 saved leads.', 'from $0.01 each'],
           ['list_follow_ups', 'Leads and creators whose next contact date has come.', 'free'],
           ['log_contact', 'Record that you contacted someone, and when to get back to them.', 'free'],
+        ]}
+      />
+
+      <h2 id="reviews">Google reviews and client reports</h2>
+      <p>Replies are drafts for you to post. An agent can make a report, but only you, signed in, can turn on its link.</p>
+      <DocTable
+        caption="Review and report tools"
+        head={head}
+        mono={[0, 2]}
+        rows={[
+          ['list_review_watches', 'The businesses whose reviews are watched, with rating, unread count and last check.', 'free'],
+          ['watch_reviews', 'Watch a business, yours or a competitor’s, on a schedule, and read its newest 50 reviews.', '$0.01 a check'],
+          ['check_reviews', 'Read a business’s newest reviews now, in the background.', '$0.01'],
+          ['list_reviews', 'Reviews by business, rating and status, or only your own that still need a reply.', 'free'],
+          ['set_review_status', 'Mark reviews read, replied or ignored.', 'free'],
+          ['draft_review_reply', 'An AI draft of a public reply to one review of your own business.', 'from $0.01'],
+          ['create_report', 'A private client report on a period, from what the project has.', 'free'],
+          ['list_reports', 'The project’s reports, and the links of those you shared.', 'free'],
         ]}
       />
 

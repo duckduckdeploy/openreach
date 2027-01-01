@@ -10,3 +10,8 @@ export function showDay(day: string | null | undefined): string {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(year as number, (month as number) - 1, date).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
+
+/** The first and last day of the month before this one. */
+export function lastMonth(now = new Date()): { from: string; to: string } {
+  return { from: localDay(0, new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: localDay(0, new Date(now.getFullYear(), now.getMonth(), 0)) };
+}

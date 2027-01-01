@@ -22,6 +22,13 @@
       "when": 1798781686757,
       "tag": "0002_lead_checks_and_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798781788235,
+      "tag": "0003_client_work",
+      "breakpoints": true
     }
   ]
 }

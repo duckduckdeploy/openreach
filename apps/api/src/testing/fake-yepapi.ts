@@ -146,8 +146,8 @@ export function handle(path: string, body: any): unknown {
     }
     case "/v1/maps/reviews": {
       const said = ["Called three times, they never answered the phone.", "No one returned my call, left a voicemail.", "Great work, very tidy.", "Rude on the phone.", "Nobody picked up when I rang."];
-      const reviews = Array.from({ length: 20 }, (_, i) => ({ rating: i % 5 === 2 ? 5 : 2, text: said[i % 5], author: `Customer ${i}`, localGuide: false, ownerAnswer: i === 0 ? "Sorry to hear that" : undefined }));
-      return { placeId: body.place_id, sortBy: body.sort_by, depth: body.depth, reviewCount: reviews.length, totalReviews: 20, reviews };
+      const reviews = Array.from({ length: 20 }, (_, i) => ({ reviewId: `rev${i}`, timestamp: new Date((now() - i * 3 * DAY) * 1000).toISOString().replace("T", " ").replace(/\.\d+Z/, " +00:00"), reviewUrl: `https://www.google.com/maps/reviews/rev${i}`, rating: i % 5 === 2 ? 5 : 2, text: said[i % 5], author: `Customer ${i}`, localGuide: false, ownerAnswer: i === 0 ? "Sorry to hear that" : undefined }));
+      return { placeId: body.place_id, sortBy: body.sort_by, depth: body.depth, reviewCount: reviews.length, totalReviews: 20, rating: 3.4, reviews };
     }
     case "/v1/seo/onpage/lighthouse":
       return { url: body.url, device: body.device, performanceScore: 0.31, accessibilityScore: 0.8, bestPracticesScore: 0.9, seoScore: 0.64, firstContentfulPaint: 4100, largestContentfulPaint: 8120, cumulativeLayoutShift: 0.1, speedIndex: 7000, totalBlockingTime: 900 };
@@ -194,6 +194,7 @@ export function handle(path: string, body: any): unknown {
         const reply = { subject: `A note for ${facts.business}`, body: `Hi, I noticed: ${facts.reasons[0] ?? "your profile"}. Would a quick call help?` };
         return { model: body.model, message: { role: "assistant", content: "```json\n" + JSON.stringify(reply) + "\n```" }, usage: { promptTokens: 400, completionTokens: 120, totalTokens: 520 }, costUsd: 0.01 };
       }
+      if (/public reply to one Google review/.test(String(body.messages?.[0]?.content))) return { model: body.model, message: { role: "assistant", content: "Thank you for telling us. Please call the office so we can put this right." }, usage: { promptTokens: 300, completionTokens: 60, totalTokens: 360 }, costUsd: 0.01 };
       // Scoring requests: every item relevant except ones whose title says "unrelated".
       const list = prompt.slice(prompt.lastIndexOf("\n\n") + 2);
       let items: { i: number; title: string }[] = [];

@@ -156,6 +156,7 @@ export function ago(iso: string | null | undefined): string {
   if (days < 1) return "today";
   if (days < 2) return "yesterday";
   if (days < 31) return `${days} days ago`;
+  if (days < 45) return "a month ago";
   if (days < 365) return `${Math.round(days / 30)} months ago`;
   const years = Math.round(days / 365);
   return `${years} year${years === 1 ? "" : "s"} ago`;

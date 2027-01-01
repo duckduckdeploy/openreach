@@ -2,6 +2,7 @@
  * The core database: accounts, sign-in, keys, billing and usage, and the background job queue.
  * Project data (creators, leads, monitors…) lives in its own database: data-schema.ts.
  */
+import type { SummarySchedule } from "@openreach/shared";
 import {
   boolean,
   doublePrecision,
@@ -87,6 +88,11 @@ export const userSettings = pgTable("user_settings", {
   yepapiKeyCheckedAt: timestamp("yepapi_key_checked_at", { withTimezone: true }),
   // Optional monthly ceiling the app enforces on its own spending, in USD.
   monthlyBudgetUsd: doublePrecision("monthly_budget_usd"),
+  // The email about what is new: how often, in whose morning, when it is next due, and what the last one covered.
+  summary: text("summary").$type<SummarySchedule>().notNull().default("off"),
+  summaryZone: text("summary_zone").notNull().default("UTC"),
+  summaryNextAt: timestamp("summary_next_at", { withTimezone: true }),
+  summarySentAt: timestamp("summary_sent_at", { withTimezone: true }),
   updatedAt: updatedAt(),
 });
 

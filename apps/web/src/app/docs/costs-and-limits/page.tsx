@@ -30,9 +30,10 @@ export default function CostsPage() {
           ['Homepage read', '$0.01', 'Lead emails from a business’s website, website checks'],
           ['Phone speed test', '$0.05', 'Website checks'],
           ['Screenshot', '$0.02', 'Lead checks'],
-          ['Google reviews', '$0.01 – $0.02 per 100', 'Lead checks'],
+          ['Google reviews', '$0.01 – $0.02 per 100', 'Lead checks, review watches (the newest 50 each time, $0.01)'],
           ['Google ads lookup', '$0.01', 'Lead checks'],
           ['AI check', 'from $0.01 per request', 'Scoring up to 25 mentions or conversations'],
+          ['AI draft', 'from $0.01', 'A message to a lead, a reply to a review'],
           ['Hacker News, GitHub, Stack Exchange', 'Free', 'Mentions and conversations, through their official APIs'],
         ]}
       />
@@ -49,6 +50,7 @@ export default function CostsPage() {
           ['A lead search: 2 queries × 5 towns, 1 page each', 'up to $0.70'],
           ['A full check of 20 leads: website, screenshot, reviews and ads', 'up to $2.20'],
           ['Message drafts for 10 leads', 'from $0.10'],
+          ['Watch the reviews of your business and 3 competitors, weekly', 'about $0.17 a month'],
           ['A brand check over 15 communities, 9 of them through Google', '$0.27 – $0.63'],
           ['Subreddit finder, one topic', '$0.18 – $0.42'],
         ]}
@@ -61,17 +63,21 @@ export default function CostsPage() {
       <h2 id="cache">When results are free</h2>
       <ul>
         <li>Repeating a search with the same input is served from a cache: a day for creators, a week for Google Maps, hours for mentions.</li>
-        <li>Filters, saved lists, statuses, notes and exports never call the provider.</li>
+        <li>Filters, saved lists, statuses, notes, client reports, email summaries and exports never call the provider.</li>
         <li>Hacker News, GitHub and Stack Exchange searches are free.</li>
         <li>Price checks (dry runs) are free.</li>
       </ul>
 
       <h2 id="limits">Spending limits</h2>
-      <Callout title="Two controls">
+      <Callout title="Three controls">
         <ul className="list-[square] space-y-1 pl-5">
           <li>
             <strong>A monthly limit</strong> in Settings and usage. Every paid call checks it first, including lead searches, scheduled monitors and
             agents. A background run that reaches it stops.
+          </li>
+          <li>
+            <strong>A monthly limit for one project</strong>, on its overview page, so one client’s work cannot use up another’s budget. The
+            account’s limit still applies.
           </li>
           <li>
             <strong>A ceiling per call</strong>: the API and MCP tools take <code>maxCostUsd</code> / <code>max_cost_usd</code> and refuse a call

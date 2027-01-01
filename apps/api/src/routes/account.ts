@@ -1,3 +1,4 @@
+import { SUMMARY_SCHEDULES } from "@openreach/shared";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { env } from "../env";
 import { canSendMail } from "../lib/mail";
 import { hasAccounts } from "../services/account";
 import { monthStart, verifyYepKey } from "../lib/yep";
+import { isTimeZone, nextMorning, sendSummary } from "../services/summary";
 
 async function settingsFor(userId: string) {
   const [row] = await db.select().from(schema.userSettings).where(eq(schema.userSettings.userId, userId)).limit(1);
@@ -17,6 +19,9 @@ async function settingsFor(userId: string) {
     yepapiKeyHint: row?.yepapiKeyHint ?? null,
     yepapiKeyCheckedAt: row?.yepapiKeyCheckedAt ?? null,
     monthlyBudgetUsd: row?.monthlyBudgetUsd ?? null,
+    summary: row?.summary ?? "off",
+    summaryNextAt: row?.summaryNextAt ?? null,
+    canEmail: canSendMail(),
   };
 }
 
@@ -76,6 +81,23 @@ export async function accountRoutes(app: FastifyInstance) {
       .values({ userId: user.id, monthlyBudgetUsd })
       .onConflictDoUpdate({ target: schema.userSettings.userId, set: { monthlyBudgetUsd } });
     return { ok: true, data: await settingsFor(user.id) };
+  });
+
+  /** How often to email what is new, at 8 in the morning where the user is. */
+  app.put("/settings/summary", async (request) => {
+    const user = await requireSessionUser(request);
+    const { summary, zone } = parse(z.object({ summary: z.enum(SUMMARY_SCHEDULES), zone: z.string().max(60).refine(isTimeZone, "Unknown time zone").default("UTC") }), request.body);
+    if (summary !== "off" && !canSendMail()) throw badRequest("This install cannot send email. Set SMTP_URL to turn it on.");
+    // Only what is new from now on.
+    const values = { summary, summaryZone: zone, summaryNextAt: nextMorning(summary, zone), summarySentAt: new Date() };
+    await db.insert(schema.userSettings).values({ userId: user.id, ...values }).onConflictDoUpdate({ target: schema.userSettings.userId, set: values });
+    return { ok: true, data: await settingsFor(user.id) };
+  });
+
+  /** Sends one now, to see what it looks like. */
+  app.post("/settings/summary/send", async (request) => {
+    const user = await requireSessionUser(request);
+    return { ok: true, data: { result: await sendSummary(user.id, { force: true }) } };
   });
 
   // Spend the app has made with the user's key. The account's remaining balance is GET /balance.

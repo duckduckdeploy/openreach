@@ -1,13 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, AtSign, CalendarClock, Hash, MapPin, MessageCircleQuestion, Users } from "lucide-react";
+import { ArrowRight, AtSign, CalendarClock, FileText, Hash, MapPin, MessageCircleQuestion, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useFollowUps } from "@/components/reach/follow-ups";
 import { ProjectPage } from "@/components/reach/project-page";
 import { Button, Card, CardHeader, ErrorNote, Field, Input, PageHeader, Stat, Textarea } from "@/components/ui";
-import { api, num } from "@/lib/api";
+import { api, num, usd } from "@/lib/api";
 import { localDay } from "@/lib/dates";
 import type { Project } from "@/lib/hooks";
 
@@ -101,6 +101,42 @@ function Messages({ project }: { project: Project }) {
   );
 }
 
+/** A ceiling for this project alone, so one client's work cannot use up another's budget. */
+function SpendingLimit({ project }: { project: Project }) {
+  const queryClient = useQueryClient();
+  const spend = useQuery({ queryKey: ["project-spend", project.id], queryFn: () => api<{ monthUsd: number }>(`/projects/${project.id}/spend`) });
+  const [value, setValue] = useState(project.monthlyLimitUsd?.toString() ?? "");
+  const save = useMutation({
+    mutationFn: () => api<Project>(`/projects/${project.id}/limit`, { method: "PUT", body: { monthlyLimitUsd: value.trim() ? Number(value) : null } }),
+    onSuccess: (updated) => queryClient.setQueryData(["project", project.id], updated),
+  });
+  return (
+    <div id="limit" className="scroll-mt-6">
+      <Card>
+        <CardHeader title="Monthly spending limit" description="For this project only. Paid searches and checks here stop once it is reached. Your account's own limit, in Settings, still applies." />
+        <form
+          className="flex flex-wrap items-end gap-3 p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+        >
+          <div className="w-40">
+            <Field label="Limit (USD)">
+              <Input value={value} onChange={(event) => setValue(event.target.value)} type="number" min="0.01" step="0.01" placeholder="No limit" />
+            </Field>
+          </div>
+          <Button type="submit" loading={save.isPending} disabled={value === (project.monthlyLimitUsd?.toString() ?? "")}>
+            Save
+          </Button>
+          {spend.data && <p className="pb-2 text-[13px] text-muted">{usd(spend.data.monthUsd)} spent on this project this month.</p>}
+          <ErrorNote error={save.error ?? spend.error} />
+        </form>
+      </Card>
+    </div>
+  );
+}
+
 function useTotal(path: string, query: Record<string, string | number> = {}) {
   return useQuery({ queryKey: ["total", path, query], queryFn: () => api<{ total: number }>(path, { query: { ...query, limit: 1 } }).then((r) => r.total) });
 }
@@ -120,6 +156,8 @@ function Overview({ project }: { project: Project }) {
     { href: `${p}/creators?tab=find${keyword ? `&q=${encodeURIComponent(keyword)}` : ""}`, icon: Users, title: "Find influencers", text: "Creators on YouTube, TikTok and Instagram who reach your audience." },
     { href: `${p}/leads`, icon: MapPin, title: "Build a lead list", text: "Businesses on Google Maps that fit your pitch, across whole cities." },
     { href: `${p}/follow-ups`, icon: CalendarClock, title: "Follow up", text: "Everyone you planned to contact today, with what was said before." },
+    { href: `${p}/reviews`, icon: Star, title: "Watch your reviews", text: "New Google reviews of your business and your competitors, with replies drafted for you." },
+    { href: `${p}/reports`, icon: FileText, title: "Report to a client", text: "A month's results as a private link or a PDF, with your logo on it." },
     { href: `${p}/mentions`, icon: AtSign, title: "Monitor your brand", text: "Every new mention across Reddit, Hacker News, GitHub, review sites and more." },
     { href: `${p}/conversations`, icon: MessageCircleQuestion, title: "Find customers", text: "People asking for what you sell, ranked by how ready they are to buy." },
     { href: `${p}/communities`, icon: Hash, title: "Pick your communities", text: "The subreddits and forums where your audience asks for help." },
@@ -139,6 +177,7 @@ function Overview({ project }: { project: Project }) {
       <div className="space-y-6">
         <About key={project.id} project={project} />
         <Messages key={`${project.id}-messages`} project={project} />
+        <SpendingLimit key={`${project.id}-limit`} project={project} />
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {areas.map((area) => (
             <li key={area.href}>

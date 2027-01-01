@@ -6,6 +6,8 @@ import { AppError, parse } from "./errors";
 /** What one account may keep. Far above real use: these stop one account from filling the server for everyone. */
 export const MAX_PROJECTS = 100;
 export const MAX_MONITORS = 50;
+export const MAX_REVIEW_WATCHES = 100;
+export const MAX_REPORTS = 1000;
 export const MAX_SAVED = 50_000;
 /** Bytes of JSON in a project's context notes. */
 export const MAX_CONTEXT_BYTES = 20_000;
@@ -21,9 +23,17 @@ export async function assertProjectRoom(userId: string) {
 }
 
 /** Room for `adding` more rows across all of the user's projects. */
-export async function assertRoom(userId: string, kind: "monitors" | "leads" | "creators", adding = 1) {
+const ROOM = {
+  monitors: { max: MAX_MONITORS, name: "monitors" },
+  reviewWatches: { max: MAX_REVIEW_WATCHES, name: "businesses with watched reviews" },
+  reports: { max: MAX_REPORTS, name: "reports" },
+  leads: { max: MAX_SAVED, name: "saved leads" },
+  creators: { max: MAX_SAVED, name: "saved creators" },
+};
+
+export async function assertRoom(userId: string, kind: keyof typeof ROOM, adding = 1) {
   const table = schema[kind];
   const [row] = await dataDb.select({ n: count() }).from(table).innerJoin(schema.projects, eq(schema.projects.id, table.projectId)).where(eq(schema.projects.userId, userId));
-  const max = kind === "monitors" ? MAX_MONITORS : MAX_SAVED;
-  if ((row?.n ?? 0) + adding > max) throw limitReached(`An account can have ${max.toLocaleString("en-US")} ${kind === "monitors" ? "monitors" : `saved ${kind}`}. Delete some to add more.`);
+  const { max, name } = ROOM[kind];
+  if ((row?.n ?? 0) + adding > max) throw limitReached(`An account can have ${max.toLocaleString("en-US")} ${name}. Delete some to add more.`);
 }

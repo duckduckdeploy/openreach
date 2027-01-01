@@ -21,7 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { CheckPart, ContactChannel, Creator, Draft, DraftChannel, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
+import type { CheckPart, ContactChannel, Creator, Draft, DraftChannel, Lead, LeadCheck, MentionStatus, Outreach, PipelineStatus, ReportData, ReviewWatchKind, RuleGroup, Schedule, Sentiment } from "@openreach/shared";
 
 import { createdAt, updatedAt } from "./columns";
 
@@ -65,6 +65,8 @@ export const projects = pgTable(
     context: jsonb("context").$type<Record<string, unknown>>().notNull().default({}),
     // Who message drafts come from, what they offer and how they sound.
     outreach: jsonb("outreach").$type<Outreach>().notNull().default({}),
+    // Optional monthly ceiling on what the app spends for this project, in USD. The account's own limit applies too.
+    monthlyLimitUsd: doublePrecision("monthly_limit_usd"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -387,3 +389,87 @@ export const mentions = pgTable(
     index("mentions_project_idx").on(t.projectId, t.createdAt),
   ],
 );
+
+// ── Google reviews ──────────────────────────────────────────────────────────
+
+/** A business whose new Google reviews are read on a schedule. */
+export const reviewWatches = pgTable(
+  "review_watches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    placeId: text("place_id").notNull(),
+    kind: text("kind").$type<ReviewWatchKind>().notNull(),
+    name: text("name").notNull(),
+    address: text("address"),
+    rating: doublePrecision("rating"),
+    totalReviews: integer("total_reviews"),
+    schedule: text("schedule").$type<Schedule>().notNull().default("weekly"),
+    // Set while a check is under way, so two cannot pay for the same reviews.
+    checkingSince: timestamp("checking_since", { withTimezone: true }),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("review_watches_unique").on(t.projectId, t.placeId), index("review_watches_due_idx").on(t.nextRunAt)],
+);
+
+/** One Google review of a watched business. */
+export const placeReviews = pgTable(
+  "place_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    watchId: uuid("watch_id")
+      .notNull()
+      .references(() => reviewWatches.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").notNull(),
+    reviewId: text("review_id").notNull(),
+    author: text("author"),
+    rating: doublePrecision("rating"),
+    text: text("text").notNull().default(""),
+    url: text("url"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    ownerAnswer: text("owner_answer"),
+    status: text("status").$type<MentionStatus>().notNull().default("new"),
+    // A reply the AI drafted. The user posts it on Google themselves.
+    draft: text("draft"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("place_reviews_unique").on(t.watchId, t.reviewId), index("place_reviews_project_idx").on(t.projectId, t.createdAt)],
+);
+
+// ── Client reports ──────────────────────────────────────────────────────────
+
+/** A month's results for a client, kept as they were when it was made. */
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    title: text("title").notNull(),
+    note: text("note").notNull().default(""),
+    fromDay: date("from_day").notNull(),
+    toDay: date("to_day").notNull(),
+    data: jsonb("data").$type<ReportData>().notNull(),
+    // Anyone with this can read the report. Null: private.
+    shareToken: text("share_token").unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("reports_project_idx").on(t.projectId, t.createdAt)],
+);
+
+/** The name and logo on an account's reports. */
+export const reportBrands = pgTable("report_brands", {
+  userId: text("user_id").primaryKey(),
+  name: text("name"),
+  logo: bytea("logo"),
+  logoType: text("logo_type"),
+  // The "Made with OpenReach" line.
+  credit: boolean("credit").notNull().default(true),
+});

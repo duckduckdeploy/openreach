@@ -1,4 +1,4 @@
-import { AtSign, Bot, BotMessageSquare, Camera, Clapperboard, MapPinned, MessagesSquare, Music2, UsersRound, type LucideIcon } from 'lucide-react';
+import { AtSign, Bot, BotMessageSquare, Camera, Clapperboard, FileText, MapPinned, MessagesSquare, Music2, Star, UsersRound, type LucideIcon } from 'lucide-react';
 import type { Brand } from '@/components/brand-icon';
 import type { Faq } from './pricing';
 
@@ -157,7 +157,7 @@ export const features: Feature[] = [
     faqs: [
       {
         question: 'Does OpenReach email me about new mentions?',
-        answer: ['No. New mentions wait in the feed in the dashboard, marked as new. Your AI agent can read the same feed over MCP and tell you what came in.'],
+        answer: ['Yes, if you turn on the email summary in Settings: each morning or on Mondays, with what is new and who is due to be contacted. It costs nothing and is only sent when something is new. New mentions also wait in the feed, where your AI agent can read them over MCP.'],
       },
     ],
   },
@@ -188,6 +188,59 @@ export const features: Feature[] = [
     ],
   },
   {
+    slug: 'google-review-monitoring',
+    name: 'Google reviews',
+    seoTitle: 'Google Review Monitoring and Reply Drafts',
+    h1: 'Google review monitoring',
+    headline: 'Hear about a bad review while you can still fix it.',
+    summary: 'Watch the Google reviews of your business and your competitors, and get replies drafted for you to edit and post.',
+    description: 'Open-source Google review monitoring: watch reviews of your business and competitors, see which need a reply, and get drafts to edit and post yourself.',
+    whatTitle: 'How review monitoring works',
+    icon: Star,
+    what: [
+      'Pick a business on Google Maps and how often to check it. Each check reads its newest 50 reviews and marks the ones you have not seen. Your own reviews without an answer stay on a list until you deal with them.',
+      'For your own business, OpenReach drafts a reply in your tone. You edit it and post it on Google yourself. For competitors, you see what their customers complain about, which is often your best pitch.',
+    ],
+    capabilities: [
+      { title: 'Needs a reply', body: 'Your reviews without an owner’s answer, in one list.' },
+      { title: 'Reply drafts', body: 'An AI draft per review, yours to edit. Nothing is posted for you.' },
+      { title: 'Competitors too', body: 'Their rating, new reviews and complaints, next to yours.' },
+      { title: 'In your summary', body: 'New reviews come with the morning or Monday email.' },
+    ],
+    costs: [
+      { action: 'Review check', unit: 'The newest 50 reviews of one business', price: '$0.01' },
+      { action: 'Reply draft', unit: 'One review', price: 'from $0.01' },
+    ],
+    faqs: [
+      {
+        question: 'Can OpenReach reply to Google reviews for me?',
+        answer: ['No. It drafts a reply, and you post it from your own Google Business Profile. OpenReach never posts anywhere for you.'],
+      },
+    ],
+  },
+  {
+    slug: 'client-reports',
+    name: 'Client reports',
+    seoTitle: 'Client Reports for Small Agencies',
+    h1: 'Client reports',
+    headline: 'Show a client what the month brought.',
+    summary: 'Mentions, conversations, reviews, leads and creators for any period, as a private link or a PDF with your logo.',
+    description: 'Client reports for small agencies: mentions, reviews, leads and creators for any period, as a private link or a PDF with your own name and logo.',
+    whatTitle: 'How client reports work',
+    icon: FileText,
+    what: [
+      'Keep one project per client. At the end of the month, pick the dates and the sections, add a note, and OpenReach counts what came in next to the same number of days before. It uses what the project already has, so it costs nothing.',
+      'A report stays private until you turn on its link. Your client reads it without an account, or you save it as a PDF from your browser. Turn the link off and it stops working for good.',
+    ],
+    capabilities: [
+      { title: 'Your name and logo', body: 'On every report. The “Made with OpenReach” line is yours to turn off.' },
+      { title: 'Compared with before', body: 'Each number next to the same number of days before.' },
+      { title: 'Private details stay private', body: 'No notes, contact details, reviewers’ names or spending in a report.' },
+      { title: 'A limit per client', body: 'Give each project its own monthly spending limit.' },
+    ],
+    costs: [{ action: 'Report', unit: 'Made from what the project already has', price: 'Free' }],
+  },
+  {
     slug: 'marketing-mcp-server',
     name: 'MCP server and API',
     seoTitle: 'Marketing MCP Server for Claude, ChatGPT, Cursor',
@@ -204,7 +257,7 @@ export const features: Feature[] = [
       'Each platform has its own page with example prompts and the tools it uses: the [Reddit MCP server](/features/reddit-mcp), [YouTube MCP server](/features/youtube-mcp), [Instagram MCP server](/features/instagram-mcp) and [TikTok MCP server](/features/tiktok-mcp).',
     ],
     capabilities: [
-      { title: '43 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
+      { title: '51 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
       { title: 'Spending controls', body: 'dry_run and max_cost_usd on every paid tool, plus your monthly limit.' },
       { title: 'OAuth or API keys', body: 'Sign in from ChatGPT or Claude, or use an API key from Settings.' },
       { title: 'Skills', body: 'A Claude Code plugin with five marketing workflows.' },

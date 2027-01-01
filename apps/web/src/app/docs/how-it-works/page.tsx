@@ -50,7 +50,8 @@ export default function HowItWorksPage() {
           ['Reddit (self-hosted, optional)', 'Reddit’s official API, with the install’s own app credentials', 'Free'],
           ['Lead emails', 'A business’s own homepage, through HybridAPI', 'Paid per lead'],
           ['Lead checks', 'A speed test and screenshot of the homepage, Google reviews and Google’s ads library, through HybridAPI', 'Paid per lead'],
-          ['Message drafts', 'An AI model, through HybridAPI, from the facts the checks found', 'Paid per draft'],
+          ['Google reviews of businesses you watch', 'Google Maps, through HybridAPI', 'Paid per check'],
+          ['Message and reply drafts', 'An AI model, through HybridAPI, from the facts the checks found or the review itself', 'Paid per draft'],
         ]}
       />
       <Callout title="What OpenReach never does">
@@ -77,6 +78,13 @@ export default function HowItWorksPage() {
           <strong>Monitors</strong> run daily, weekly or monthly. After the first run, each run reads only pages newer than the last (with a few
           days of overlap for search indexing). Pages seen before keep their status.
         </li>
+        <li>
+          <strong>Review watches</strong> read the newest 50 Google reviews of a business daily, weekly or monthly. Reviews already there on the first
+          check count as read.
+        </li>
+        <li>
+          <strong>Email summaries</strong>, if you turn them on, arrive at 8 in the morning your time, and only when something is new.
+        </li>
       </ul>
 
       <h2 id="security">Security</h2>
@@ -84,6 +92,7 @@ export default function HowItWorksPage() {
         <li>HybridAPI keys are encrypted at rest and never returned by the API.</li>
         <li>OpenReach API keys are stored as hashes and shown once.</li>
         <li>Resetting your password signs you out everywhere and removes your API keys and connected apps.</li>
+        <li>A client report is private until you turn on its link. Anyone with the link can then read it; turning it off stops it for good.</li>
         <li>Connected apps can read, search and change things in your account, but not delete them.</li>
         <li>
           A paid call is not repeated after a server error or a lost connection, since it may already have been billed. The one exception is searching

@@ -4,8 +4,10 @@ import { nextRunAfter } from "../lib/pool";
 import { AppError, isRunInProgress } from "../lib/errors";
 import { cleanupOAuth } from "../services/oauth";
 import { failMonitorRun, startMonitorRun } from "../services/monitors";
+import { claimCheck, failCheck } from "../services/reviews";
+import { claimDueSummaries } from "../services/summary";
 import { dispatch } from "./dispatch";
-import { defineJob } from "./queue";
+import { defineJob, enqueue } from "./queue";
 
 // How soon a schedule is retried when its monitor already has a run going, or the queue could not take the run.
 const RETRY_MS = 15 * 60_000;
@@ -56,6 +58,41 @@ defineJob("scheduler.tick", 1, async (_data, log) => {
       }
       log.info({ monitorId: monitor.id, reason: (error as Error).message }, "scheduled monitor run not started");
     }
+  }
+});
+
+/** Watched businesses whose reviews are due, claimed the same way as monitors. */
+async function startDueReviewChecks(now: Date) {
+  const due = await dataDb
+    .select({ watch: schema.reviewWatches, userId: schema.projects.userId })
+    .from(schema.reviewWatches)
+    .innerJoin(schema.projects, eq(schema.projects.id, schema.reviewWatches.projectId))
+    .where(and(lte(schema.reviewWatches.nextRunAt, now), ne(schema.reviewWatches.schedule, "manual")))
+    .orderBy(asc(schema.reviewWatches.nextRunAt))
+    .limit(500);
+  for (const { watch, userId } of due) {
+    const claimed = await dataDb
+      .update(schema.reviewWatches)
+      .set({ nextRunAt: nextRunAfter(watch.schedule, watch.nextRunAt ?? now, now, watch.createdAt.getUTCDate()) })
+      .where(and(eq(schema.reviewWatches.id, watch.id), lte(schema.reviewWatches.nextRunAt, now)))
+      .returning({ id: schema.reviewWatches.id });
+    if (!claimed.length) continue;
+    try {
+      await claimCheck(watch.id);
+      await dispatch("reviews.check", { watchId: watch.id }, userId, (message) => failCheck(watch.id, message));
+    } catch (error) {
+      // One under way already reads the same reviews; only a queue outage is worth another try.
+      if (!isRunInProgress(error) && retrySoon(error)) await dataDb.update(schema.reviewWatches).set({ nextRunAt: new Date(now.getTime() + RETRY_MS) }).where(eq(schema.reviewWatches.id, watch.id));
+    }
+  }
+}
+
+// Each on its own, so trouble with one never holds up the others.
+defineJob("scheduler.daily", 1, async (_data, log) => {
+  const now = new Date();
+  await startDueReviewChecks(now).catch((error: unknown) => log.error({ reason: (error as Error).message }, "review checks not started"));
+  for (const userId of await claimDueSummaries(now)) {
+    await enqueue("summary.send", { userId }, userId).catch((error: unknown) => log.error({ reason: (error as Error).message }, "summary not queued"));
   }
 });
 
