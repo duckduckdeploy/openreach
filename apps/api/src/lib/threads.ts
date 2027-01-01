@@ -129,7 +129,7 @@ export async function readThread(yep: YepApi, ref: ThreadRef): Promise<{ thread:
 
 export type Rule = { title: string; text: string; aboutPromotion: boolean };
 /** Words of a rule a business should read before it posts. */
-const PROMOTION = /\b(self[- ]?promot\w*|promot(?:e|ion|ional|ing)|advertis\w*|spam\w*|solicit\w*|marketing|affiliate\w*|referral\w*|surveys?|commercial|blog ?spam)\b/i;
+const PROMOTION = /\b(self[- ]?promo\w*|promo(?:s|te|tes|tion|tions|tional|ting)?|advert\w*|ads?|sell(?:ing|ers?)?|sales?|shill\w*|vendors?|spam\w*|solicit\w*|market(?:ing|ers?)|affiliate\w*|referral\w*|surveys?|commercial|blog ?spam)\b/i;
 
 export const RULES_USD = 0.01;
 export async function readRules(yep: YepApi, subreddit: string): Promise<{ rules: Rule[]; costUsd: number }> {
@@ -221,7 +221,7 @@ export function replyMessages(thread: Thread, rules: Rule[], product: ReplyFor, 
         product: { name: product.name, what: product.outreach?.offer || product.description || null, website: product.domain ?? null },
         tone: product.outreach?.tone || "friendly, plain and brief",
         extra: instructions || undefined,
-        rulesAboutPromotion: rules.filter((rule) => rule.aboutPromotion).map((rule) => clipWords(`${rule.title}: ${rule.text}`, 400)),
+        rules: rules.map((rule) => clipWords(`${rule.title}: ${rule.text}`, 600)),
         thread: { where: thread.community ?? "X", title: thread.title, text: clipWords(thread.text, 4000), replies: thread.replies.slice(0, 15).map((reply) => clipWords(reply.text, 400)) },
       })}`,
     },

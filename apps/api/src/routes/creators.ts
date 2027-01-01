@@ -8,6 +8,7 @@ import { EDIT, requireProject, requireUser, VIEW } from "../lib/context";
 import { day } from "../lib/dates";
 import { analyseCreator, ANALYSE_USD } from "../lib/creators";
 import { notFound, parse, uuidParam } from "../lib/errors";
+import { storable } from "../lib/text";
 import { assertRoom } from "../lib/limits";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
@@ -73,7 +74,7 @@ function columns(creator: Creator) {
     engagementRate: creator.engagementRate ?? null,
     emails: creator.emails ?? [],
     country: creator.country ?? null,
-    data: creator,
+    data: storable(creator),
   };
 }
 

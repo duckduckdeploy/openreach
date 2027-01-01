@@ -4,7 +4,7 @@ import { z } from "zod";
 import { dataDb, schema } from "../db";
 import type { MonitorKind } from "../db/data-schema";
 import { notFound, runInProgress } from "../lib/errors";
-import { affordableForAi, AI_MIN_USD, aiBatches, type AiVerdict, aiScore, planSearches, runSearches, type SearchRequest } from "../lib/mention-search";
+import { affordableForAi, AI_MIN_USD, aiBatches, type AiVerdict, aiScore, planSearches, runSearches, type SearchRequest, moreToRead } from "../lib/mention-search";
 import { firstRunAt } from "../lib/pool";
 import { errorMessage, getYep, isFatalForRun } from "../lib/yep";
 import { tellMentions } from "./connections";
@@ -209,6 +209,7 @@ export async function processMonitorRun(runId: string) {
         )
       : new Set<string>();
     const fresh = found.filter((m) => !known.has(m.url));
+    if (outcome.more.length) warnings.push(moreToRead(outcome.more));
     const verdicts = new Map<string, AiVerdict>();
     const unscored = new Set<string>();
     if (monitor.aiScoring) {

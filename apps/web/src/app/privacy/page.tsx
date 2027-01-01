@@ -63,7 +63,7 @@ export default function PrivacyPage() {
         Some searches go to the free official APIs of Hacker News (Algolia), GitHub and Stack Exchange, and, on installs
         that configure it, Reddit. Only the search words are sent; no account data. Searches of Reddit, X, YouTube, TikTok and news, and
         the threads you open, go through HybridAPI. When you ask for a reply draft, the thread and your project’s name, website and description go to an AI model
-        through HybridAPI.
+        through HybridAPI. Questions you ask under AI answers go to ChatGPT, Gemini and Google the same way.
       </p>
 
       <h2>Self-hosting</h2>

@@ -5,6 +5,7 @@ import { dataDb, db, schema } from "../db";
 import { env } from "../env";
 import { decrypt } from "./crypto";
 import { AppError } from "./errors";
+import { storable } from "./text";
 
 /** `freeOnly`: the caller only makes free calls (balance, model list), so a reached budget is no reason to refuse. */
 export type CallContext = { userId: string; projectId?: string | null; feature: string; freeOnly?: boolean };
@@ -374,7 +375,8 @@ async function fetchAndStore<T>(
   // A partial result (some paid parts failed) is returned once but not reused.
   if (ttlSeconds > 0 && !result.partial) {
     const values = {
-      payload: result.data as object,
+      // Strangers' text cut short can end in half an emoji, which Postgres refuses after the money is spent.
+      payload: storable(result.data) as object,
       costUsd: result.costUsd,
       createdAt: now,
       expiresAt: new Date(now.getTime() + ttlSeconds * 1000),
