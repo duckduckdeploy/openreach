@@ -7,6 +7,7 @@ import {
   type Creator,
   describeRules,
   extractEmails,
+  extractLinks,
   filterRecords,
   intentOf,
   intentQueries,
@@ -204,6 +205,25 @@ describe("conversations", () => {
     expect(ask.intent).toBeGreaterThan(80);
     expect(ask.signals).toContain("names HubSpot");
     expect(post.intent).toBeLessThan(20);
+  });
+
+  it("reads links, reply counts and ages out of text", () => {
+    expect(extractLinks("See https://a.co/x!!! or linktr.ee/me.")).toEqual(["https://a.co/x", "linktr.ee/me"]);
+    expect(parseResultMeta("1.2K+ comments").comments).toBe(1200);
+    expect(parseResultMeta("1,234 replies").comments).toBe(1234);
+    expect(parseResultMeta("2 K posts").comments).toBe(2000);
+  });
+
+  it("stays fast on long junk text", () => {
+    const n = 100_000;
+    const started = performance.now();
+    extractLinks(`https://a.co/${"!".repeat(n)}x`, "!".repeat(n));
+    for (const junk of ["9".repeat(n), `9${" ".repeat(n)}x`, "9,".repeat(n)]) {
+      relativeToDate(junk);
+      parseResultMeta(junk);
+    }
+    // The slow patterns took over 10 seconds on text like this.
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it("builds intent queries and reads sentiment and subreddits", () => {
