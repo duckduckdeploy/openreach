@@ -99,6 +99,49 @@ describe("lead checks", () => {
     expect((await user.api.ok("GET", `${user.base}/lead-checks/latest`)).id).toBe(cancelled.id);
   });
 
+  it("stores review quotes cut in the middle of an emoji, and one lead's trouble does not stop the rest", async () => {
+    const user = await withLeads([SITE, { ...SITE, placeId: "s2", name: "Second" }]);
+    // The quote ends 100 characters after the match, which here is between the two halves of an emoji.
+    const text = `no reply${"a".repeat(91)}😀${"b".repeat(50)}\0`;
+    const review = { rating: 1, text, localGuide: false };
+    harness.fake.answers.set("/v1/maps/reviews", [{ placeId: "s", sortBy: "newest", depth: 100, reviewCount: 2, reviews: [review, review] }]);
+    const run = await user.api.ok("POST", `${user.base}/lead-checks`, { ids: user.saved.map((lead) => lead.id), parts: ["reviews"] });
+    await runCheck(run.id);
+    expect(await user.api.ok("GET", `/lead-checks/${run.id}`)).toMatchObject({ status: "completed", done: 2, warnings: [] });
+    expect((await list(user)).every((lead) => lead.checks.reviews)).toBe(true);
+  });
+
+  it("holds the project until a cancelled check has stored what it paid for, without undoing newer results", async () => {
+    const user = await withLeads([SITE]);
+    const ids = [user.id("Site Co")];
+    let release = (_: unknown) => {};
+    harness.fake.answers.set("/v1/serp/google-ads", [new Promise((resolve) => (release = resolve))]);
+    const run = await user.api.ok("POST", `${user.base}/lead-checks`, { ids, parts: ["ads"] });
+    const calls = paid("/v1/serp/google-ads");
+    const running = runCheck(run.id);
+    while (paid("/v1/serp/google-ads") === calls) await new Promise((r) => setTimeout(r, 5));
+    expect(await user.api.ok("POST", `/lead-checks/${run.id}/cancel`)).toMatchObject({ status: "running", stopping: true });
+    expect((await user.api.post(`${user.base}/lead-checks`, { ids, parts: ["ads"] })).status).toBe(409);
+    await harness.dataPg!.query("update leads set checks = checks || $1::jsonb where id = $2", [JSON.stringify({ screenshot: { at: "2027-01-01T00:00:00.000Z" } }), ids[0]]);
+    release({ query: "x", totalResults: 0, results: [] });
+    await running;
+    expect(await user.api.ok("GET", `/lead-checks/${run.id}`)).toMatchObject({ status: "cancelled", costUsd: 0.01 });
+    expect(Object.keys((await list(user))[0].checks).sort()).toEqual(["ads", "screenshot"]);
+  });
+
+  it("knows a website when an agent leaves the domain out, and keeps what was checked", async () => {
+    const user = await withLeads([SITE]);
+    const run = await user.api.ok("POST", `${user.base}/lead-checks`, { ids: [user.id("Site Co")], parts: ["ads"] });
+    await runCheck(run.id);
+    const { domain: _, ...bare } = SITE;
+    await user.api.ok("POST", `${user.base}/leads`, { leads: [{ ...bare, rating: 3.1 }] });
+    const [lead] = await list(user);
+    expect(lead).toMatchObject({ domain: "siteco.example", checks: { ads: {} } });
+    expect(lead.reasons.map((reason: { id: string }) => reason.id)).toEqual(["ads", "low-rating"]);
+    const { rows } = await harness.dataPg!.query<{ score: number }>("select score from leads where id = $1", [lead.id]);
+    expect(rows[0]?.score).toBe(lead.score);
+  });
+
   it("fails cleanly when the queue is down", async () => {
     const user = await withLeads([SITE]);
     harness.queueDown = true;
@@ -148,6 +191,11 @@ describe("message drafts", () => {
 });
 
 describe("follow-ups and contact history", () => {
+  it("refuses a date typed halfway", async () => {
+    const user = await withLeads([SITE]);
+    expect((await user.api.patch(`${user.base}/leads/${user.id("Site Co")}`, { nextContactOn: "0002-01-15" })).status).toBe(400);
+  });
+
   it("records a contact, moves the lead on and lists who is due", async () => {
     const user = await withLeads();
     const [site, bare] = [user.id("Site Co"), user.id("Bare Co")];

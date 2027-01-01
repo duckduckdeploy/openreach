@@ -5,6 +5,7 @@ import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { AI_MIN_USD } from "../lib/mention-search";
 import { mapLimit } from "../lib/pool";
+import { storable } from "../lib/text";
 import { errorMessage, isFatalForRun } from "../lib/yep";
 
 type LeadRow = typeof schema.leads.$inferSelect;
@@ -82,7 +83,7 @@ export async function draftForLeads(yep: YepApi, rows: LeadRow[], project: Proje
       costUsd += res.costUsd;
       const parsed = parseDraft(res.data.message.content ?? "", input.channel);
       if (!parsed) return void failed.push(`${row.name}: the AI did not return a usable ${CONTACT_LABELS[input.channel].toLowerCase()}`);
-      const draft: Draft = { ...parsed, at: new Date().toISOString() };
+      const draft: Draft = storable({ ...parsed, at: new Date().toISOString() });
       await dataDb
         .update(schema.leads)
         .set({ drafts: sql`${schema.leads.drafts} || ${JSON.stringify({ [input.channel]: draft })}::jsonb`, updatedAt: new Date() })

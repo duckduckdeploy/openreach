@@ -27,7 +27,7 @@ describe("leadReasons", () => {
     expect(text).toContain("Slow on a phone: 31 out of 100, main content after 8.1 seconds");
     expect(text).toContain("12 of the last 100 reviews mention missed calls or no reply");
     expect(text).toContain("Answered only 3 of its last 100 reviews");
-    expect(text).toContain("Runs Google ads (1 ad found), so it already pays for customers");
+    expect(text).toContain("1 Google ad found for its website, so it seems to pay for customers already");
     expect(text).toContain("Homepage still says 2019");
     expect(leadScore(reasons)).toBe(100);
     expect(reasons.map((r) => r.weight)).toEqual(reasons.map((r) => r.weight).sort((a, b) => b - a));
@@ -53,6 +53,14 @@ describe("reviewThemes", () => {
     ]);
     expect(themes.map((theme) => [theme.id, theme.count])).toEqual([["calls", 2], ["rude", 1]]);
     expect(themes[0]?.examples[0]).toContain("nobody answered");
+  });
+
+  it("does not mistake other complaints for missed calls, booking trouble or rudeness", () => {
+    const innocent = ["I will not return to this place", "Never returned after that", "We won't call them again", "Do not call these people", "They never picked up the trash", "didn't pick the right size", "The website works great", "He was not rude, just slow"];
+    expect(reviewThemes(innocent.map((text) => ({ rating: 1, text })))).toEqual([]);
+    const calls = ["No one returned my call", "Nobody picked up when I rang", "They never answered the phone.", "He never called me back", "Didn't get back to me for weeks", "It goes to voicemail every time", "never replied to my email"];
+    expect(reviewThemes(calls.map((text) => ({ rating: 1, text })))).toMatchObject([{ id: "calls", count: calls.length }]);
+    expect(reviewThemes([{ rating: 2, text: "The website doesn't work" }, { rating: 2, text: "online booking is broken" }])).toMatchObject([{ id: "booking", count: 2 }]);
   });
 
   it("stays quick on long junk", () => {

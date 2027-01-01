@@ -173,6 +173,8 @@ export const leadChecks = pgTable(
     // The most this run may spend: the price shown when it was started.
     maxCostUsd: doublePrecision("max_cost_usd").notNull(),
     status: text("status").$type<RunStatus>().notNull().default("queued"),
+    // Asked to stop. It ends once the calls under way are stored.
+    stopping: boolean("stopping").notNull().default(false),
     done: integer("done").notNull().default(0),
     costUsd: doublePrecision("cost_usd").notNull().default(0),
     warnings: text("warnings").array().notNull().default(sql`'{}'::text[]`),

@@ -19,11 +19,14 @@ export const STEP_USD: Record<Step, { min: number; max: number }> = {
   ads: { min: 0.01, max: 0.01 },
 };
 
+/** Sites many businesses share: ads found for one of these are the platform's own. */
+const SHARED_SITE = /(^|\.)(wixsite|squarespace|square|godaddysites|weebly|wordpress|blogspot|google|myshopify|booksy|vagaro|fresha|opentable|resy|doordash|ubereats|grubhub|toasttab|styleseat|glossgenius|schedulicity|mindbodyonline|setmore|calendly|booking|airbnb|tripadvisor|yell|thumbtack|angi|homeadvisor)\.(com|site|net|co\.uk)$/;
+
 /** What is left to buy for a lead: parts it has no current answer for and that apply to it. */
 export function pendingSteps(lead: Pick<Lead, "domain" | "reviews">, checks: LeadCheck, parts: CheckPart[], again: boolean, now = Date.now()): Step[] {
   return [...new Set(parts.flatMap((part) => STEPS[part]))].filter((step) => {
     // A business without a website or reviews has nothing there to read.
-    if (step === "reviews" ? !lead.reviews : !hasOwnWebsite(lead)) return false;
+    if (step === "reviews" ? !lead.reviews : !hasOwnWebsite(lead) || (step === "ads" && SHARED_SITE.test(lead.domain ?? ""))) return false;
     const at = checks[step]?.at;
     return again || !at || now - Date.parse(at) > FRESH_DAYS * 86_400_000;
   });
@@ -32,7 +35,9 @@ export function pendingSteps(lead: Pick<Lead, "domain" | "reviews">, checks: Lea
 const cents = (usd: number) => Math.round(usd * 100) / 100;
 export const priceOf = (steps: Step[]) => ({ min: cents(steps.reduce((sum, step) => sum + STEP_USD[step].min, 0)), max: cents(steps.reduce((sum, step) => sum + STEP_USD[step].max, 0)) });
 
-const MAX_HTML = 400_000;
+/** Scripts and styles can be most of a page, so they go first and what is left is cut. */
+const MAX_HTML = 3_000_000;
+const MAX_VISIBLE = 400_000;
 
 /** Removes whole elements such as scripts. Plain searching, as a pattern would be slow on a hostile page. */
 function without(html: string, tag: string): string {
@@ -53,28 +58,41 @@ function without(html: string, tag: string): string {
 
 const SOCIALS = ["facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "youtube.com", "x.com", "twitter.com"];
 
+/** The year a homepage's copyright line stops at; null when there is none or it may run to today. */
+function copyrightYear(text: string): number | null {
+  const years: number[] = [];
+  for (const [, between = "", first, range, last] of text.matchAll(/(?:©|copyright)([^0-9]{0,40})((?:19|20)\d{2})(?:\s{0,3}(-|–|—|to\b)\s{0,3}((?:19|20)\d{2})?)?/gi)) {
+    if (/\b(?:est|since|founded|established)\b/i.test(between)) continue;
+    // "2015 - Present", or a year a script fills in.
+    if (range && !last) return null;
+    years.push(Number(last ?? first));
+  }
+  return years.length ? Math.max(...years) : null;
+}
+
 /** What a homepage's HTML shows a visitor. Only reports something missing when the page could be read. */
 export function readHomepage(html: string, finalUrl: string, lead: Pick<Lead, "phone">, at = new Date().toISOString()): { page: PageCheck; emails: string[] } {
   const raw = html.slice(0, MAX_HTML);
-  const visible = without(without(raw, "script"), "style");
-  const text = visible.replace(/<[^<>]{0,3000}>/g, " ").replace(/&nbsp;/g, " ");
+  const shown = without(without(raw, "script"), "style");
+  const cut = html.length > MAX_HTML || shown.length > MAX_VISIBLE;
+  const visible = shown.slice(0, MAX_VISIBLE);
+  const text = visible.replace(/<[^<>]{0,3000}>/g, " ").replace(/&nbsp;/g, " ").replace(/&(?:copy|#169|#xa9);/gi, "©").replace(/&(?:[nm]dash|#821[12]|#x201[34]);/gi, "-");
   const digits = text.replace(/\D/g, "");
   const ownNumber = (lead.phone ?? "").replace(/\D/g, "").slice(-7);
   const emails = extractEmails(visible.replace(/mailto:/gi, " "));
-  const years = [...text.matchAll(/(?:©|&copy;|copyright)[^0-9]{0,40}((?:19|20)\d{2})(?:\s{0,3}[-–]\s{0,3}((?:19|20)\d{2}))?/gi)].map((match) => Number(match[2] ?? match[1]));
   return {
     page: {
       at,
       url: finalUrl.slice(0, 2000),
       https: /^https:/i.test(finalUrl),
-      readable: text.replace(/\s+/g, " ").trim().length >= 300,
+      readable: !cut && text.replace(/\s+/g, " ").trim().length >= 300,
       mobileReady: /<meta[^<>]{0,300}viewport/i.test(raw),
       // Search engines read a number from structured data, which sits in a script.
       hasPhone: /tel:/i.test(visible) || /"telephone"/i.test(raw) || (ownNumber.length === 7 && digits.includes(ownNumber)) || /\+?\d[\d().\s-]{7,16}\d/.test(text),
       hasEmail: /mailto:/i.test(raw) || emails.length > 0,
       hasForm: (/<form/i.test(raw) && /<textarea|type=["']?(email|tel)/i.test(raw)) || /calendly\.com|hsforms|typeform\.com|jotform|acuityscheduling/i.test(raw),
       socials: SOCIALS.filter((host) => new RegExp(`(//|\\.)${host.replace(".", "\\.")}/`, "i").test(visible)),
-      copyrightYear: years.length ? Math.max(...years) : null,
+      copyrightYear: copyrightYear(text),
     },
     emails: emails.slice(0, 5),
   };
@@ -85,7 +103,7 @@ const MAX_IMAGE_BYTES = 4_000_000;
 /** An ordinary phone. */
 const PHONE = { width: 390, height: 844 };
 
-export type StepResult = { costUsd: number; checks: LeadCheck; emails?: string[]; image?: Buffer };
+export type StepResult = { costUsd: number; checks: LeadCheck; emails?: string[]; image?: Buffer; warning?: string };
 
 /** Buys one step for one lead. Throws when it could not be done; failed calls are not charged. */
 export async function runStep(yep: YepApi, step: Step, lead: Lead, market: { adsLocation: number }): Promise<StepResult> {
@@ -103,13 +121,15 @@ export async function runStep(yep: YepApi, step: Step, lead: Lead, market: { ads
     const html = String(data.content ?? data.html ?? "");
     // An error page says nothing about the site. It was charged, so it is kept as unreadable.
     const { page, emails } = readHomepage(data.statusCode >= 400 ? "" : html, data.url || url, lead, at);
+    // An http address that came back unchanged may be only what we asked for, not where it led.
+    if (page.url === url) page.https = true;
     return { costUsd, checks: { page }, emails };
   }
   if (step === "screenshot") {
     const { data, costUsd } = await yep.scrape.screenshot({ url, ...PHONE }, SLOW_CALL);
     const image = Buffer.from(data.image ?? "", "base64");
     const usable = image.length <= MAX_IMAGE_BYTES && image.subarray(0, 8).equals(PNG);
-    return { costUsd, checks: { screenshot: { at } }, image: usable ? image : undefined };
+    return usable ? { costUsd, checks: { screenshot: { at } }, image } : { costUsd, checks: {}, warning: "no usable screenshot came back, though it was charged" };
   }
   if (step === "reviews") {
     // English, whatever the market: Google translates, and the phrases counted are English.

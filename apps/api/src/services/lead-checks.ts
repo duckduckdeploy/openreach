@@ -1,11 +1,13 @@
 import { CHECK_PARTS, countryByIso, type Lead, leadReasons, leadScore, type LeadCheck } from "@openreach/shared";
+import { isYepApiError } from "@openreach/yepapi";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { notFound, runInProgress } from "../lib/errors";
-import { pendingSteps, priceOf, runStep } from "../lib/lead-checks";
+import { pendingSteps, priceOf, runStep, STEP_USD } from "../lib/lead-checks";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
+import { storable } from "../lib/text";
 import { errorMessage, getYep, isFatalForRun } from "../lib/yep";
 
 type LeadRow = typeof schema.leads.$inferSelect;
@@ -71,8 +73,19 @@ export async function failLeadCheck(runId: string, message: string) {
   await dataDb.update(schema.leadChecks).set({ status: "failed", error: message, finishedAt: new Date() }).where(active(runId));
 }
 
+/**
+ * A check that has started is asked to stop, and ends once the calls already paid for are stored.
+ * Until then it keeps the project's place, so a new check cannot buy the same things again.
+ */
 export async function cancelLeadCheck(runId: string) {
-  await dataDb.update(schema.leadChecks).set({ status: "cancelled", finishedAt: new Date() }).where(active(runId));
+  await dataDb
+    .update(schema.leadChecks)
+    .set({
+      stopping: true,
+      status: sql`case when ${schema.leadChecks.status} = 'queued' then 'cancelled' else ${schema.leadChecks.status} end`,
+      finishedAt: sql`case when ${schema.leadChecks.status} = 'queued' then now() else ${schema.leadChecks.finishedAt} end`,
+    })
+    .where(active(runId));
 }
 
 async function keepScreenshot(userId: string, leadId: string, image: Buffer) {
@@ -82,7 +95,11 @@ async function keepScreenshot(userId: string, leadId: string, image: Buffer) {
 
 async function dropOldScreenshots(userId: string) {
   const old = dataDb.select({ id: schema.leadScreenshots.leadId }).from(schema.leadScreenshots).where(eq(schema.leadScreenshots.userId, userId)).orderBy(desc(schema.leadScreenshots.createdAt)).offset(MAX_SCREENSHOTS);
-  await dataDb.delete(schema.leadScreenshots).where(inArray(schema.leadScreenshots.leadId, old));
+  const gone = await dataDb.delete(schema.leadScreenshots).where(inArray(schema.leadScreenshots.leadId, old)).returning({ id: schema.leadScreenshots.leadId });
+  // Without its picture the lead counts as not photographed, so a new one can be asked for.
+  for (let i = 0; i < gone.length; i += 500) {
+    await dataDb.update(schema.leads).set({ checks: sql`${schema.leads.checks} - 'screenshot'` }).where(inArray(schema.leads.id, gone.slice(i, i + 500).map((row) => row.id)));
+  }
 }
 
 /** Runs a check, a few leads at a time. Each lead is stored as it finishes, so a stopped run keeps what it paid for. */
@@ -107,6 +124,7 @@ export async function processLeadCheck(runId: string) {
   let stopped = false;
   let committed = 0;
   let kept = 0;
+  let unsaved = 0;
   const warnings: string[] = [];
   const warn = (message: string) => {
     if (warnings.length < 20) warnings.push(message);
@@ -115,8 +133,8 @@ export async function processLeadCheck(runId: string) {
   await mapLimit(run.leadIds, 3, async (leadId) => {
     if (fatal || stopped) return;
     try {
-      const [current] = await dataDb.select({ status: schema.leadChecks.status }).from(schema.leadChecks).where(eq(schema.leadChecks.id, runId));
-      if (current?.status !== "running") {
+      const [current] = await dataDb.select({ status: schema.leadChecks.status, stopping: schema.leadChecks.stopping }).from(schema.leadChecks).where(eq(schema.leadChecks.id, runId));
+      if (current?.status !== "running" || current.stopping) {
         stopped = true;
         return;
       }
@@ -141,26 +159,38 @@ export async function processLeadCheck(runId: string) {
               Object.assign(found, result.checks);
               emails.push(...(result.emails ?? []));
               image ??= result.image;
+              if (result.warning) warn(`${row.name}: ${result.warning}`);
             } catch (error) {
+              // These may have been charged, and count so in the monthly spend.
+              if (isYepApiError(error) && (error.code === "TIMEOUT" || error.code === "INVALID_RESPONSE")) costUsd += STEP_USD[step].max;
               if (isFatalForRun(error)) fatal = errorMessage(error);
               else warn(`${row.name}: ${errorMessage(error)}`);
             }
           }),
         );
         if (Object.keys(found).length) {
-          kept += 1;
-          const checks = { ...row.checks, ...found };
-          const saved = await dataDb
-            .update(schema.leads)
-            .set({
-              checks,
-              score: leadScore(leadReasons(row.data, checks)),
-              emails: sql`(select array(select distinct unnest(${schema.leads.emails} || ${textArray(emails)})))`,
-              updatedAt: new Date(),
-            })
-            .where(eq(schema.leads.id, leadId))
-            .returning({ id: schema.leads.id });
-          if (saved.length && image) await keepScreenshot(run.userId, leadId, image);
+          try {
+            // Merged into what is there now, unless the lead has another website by now: this is about the old one.
+            const [saved] = await dataDb
+              .update(schema.leads)
+              .set({
+                checks: sql`${schema.leads.checks} || ${JSON.stringify(storable(found))}::jsonb`,
+                emails: sql`(select array(select distinct unnest(${schema.leads.emails} || ${textArray(emails)})))`,
+                updatedAt: new Date(),
+              })
+              .where(and(eq(schema.leads.id, leadId), sql`${schema.leads.domain} is not distinct from ${row.domain}`))
+              .returning({ data: schema.leads.data, checks: schema.leads.checks });
+            if (saved) {
+              kept += 1;
+              await dataDb.update(schema.leads).set({ score: leadScore(leadReasons(saved.data, saved.checks)) }).where(eq(schema.leads.id, leadId));
+              if (image) await keepScreenshot(run.userId, leadId, image);
+            } else warn(`${row.name}: its website changed during the check, so the result was not kept`);
+          } catch (error) {
+            // One lead's trouble is not the run's. A second one means storing does not work: stop paying.
+            unsaved += 1;
+            warn(`${row.name}: the result could not be saved`);
+            if (unsaved > 1) fatal = `Results could not be saved: ${errorMessage(error)}`;
+          }
         }
       }
       await dataDb
@@ -174,9 +204,11 @@ export async function processLeadCheck(runId: string) {
   });
 
   await dropOldScreenshots(run.userId);
+  const [last] = await dataDb.select({ stopping: schema.leadChecks.stopping }).from(schema.leadChecks).where(eq(schema.leadChecks.id, runId));
+  stopped ||= last?.stopping ?? false;
   const nothing = kept === 0 && warnings.length > 0;
   await dataDb
     .update(schema.leadChecks)
-    .set({ status: fatal || nothing ? "failed" : "completed", error: fatal ?? (nothing ? `Nothing could be checked. ${warnings[0]}` : null), warnings, finishedAt: new Date() })
+    .set({ status: stopped ? "cancelled" : fatal || nothing ? "failed" : "completed", error: stopped ? null : fatal ?? (nothing ? `Nothing could be checked. ${warnings[0]}` : null), warnings, finishedAt: new Date() })
     .where(and(eq(schema.leadChecks.id, runId), eq(schema.leadChecks.status, "running")));
 }

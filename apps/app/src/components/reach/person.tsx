@@ -15,9 +15,9 @@ import {
   type Reason,
 } from "@openreach/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Check, Copy, Mail, PenLine, Trash2 } from "lucide-react";
+import { Check, Copy, Mail, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Facts, SectionTitle, Segmented, SidePanel } from "@/components/kit";
 import { Badge, Button, cx, ErrorNote, Field, Input, Select, Textarea } from "@/components/ui";
 import { api, dateOnly } from "@/lib/api";
@@ -49,9 +49,26 @@ export function Score({ value }: { value: number }) {
 
 /** When to contact someone next: a date, or one of the usual waits. */
 export function NextContact({ value, onChange, label = "Next contact" }: { value: string | null; onChange: (day: string | null) => void; label?: string }) {
+  // While a date is typed it passes through others (year 2, then 20), so it counts once the field is left.
+  const [typed, setTyped] = useState<string | null>(null);
+  const commit = () => {
+    if (typed !== null && typed !== (value ?? "") && (typed === "" || (typed >= "2000" && typed < "2100"))) onChange(typed || null);
+    setTyped(null);
+  };
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Input type="date" value={value ?? ""} onChange={(event) => onChange(event.target.value || null)} aria-label={label} className="h-8 w-40 text-[13px]" />
+      <Input
+        type="date"
+        value={typed ?? value ?? ""}
+        onChange={(event) => setTyped(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          commit();
+        }}
+        aria-label={label} className="h-8 w-40 text-[13px]"
+      />
       {[
         [1, "Tomorrow"],
         [3, "3 days"],
@@ -172,12 +189,13 @@ function DraftBox({ project, row, onChange, onSent, sending }: { project: Projec
   const price = useDryRun<PriceRange>({ path, body: { ids: [row.id], channel } });
   const write = useMutation({
     mutationFn: async () => {
-      const result = await api<{ drafts: Draft[]; failed: string[] }>(path, { method: "POST", body });
+      const result = await api<{ drafts: (Draft & { channel: DraftChannel })[]; failed: string[] }>(path, { method: "POST", body });
       if (!result.drafts[0]) throw new Error(result.failed[0] ?? "No draft came back. Try again.");
       return result.drafts[0];
     },
     onSuccess: (draft) => {
-      setEdited((all) => ({ ...all, [channel]: draft }));
+      // Its own channel: another may have been picked while it was written.
+      setEdited((all) => ({ ...all, [draft.channel]: draft }));
       onChange();
     },
   });
@@ -318,15 +336,25 @@ function PanelBody({ project, row, kind, onPatch, onChange, saving, error }: Omi
 }
 
 /** Everything about one saved lead or creator, in a side panel. */
-export function PersonPanel({ person, onClose, ...rest }: PanelProps & { person: { kind: "leads"; row: LeadRow } | { kind: "creators"; row: Row<Creator> } | null }) {
+export function PersonPanel({ person, onClose, onChange, ...rest }: PanelProps & { person: { kind: "leads"; row: LeadRow } | { kind: "creators"; row: Row<Creator> } | null }) {
   const title = person ? (person.kind === "leads" ? person.row.data.name : (person.row.data.name ?? person.row.data.handle)) : "";
+  const { project, saving } = rest;
+  // Read on its own, as a change can take the person out of the list behind the panel.
+  const fresh = useQuery({
+    queryKey: ["person", person?.row.id],
+    queryFn: () => api<Row<unknown>>(`/projects/${project.id}/${person?.kind}/${person?.row.id}`),
+    enabled: person !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const { refetch } = fresh;
+  const open = person !== null;
+  useEffect(() => {
+    if (open && !saving) void refetch({ cancelRefetch: false });
+  }, [open, saving, refetch]);
   return (
     <SidePanel open={person !== null} onClose={onClose} title={title} subtitle={person ? `Saved ${dateOnly(person.row.createdAt)}` : undefined}>
-      {person && <PanelBody key={person.row.id} kind={person.kind} row={person.row} {...rest} />}
+      {person && <PanelBody key={person.row.id} kind={person.kind} row={fresh.data ?? person.row} onChange={() => { void refetch(); onChange(); }} {...rest} />}
     </SidePanel>
   );
-}
-
-export function DueIcon() {
-  return <CalendarClock className="size-3.5 shrink-0" aria-hidden />;
 }

@@ -237,12 +237,15 @@ export type FakeYepApi = {
   requests: { path: string; body: any }[];
   /** Per-path queue of error replies; each entry answers one request, then is removed. */
   failures: Map<string, { status: number; code: string; message?: string }[]>;
+  /** Per-path queue of `data` to answer with in place of the usual; a promise holds the request until it settles. */
+  answers: Map<string, unknown[]>;
   close(): Promise<void>;
 };
 
 export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
   const requests: FakeYepApi["requests"] = [];
   const failures: FakeYepApi["failures"] = new Map();
+  const answers: FakeYepApi["answers"] = new Map();
   const server = createServer((req, res) => {
     const send = (status: number, payload: unknown) => {
       res.writeHead(status, { "content-type": "application/json", "x-request-id": "fake" });
@@ -272,7 +275,7 @@ export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
     }
     let raw = "";
     req.on("data", (chunk) => (raw += chunk));
-    req.on("end", () => {
+    req.on("end", async () => {
       let body: any = {};
       try {
         body = raw ? JSON.parse(raw) : {};
@@ -284,7 +287,7 @@ export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
       if (failure) return send(failure.status, { ok: false, error: { code: failure.code, message: failure.message ?? failure.code } });
       if (path === "/v1/serp/google" && !body.query) return send(400, { ok: false, error: { code: "VALIDATION_ERROR", message: "query is required" } });
       try {
-        const data = handle(path, body);
+        const data = answers.get(path)?.length ? await answers.get(path)?.shift() : handle(path, body);
         if (data === null) return send(404, { ok: false, error: { code: "NOT_FOUND", message: `No fake for ${path}` } });
         send(200, { ok: true, data });
       } catch (error) {
@@ -299,6 +302,7 @@ export async function startFakeYepApi(port = 0): Promise<FakeYepApi> {
     url: `http://127.0.0.1:${bound}`,
     requests,
     failures,
+    answers,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

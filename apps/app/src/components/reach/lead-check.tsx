@@ -8,7 +8,7 @@ import { api, usd } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
 import { type PriceRange, priceRange, useDryRun } from "@/lib/price";
 
-type LeadCheckRun = { id: string; status: RunStatus; done: number; total: number; costUsd: number; warnings: string[]; error: string | null };
+type LeadCheckRun = { id: string; status: RunStatus; done: number; total: number; costUsd: number; stopping: boolean; warnings: string[]; error: string | null };
 
 const PARTS: { id: CheckPart; label: string; hint: string }[] = [
   { id: "website", label: "Website", hint: "phone speed, search engine setup and contact details. $0.06 a lead" },
@@ -81,7 +81,7 @@ export function CheckProgress({ project, onDone }: { project: Project; onDone: (
   const cancel = useMutation({ mutationFn: (id: string) => api(`/lead-checks/${id}/cancel`, { method: "POST" }), onSuccess: () => poll.refetch() });
   const run = listed ? (poll.data ?? listed) : null;
   if (run && isActive(run.status)) {
-    return <RunProgress title="Checking leads" status={run.status} done={run.done} total={run.total} unit="leads" onCancel={() => cancel.mutate(run.id)} cancelling={cancel.isPending} cancelError={cancel.error} />;
+    return <RunProgress title={run.stopping ? "Stopping once the calls under way are stored" : "Checking leads"} status={run.status} done={run.done} total={run.total} unit="leads" onCancel={() => cancel.mutate(run.id)} cancelling={cancel.isPending || run.stopping} cancelError={cancel.error} />;
   }
   if (!finished) return null;
   const problems = finished.error ? [finished.error] : finished.warnings;

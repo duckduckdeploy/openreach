@@ -23,6 +23,18 @@ describe("readHomepage", () => {
     expect(readHomepage("<script>© 2001 a@b.com</script><div id=root></div>", "https://ace.com", { phone: null })).toMatchObject({ page: { readable: false, copyrightYear: null }, emails: [] });
   });
 
+  it("does not call a page outdated when its copyright runs to today", () => {
+    const year = (html: string) => readHomepage(filler + html, "https://ace.com", { phone: null }).page.copyrightYear;
+    for (const line of ["© 2018 - <script>document.write(new Date().getFullYear())</script>", "© 2015 - Present", "© Ace Plumbing, est. 1987"]) expect([line, year(line)]).toEqual([line, null]);
+    for (const line of ["© 2012 to 2026", "&copy; 2015 &ndash; 2026", "Copyright Ace 2026"]) expect([line, year(line)]).toEqual([line, 2026]);
+  });
+
+  it("reads past large styles, and claims nothing about a page it saw only part of", () => {
+    const styles = `<style>${"a{color:red}".repeat(40_000)}</style>`;
+    expect(readHomepage(`${filler}${styles}<a href="tel:1">Call</a>`, "https://ace.com", { phone: null }).page).toMatchObject({ readable: true, hasPhone: true });
+    expect(readHomepage(filler.repeat(1000), "https://ace.com", { phone: null }).page.readable).toBe(false);
+  });
+
   it("stays quick on hostile pages", () => {
     const start = performance.now();
     for (const bit of ["<script>", "<", "copyright ", "1 ", "<meta "]) readHomepage(bit.repeat(200_000), "https://ace.com", { phone: "5125550100" });

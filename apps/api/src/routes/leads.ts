@@ -13,7 +13,7 @@ import { assertRoom, ceilingOf } from "../lib/limits";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
 import { getYep } from "../lib/yep";
-import { estimateLeadSearch, failLeadSearch, leadColumns, leadSearchInput, leadUpsertSet, requireLeadSearch, startLeadSearch } from "../services/lead-search";
+import { estimateLeadSearch, failLeadSearch, leadColumns, leadSearchInput, leadUpsertSet, requireLeadSearch, rescore, startLeadSearch } from "../services/lead-search";
 import { cancelLeadCheck, failLeadCheck, latestLeadCheck, leadCheckInput, leadCheckView, planLeadCheck, requireLeadCheck, startLeadCheck, withReasons } from "../services/lead-checks";
 import { assertWithinCeiling } from "../services/run-lookup";
 
@@ -120,7 +120,16 @@ export async function leadRoutes(app: FastifyInstance) {
         },
       })
       .returning({ id: schema.leads.id });
+    await rescore(rows.map((row) => row.id));
     return reply.status(201).send({ ok: true, data: { saved: rows.length } });
+  });
+
+  app.get<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId", async (request) => {
+    const user = await requireUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    const [row] = await dataDb.select().from(schema.leads).where(and(eq(schema.leads.id, uuidParam(request.params.leadId, "Lead")), eq(schema.leads.projectId, project.id))).limit(1);
+    if (!row) throw notFound("Lead");
+    return { ok: true, data: withReasons(row) };
   });
 
   app.patch<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId", async (request) => {

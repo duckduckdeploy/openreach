@@ -154,6 +154,14 @@ export async function creatorRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: { saved: rows.length } });
   });
 
+  app.get<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", async (request) => {
+    const user = await requireUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    const [row] = await dataDb.select().from(schema.creators).where(and(eq(schema.creators.id, uuidParam(request.params.creatorId, "Creator")), eq(schema.creators.projectId, project.id))).limit(1);
+    if (!row) throw notFound("Creator");
+    return { ok: true, data: row };
+  });
+
   app.patch<{ Params: { projectId: string; creatorId: string } }>("/projects/:projectId/creators/:creatorId", async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);

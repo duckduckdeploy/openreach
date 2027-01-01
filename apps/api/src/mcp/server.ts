@@ -40,7 +40,7 @@ const pick = (row: Json, keys: string[]) =>
   Object.fromEntries(keys.filter((key) => row[key] != null && row[key] !== "" && !(Array.isArray(row[key]) && (row[key] as unknown[]).length === 0)).map((key) => [key, row[key]]));
 
 const CREATOR_KEYS = ["platform", "handle", "name", "url", "followers", "verified", "bio", "matchedPosts", "matchedViews", "posts", "country", "category", "emails", "phones", "links", "hasBusinessEmail", "avgViews", "avgLikes", "avgComments", "engagementRate", "postsPerWeek", "lastPostAt", "id"];
-const LEAD_KEYS = ["placeId", "name", "category", "address", "phone", "website", "rating", "reviews", "status", "openNow", "mapsUrl", "emails"];
+const LEAD_KEYS = ["placeId", "name", "category", "address", "phone", "website", "domain", "rating", "reviews", "status", "openNow", "mapsUrl", "emails"];
 const MENTION_KEYS = ["url", "sourceId", "community", "title", "snippet", "author", "publishedAt", "comments", "score", "intent", "sentiment", "signals", "aiNote"];
 
 const slimCreator = (c: Json) => ({ ...pick(c, CREATOR_KEYS), ...(Array.isArray(c.recent) ? { recent: rows(c.recent).slice(0, 5).map((p) => pick(p, ["title", "url", "views", "likes", "comments", "publishedAt"])) } : {}) });

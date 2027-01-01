@@ -19,6 +19,7 @@ CREATE TABLE "lead_checks" (
 	"again" boolean DEFAULT false NOT NULL,
 	"max_cost_usd" double precision NOT NULL,
 	"status" text DEFAULT 'queued' NOT NULL,
+	"stopping" boolean DEFAULT false NOT NULL,
 	"done" integer DEFAULT 0 NOT NULL,
 	"cost_usd" double precision DEFAULT 0 NOT NULL,
 	"warnings" text[] DEFAULT '{}'::text[] NOT NULL,

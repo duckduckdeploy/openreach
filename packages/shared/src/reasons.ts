@@ -48,16 +48,30 @@ export type LeadCheck = { speed?: SpeedCheck; page?: PageCheck; reviews?: Review
 export const CHECK_PARTS = ["website", "screenshot", "reviews", "ads"] as const;
 export type CheckPart = (typeof CHECK_PARTS)[number];
 
+const NOBODY = "\\b(?:no one|nobody|never|don't|didn't|doesn't|won't|wouldn't|not)(?: (?:ever|even|once))?";
+const WHOSE = "(?: (?:the|their|my|our|us|any|a|your|me))?";
+const MESSAGE = "(?: (?:phone|voice))? ?(?:phones?|calls?|messages?|e-?mails?|texts?|voicemails?)\\b";
+
+/** Phrases that leave little doubt: "I will not return" and "never picked up the trash" are about something else. */
 const THEMES = {
   calls: {
     label: "missed calls or no reply",
     weight: 25,
-    pattern: /\b(no one|nobody|never|don't|didn't|doesn't|won't|not) (ever )?(answer|pick|call|return|respond|reply|replied|returned|responded|called|answered|picked)|\b(voicemail|unanswered|no response|no reply|no call ?back|can't get (a )?hold|can't reach|couldn't reach|unable to reach|ghosted)\b/i,
+    pattern: new RegExp(
+      [
+        `${NOBODY} (?:answer(?:s|ed|ing)?|pick(?:s|ed|ing)? up)(?:${WHOSE}${MESSAGE}|(?= ?(?:[.,!?;)]|$|when\\b|or\\b|and\\b|after\\b)))`,
+        `${NOBODY} return(?:s|ed|ing)?${WHOSE}${MESSAGE}`,
+        `${NOBODY} (?:call|phone|text|email|get|got|gets|getting|hear|heard)(?:s|ed)?(?: (?:me|us))? back`,
+        `${NOBODY} (?:respond|responds|responded|reply|replies|replied)\\b`,
+        "\\b(?:(?:straight|goes|went) to voicemail|left (?:\\w+ )?(?:voicemails?|messages?)|unanswered|no response|no reply|no call ?back|can't get (?:a )?hold|can't reach|couldn't reach|unable to reach|ghosted)\\b",
+      ].join("|"),
+      "i",
+    ),
   },
   late: { label: "lateness or missed appointments", weight: 15, pattern: /\b(no[- ]show|never showed|didn't show|did not show|showed up late|hours? late|days? late|late again|always late|stood (me|us) up|cancel+ed on (me|us)|missed (my|our|the) appointment|kept waiting|waited (for )?(over|more than|an|two|three|\d+) )/i },
-  booking: { label: "trouble booking", weight: 20, pattern: /\b(hard|difficult|impossible|tried|trying|unable) to (book|schedule|make an appointment|get an appointment|reserve)|\b(online booking|booking (system|site|page)|website) (is |was |does ?n['o]t |did ?n['o]t |never )?(work|broken|down|useless|terrible|confusing)/i },
+  booking: { label: "trouble booking", weight: 20, pattern: /\b(hard|difficult|impossible|tried|trying|unable) to (book|schedule|make an appointment|get an appointment|reserve)|\b(online booking|booking (system|site|page)|website) ((is|was) (always )?(broken|down|useless|terrible|confusing)|(doesn't|does not|didn't|did not|won't|never|isn't|is not|wasn't|was not) work(s|ed|ing)?)\b/i },
   price: { label: "unexpected charges", weight: 10, pattern: /\b(hidden (fee|charge|cost)|overcharged|surprise (bill|fee|charge)|extra charge|more than (the )?(quote|quoted)|double the (price|quote)|price (changed|went up)|rip[- ]?off)/i },
-  rude: { label: "rude service", weight: 8, pattern: /\b(rude|unprofessional|disrespectful|dismissive|condescending|yelled at)\b/i },
+  rude: { label: "rude service", weight: 8, pattern: /(?<!\b(?:not|never|isn't|wasn't|weren't|aren't)(?: at all| even| once| ever)? )\b(rude|unprofessional|disrespectful|dismissive|condescending|yelled at)\b/i },
 } as const;
 export type ReviewThemeId = keyof typeof THEMES;
 
@@ -124,7 +138,7 @@ export function leadReasons(lead: Pick<Lead, "website" | "domain" | "rating" | "
     if (reviews.read >= 10 && reviews.answered / reviews.read < 0.2)
       add("unanswered", 10, reviews.answered === 0 ? `Answered none of its last ${reviews.read} reviews` : `Answered only ${reviews.answered} of its last ${reviews.read} reviews`);
   }
-  if (check.ads?.found) add("ads", 15, `Runs Google ads (${plural(check.ads.found, "ad")} found), so it already pays for customers`);
+  if (check.ads?.found) add("ads", 15, `${plural(check.ads.found, "Google ad")} found for its website, so it seems to pay for customers already`);
   if (lead.rating != null && (lead.reviews ?? 0) >= 5 && lead.rating < 4) add("low-rating", 15, `Rated ${lead.rating.toFixed(1)} from ${plural(lead.reviews ?? 0, "review")}`);
   if ((lead.reviews ?? 0) < 10) add("few-reviews", 10, lead.reviews ? `Only ${plural(lead.reviews, "review")} on Google` : "No reviews on Google");
   return reasons.sort((a, b) => b.weight - a.weight);

@@ -1,5 +1,5 @@
 {
-  "id": "1e272ea0-e079-40f1-bbc8-4ce4bc7918ee",
+  "id": "e5fe2f60-e611-4785-a0e9-93cb9d1b878e",
   "prevId": "64ddfc5e-a58d-422d-8ea3-60efb02ef034",
   "version": "7",
   "dialect": "postgresql",
@@ -503,6 +503,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'queued'"
+        },
+        "stopping": {
+          "name": "stopping",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "done": {
           "name": "done",
