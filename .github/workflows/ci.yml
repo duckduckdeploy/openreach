@@ -13,6 +13,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -60,3 +73,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:migrate
       - run: pnpm db:migrate
+
+  # Follows the README's self-hosting steps, so a broken install is caught here first.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Write .env
+        run: |
+          cp .env.example .env
+          sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=$(openssl rand -hex 32)|; s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=$(openssl rand -base64 32)|" .env
+      - run: docker compose up -d --build
+      - name: Check that the API, dashboard and site answer
+        run: |
+          for path in 4300/health 3300/sign-up 3301/ 3301/docs/self-hosting; do
+            curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 2 --retry-all-errors "http://localhost:$path"
+            echo "ok $path"
+          done
+      - if: failure()
+        run: docker compose logs --tail 100

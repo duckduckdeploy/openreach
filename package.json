@@ -16,7 +16,8 @@
     "db:generate": "pnpm --filter @openreach/api db:generate",
     "db:migrate": "pnpm --filter @openreach/api db:migrate",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "lint": "biome lint --error-on-warnings"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -25,7 +26,17 @@
       "@tailwindcss/oxide"
     ],
     "overrides": {
-      "vite@>=8.3.0 <8.3.7": "^8.3.7"
+      "vite@>=8.3.0 <8.3.7": "^8.3.7",
+      "@esbuild-kit/core-utils>esbuild": "^0.25.0"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/duckduckdeploy/openreach.git"
+  },
+  "homepage": "https://openreach.gg",
+  "bugs": "https://github.com/duckduckdeploy/openreach/issues",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12"
   }
 }

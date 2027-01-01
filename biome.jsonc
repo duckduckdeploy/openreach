@@ -1,0 +1,50 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": [
+			"**",
+			"!**/drizzle",
+			"!**/drizzle-data",
+			"!**/*.css",
+			"!**/*.svg"
+		]
+	},
+	// Lint only: the packages keep their own formatting.
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"a11y": {
+				// Custom widgets (combobox, dialogs, radio groups, scrollable tables) follow the ARIA patterns,
+				// with their keyboard handling on the input or the native dialog, where these rules do not look.
+				"noLabelWithoutControl": "off",
+				"noNoninteractiveElementToInteractiveRole": "off",
+				"noNoninteractiveTabindex": "off",
+				"noStaticElementInteractions": "off",
+				"noSvgWithoutTitle": "off",
+				"useFocusableInteractive": "off",
+				"useKeyWithClickEvents": "off",
+				"useSemanticElements": "off"
+			},
+			"complexity": { "noBannedTypes": "off", "useOptionalChain": "off" },
+			// Effects that run when the page changes list the path without reading it.
+			"correctness": { "useExhaustiveDependencies": "off" },
+			"performance": { "noImgElement": "off" },
+			// Used for the theme script and structured data, never with user input. Check any new use in review.
+			"security": { "noDangerouslySetInnerHtml": "off" },
+			"style": { "noNonNullAssertion": "off", "useTemplate": "off" },
+			"suspicious": {
+				"noArrayIndexKey": "off",
+				"noAssignInExpressions": "off",
+				"noControlCharactersInRegex": "off",
+				"noDocumentCookie": "off",
+				"noExplicitAny": "off",
+				"noSuspiciousSemicolonInJsx": "off",
+				"noTemplateCurlyInString": "off"
+			}
+		}
+	}
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AtSign, ChevronLeft, FolderKanban, Hash, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, MessageCircleQuestion, Search, Settings, Users, Wrench, X } from "lucide-react";
+import { AtSign, ChevronLeft, FolderKanban, Hash, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, MessageCircleQuestion, type Search, Settings, Users, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";

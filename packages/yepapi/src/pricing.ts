@@ -182,7 +182,6 @@ function requestedRows(endpoint: YepEndpoint, params: Dict): number {
       return finite(params.limit) ?? 50;
     case '/v1/maps/reviews':
       return reviewsDepth(params.depth);
-      return finite(params.limit) ?? 10;
     default:
       return finite(params.limit) ?? 100;
   }
