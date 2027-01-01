@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, AtSign, CalendarClock, FileText, Hash, MapPin, MessageCircleQuestion, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { FirstSearches } from "@/components/reach/first-searches";
 import { useFollowUps } from "@/components/reach/follow-ups";
 import { ProjectPage } from "@/components/reach/project-page";
 import { Button, Card, CardHeader, ErrorNote, Field, Input, PageHeader, Stat, Textarea } from "@/components/ui";
@@ -174,6 +175,7 @@ function Overview({ project }: { project: Project }) {
         <Stat label="New conversations" value={num(conversations.data)} />
         <Stat label="Market" value={project.country.toUpperCase()} sub={project.locationName} />
       </div>
+      <FirstSearches project={project} />
       <div className="space-y-6">
         <About key={project.id} project={project} />
         <Messages key={`${project.id}-messages`} project={project} />

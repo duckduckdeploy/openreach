@@ -151,6 +151,12 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool("list_projects", "The user's projects: each product with its website, description, niche keywords, competitors and market.", {}, () => rest("GET", "/projects"), true);
   tool(
+    "describe_website",
+    "Read a product's homepage and suggest its project: name, description, niche words, competitors and good first searches. Two paid calls, from $0.02. Saves nothing: pass what fits to create_project. Use dry_run for the price.",
+    { website: z.string().max(300).describe("e.g. acme.com"), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/projects/describe${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { website: a.website }),
+  );
+  tool(
     "create_project",
     "Create a project for a product. Its description, keywords and competitors seed the searches. Free.",
     {

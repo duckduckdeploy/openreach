@@ -44,7 +44,8 @@ export default function GettingStartedPage() {
 
       <h2 id="project">4. Create a project for your product</h2>
       <p>
-        A project is one product you are finding customers for. Give it a name, the website, a sentence on what it does and for whom, and a few niche
+        A project is one product you are finding customers for. Enter your website and OpenReach fills in the rest from your homepage, from $0.02, and
+        suggests first searches with their prices. Reading it uses an AI model, which HybridAPI unlocks after your first top-up. Or fill it in yourself, for free: a name, the website, a sentence on what it does and for whom, and a few niche
         and problem words, such as <em>home espresso</em> or <em>crm for small business</em>. Searches start from those words, and saved creators,
         leads and monitors live in the project.
       </p>

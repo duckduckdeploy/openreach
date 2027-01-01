@@ -12,6 +12,8 @@ Notable changes to OpenReach. The format follows [Keep a Changelog](https://keep
 - Message drafts for leads: an email, direct message or call script from those reasons, in your tone. You edit and send them.
 - Follow-ups: a next contact date and a contact history for leads and creators, and a page with everyone due.
 - Five MCP tools: `check_leads`, `get_lead_check`, `draft_messages`, `list_follow_ups` and `log_contact`.
+- Start from your website: OpenReach reads the homepage, fills in a new project and suggests three first searches, each with its
+  price. Also as the MCP tool `describe_website`.
 - Client reports: a month's results, compared with the time before, as a private link or a PDF with your name and logo. Reports
   stay private until you turn on their link, and a link you turn off never works again.
 - Google reviews: watch your own business and competitors on a schedule, see what is new or needs a reply, and get replies drafted

@@ -3,9 +3,11 @@
 import { DEFAULT_CONVERSATION_SOURCES, DEFAULT_MENTION_SOURCES, type MentionStatus, SOURCES } from "@openreach/shared";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Check, ConfirmDialog, Group, isActive, type RunStatus, RunProgress, SCHEDULES, type Schedule, Segmented, StatusBadge, useRunPoll } from "@/components/kit";
 import { ExportButton, MoreRows } from "@/components/research/lookup-ui";
+import { useToolNav } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, EmptyState, ErrorNote, Field, Input, Select, Spinner } from "@/components/ui";
 import { api, dateTime, num } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
@@ -57,6 +59,9 @@ const COPY: Record<Kind, { noun: string; plural: string; termsLabel: string; ter
 const split = (text: string) => [...new Set(text.split(",").map((t) => t.trim()).filter(Boolean))];
 const SCHEDULE_LABELS: Record<Schedule, string> = { manual: "Manual", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 
+/** A first conversation monitor to try: one problem in the busiest places, run by hand. The overview prices this same one. */
+export const starterMonitor = (problem: string) => ({ kind: "topic" as const, terms: [problem], excludes: [], competitors: [] as string[], sources: ["reddit", "quora", "hackernews"], schedule: "manual" as Schedule, aiScoring: true });
+
 /** The price of a monitor as it is being filled in. */
 function DraftPrice({ projectId, draft }: { projectId: string; draft: object }) {
   const price = useDryRun<MonitorEstimate>({ path: `/projects/${projectId}/monitors`, body: draft });
@@ -68,14 +73,14 @@ function DraftPrice({ projectId, draft }: { projectId: string; draft: object }) 
   );
 }
 
-function NewMonitor({ project, kind, onDone }: { project: Project; kind: Kind; onDone: () => void }) {
+function NewMonitor({ project, kind, starter, onDone }: { project: Project; kind: Kind; starter?: ReturnType<typeof starterMonitor>; onDone: () => void }) {
   const copy = COPY[kind];
   const queryClient = useQueryClient();
-  const [terms, setTerms] = useState(kind === "brand" ? [project.name, project.domain].filter(Boolean).join(", ") : (project.keywords ?? []).slice(0, 2).join(", "));
+  const [terms, setTerms] = useState(starter ? starter.terms.join(", ") : kind === "brand" ? [project.name, project.domain].filter(Boolean).join(", ") : (project.keywords ?? []).slice(0, 2).join(", "));
   const [excludes, setExcludes] = useState("");
-  const [competitors, setCompetitors] = useState((project.competitors ?? []).slice(0, 5).join(", "));
-  const [sources, setSources] = useState<string[]>(kind === "brand" ? DEFAULT_MENTION_SOURCES : DEFAULT_CONVERSATION_SOURCES);
-  const [schedule, setSchedule] = useState<Schedule>("weekly");
+  const [competitors, setCompetitors] = useState((starter?.competitors ?? project.competitors ?? []).slice(0, 5).join(", "));
+  const [sources, setSources] = useState<string[]>(starter ? starter.sources : kind === "brand" ? DEFAULT_MENTION_SOURCES : DEFAULT_CONVERSATION_SOURCES);
+  const [schedule, setSchedule] = useState<Schedule>(starter?.schedule ?? "weekly");
   const [aiScoring, setAiScoring] = useState(kind === "topic");
   const [showSources, setShowSources] = useState(false);
   const draft = { kind, terms: split(terms).slice(0, 5), excludes: split(excludes), competitors: kind === "topic" ? split(competitors).slice(0, 5) : [], sources, schedule, aiScoring };
@@ -212,7 +217,10 @@ type FeedRow = FeedItem & { id: string; status: MentionStatus; monitorId: string
 export function MonitorsView({ project, kind }: { project: Project; kind: Kind }) {
   const copy = COPY[kind];
   const queryClient = useQueryClient();
-  const [creating, setCreating] = useState(false);
+  const params = useSearchParams();
+  const nav = useToolNav();
+  // ?new=1 opens the form, with ?q= for its words: how the overview suggests a first one.
+  const [creating, setCreating] = useState(params.get("new") === "1");
   const [status, setStatus] = useState<string>("open");
   const [source, setSource] = useState("");
   const [monitorId, setMonitorId] = useState("");
@@ -251,7 +259,15 @@ export function MonitorsView({ project, kind }: { project: Project; kind: Kind }
   return (
     <>
       {creating ? (
-        <NewMonitor project={project} kind={kind} onDone={() => setCreating(false)} />
+        <NewMonitor
+          project={project}
+          kind={kind}
+          starter={kind === "topic" && params.get("q") ? starterMonitor(params.get("q") ?? "") : undefined}
+          onDone={() => {
+            setCreating(false);
+            if (params.get("new")) nav({ new: null, q: null });
+          }}
+        />
       ) : list.length > 0 ? (
         <div className="mb-5">
           <Button variant="secondary" onClick={() => setCreating(true)}>

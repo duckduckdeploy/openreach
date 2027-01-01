@@ -1,6 +1,6 @@
 "use client";
 
-import type { Outreach } from "@openreach/shared";
+import type { FirstSearches, Outreach } from "@openreach/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type { Me, SignInOptions } from "./auth";
@@ -18,6 +18,7 @@ export type Project = {
   outreach?: Outreach;
   /** The most the app may spend for this project in a month, USD. */
   monthlyLimitUsd?: number | null;
+  firstSearches?: FirstSearches | null;
   locationCode: number;
   locationName: string;
   /** ISO 3166-1 alpha-2, lowercase. */
