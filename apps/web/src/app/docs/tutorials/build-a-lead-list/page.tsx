@@ -56,15 +56,33 @@ export default function BuildLeadListPage() {
             In the <Ui>Lead list</Ui>, select leads with a website and press <Ui>Find emails</Ui>. OpenReach reads each homepage for a contact address.
           </p>
         </Step>
-        <Step title="Work the list">
-          <p>Set each lead’s status as you call or write, keep notes, and export a CSV for your CRM whenever you like.</p>
+        <Step title="See who is worth contacting">
+          <p>
+            Every lead has a score: how many reasons there are to contact it, from 0 to 100. Select leads and press <Ui>Check</Ui> to find more
+            reasons: how fast the website is on a phone, whether the homepage has a phone number or form, what the latest 100 reviews complain about, and
+            whether the business runs Google ads. The price is shown before anything runs. Sort by <Ui>Score</Ui> and open a lead to read its reasons.
+          </p>
+        </Step>
+        <Step title="Write to them">
+          <p>
+            In a lead, press <Ui>Write a draft</Ui> for an email, a direct message or a call script built from its reasons. Set your name, offer and
+            tone once, under “Your messages” in the project overview. Check the facts, change what you like, and send it from your own account:
+            OpenReach never sends anything.
+          </p>
+        </Step>
+        <Step title="Follow up">
+          <p>
+            Press <Ui>I sent it</Ui> or add a call to the contact history, and set when to contact them next. Everyone due shows up under{' '}
+            <Ui>Follow-ups</Ui> on the day. Export a CSV for your CRM whenever you like.
+          </p>
         </Step>
       </Steps>
 
       <Callout tone="cost" title="What it costs">
         <p>
           $0.07 per Google Maps page of up to 20 businesses, $0.01 per homepage read for emails. A 4 × 4 grid with one query and one page is 16
-          searches, about $1.12.
+          searches, about $1.12. A check is $0.08 a lead for the website and a screenshot, up to $0.02 more for reviews and $0.01 for ads; a
+          message draft is from $0.01.
         </p>
       </Callout>
 

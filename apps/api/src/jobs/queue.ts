@@ -5,6 +5,7 @@ import { safeError } from "../lib/log";
 
 export type JobMap = {
   "leads.run": { searchId: string };
+  "leads.check": { runId: string };
   "monitor.run": { runId: string };
   "scheduler.tick": Record<string, never>;
   "maintenance.cleanup": Record<string, never>;
@@ -42,6 +43,7 @@ async function ensureStarted() {
 
 const QUEUES: Record<keyof JobMap, true> = {
   "leads.run": true,
+  "leads.check": true,
   "monitor.run": true,
   "scheduler.tick": true,
   "maintenance.cleanup": true,
@@ -57,6 +59,7 @@ export async function enqueue<K extends keyof JobMap>(name: K, data: JobMap[K], 
 export async function startWorker(log: FastifyBaseLogger) {
   // Importing the job modules registers their handlers.
   await import("./leads");
+  await import("./lead-checks");
   await import("./monitors");
   await import("./scheduler");
 

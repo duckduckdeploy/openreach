@@ -79,6 +79,8 @@ export interface YepApi {
     google: Method<'/v1/serp/google'>;
     googleAutocomplete: Method<'/v1/serp/google-autocomplete'>;
     googleAiMode: Method<'/v1/serp/google-ai-mode'>;
+    /** Ads a domain runs, from Google's Ads Transparency Center. */
+    googleAds: Method<'/v1/serp/google-ads'>;
     bing: Method<'/v1/serp/bing'>;
   };
   keywords: {
@@ -139,6 +141,7 @@ export interface YepApi {
   scrape: {
     page: Method<'/v1/scrape'>;
     js: Method<'/v1/scrape/js'>;
+    screenshot: Method<'/v1/scrape/screenshot'>;
   };
   youtube: {
     search: Method<'/v1/youtube/search'>;
@@ -268,6 +271,7 @@ export function createYepApi(options: YepApiOptions): YepApi {
       google: method('/v1/serp/google'),
       googleAutocomplete: method('/v1/serp/google-autocomplete'),
       googleAiMode: method('/v1/serp/google-ai-mode'),
+      googleAds: method('/v1/serp/google-ads'),
       bing: method('/v1/serp/bing'),
     },
     keywords: {
@@ -325,6 +329,7 @@ export function createYepApi(options: YepApiOptions): YepApi {
     scrape: {
       page: method('/v1/scrape'),
       js: method('/v1/scrape/js'),
+      screenshot: method('/v1/scrape/screenshot'),
     },
     youtube: {
       search: method('/v1/youtube/search'),

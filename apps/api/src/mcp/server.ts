@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { MENTION_STATUSES, PIPELINE, PLATFORM_IDS, SOURCE_IDS } from "@openreach/shared";
+import { CHECK_PARTS, CONTACT_CHANNELS, DRAFT_CHANNELS, MENTION_STATUSES, PIPELINE, PLATFORM_IDS, SOURCE_IDS } from "@openreach/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { resolveUser } from "../lib/context";
@@ -20,6 +20,7 @@ const maxCost = z
   .number()
   .positive()
   .describe("Spending ceiling in USD for this call, agreed with the user. The call is refused if its worst-case price is higher. Spend comes from the user's own HybridAPI balance.");
+const nextContactOn = z.iso.date().nullable().optional().describe("When to contact them next, YYYY-MM-DD; null to clear it");
 const dryRun = z.boolean().optional().describe("Return the price estimate only. Spends nothing.");
 
 const COORDINATE_KEY = /^(lat|lng|latitude|longitude)$/;
@@ -55,6 +56,21 @@ const AGENT_VIEWS: Record<string, (data: Json) => unknown> = {
   find_conversations: (data) => ({ ...data, mentions: rows(data.mentions).map((m) => pick(m, MENTION_KEYS)) }),
   find_subreddits: (data) => ({ ...data, threads: rows(data.threads).slice(0, 30).map((m) => pick(m, ["url", "community", "title", "comments", "publishedAt", "intent"])) }),
 };
+
+/** A saved lead for an agent. The business's own status on Google must not pass for its place in the user's outreach. */
+const savedLead = (l: Json) => {
+  const data = (l.data ?? {}) as Json;
+  return {
+    id: l.id,
+    status: l.status,
+    score: l.score,
+    reasons: rows(l.reasons).map((reason) => reason.text),
+    ...pick(l, ["notes", "tags", "emails", "nextContactOn", "lastContactedOn", "checks", "drafts"]),
+    ...pick(data, LEAD_KEYS.filter((key) => key !== "emails" && key !== "status")),
+    googleStatus: data.status ?? undefined,
+  };
+};
+const savedCreator = (c: Json) => ({ id: c.id, status: c.status, ...pick(c, ["notes", "tags", "nextContactOn", "lastContactedOn"]), ...pick((c.data ?? {}) as Json, CREATOR_KEYS.filter((key) => key !== "id")) });
 
 /** A lookup result for an agent: what it cost first, then the data. */
 function forAgent(result: unknown): unknown {
@@ -151,12 +167,13 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   tool("get_project", "A project's settings and shared context notes.", { project_id: projectId }, async (a) => rest("GET", `/projects/${await resolveProject(a.project_id)}`), true);
   tool(
     "update_project",
-    "Change a project's description, keywords, competitors or context notes. For context, read it first with get_project and send back the full object with your changes. Free.",
+    "Change a project's description, keywords, competitors, outreach settings (who message drafts come from, the offer, the tone) or context notes. For context, read it first with get_project and send back the full object with your changes. Free.",
     {
       project_id: projectId,
       description: z.string().max(2000).optional(),
       keywords: z.array(z.string()).max(20).optional(),
       competitors: z.array(z.string()).max(20).optional(),
+      outreach: z.object({ sender: z.string().max(200).optional(), offer: z.string().max(1000).optional(), tone: z.string().max(300).optional() }).optional().describe("Replaces the current outreach settings"),
       context: z.record(z.string(), z.unknown()).optional(),
     },
     async ({ project_id, ...body }) => rest("PATCH", `/projects/${await resolveProject(project_id)}`, body),
@@ -214,7 +231,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
       const data = (await rest("GET", `/projects/${await resolveProject(project_id)}/creators${query({ ...rest_, q: search, limit: limit ?? 100 })}`)) as Json;
       return {
         total: data.total,
-        creators: rows(data.creators).map((c) => ({ id: c.id, status: c.status, notes: c.notes || undefined, tags: c.tags, ...pick((c.data ?? {}) as Json, CREATOR_KEYS.filter((k) => k !== "id")) })),
+        creators: rows(data.creators).map(savedCreator),
       };
     },
     true,
@@ -227,9 +244,9 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "update_creators",
-    "Set the outreach status of saved creators and add or remove tags (ids from list_creators). Free.",
-    { project_id: projectId, ids: z.array(z.string().uuid()).min(1), status: z.enum(PIPELINE).optional(), add_tags: z.array(z.string()).optional(), remove_tags: z.array(z.string()).optional() },
-    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/creators/bulk`, { ids: a.ids, status: a.status, addTags: a.add_tags, removeTags: a.remove_tags }),
+    "Set the outreach status or next contact date of saved creators and add or remove tags (ids from list_creators). Free.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1), status: z.enum(PIPELINE).optional(), next_contact_on: nextContactOn, add_tags: z.array(z.string()).optional(), remove_tags: z.array(z.string()).optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/creators/bulk`, { ids: a.ids, status: a.status, nextContactOn: a.next_contact_on, addTags: a.add_tags, removeTags: a.remove_tags }),
   );
   tool(
     "reanalyse_creators",
@@ -241,7 +258,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   // ── Leads ───────────────────────────────────────────────────────────────
   tool(
     "list_leads",
-    "Businesses saved in the project's lead list, with status, notes, tags and any emails found. Free.",
+    "Businesses saved in the project's lead list, with status, notes, tags, emails found, reasons to contact them and a 0-100 score. sort=score puts those with the most to talk about first; check_leads finds more reasons. Free.",
     {
       project_id: projectId,
       status: z.enum(PIPELINE).optional(),
@@ -249,11 +266,12 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
       search: z.string().optional(),
       website: z.enum(["yes", "no"]).optional().describe("Only leads with (yes) or without (no) their own website; a Facebook page or Linktree doesn't count"),
       search_id: z.string().uuid().optional().describe("Only leads a given lead search found"),
+      sort: z.enum(["added", "score", "rating", "reviews", "name"]).optional(),
       limit: z.number().int().min(1).max(1000).optional(),
     },
     async ({ project_id, search, search_id, limit, ...rest_ }) => {
       const data = (await rest("GET", `/projects/${await resolveProject(project_id)}/leads${query({ ...rest_, q: search, searchId: search_id, limit: limit ?? 200 })}`)) as Json;
-      return { total: data.total, leads: rows(data.leads).map((l) => ({ id: l.id, status: l.status, notes: l.notes || undefined, tags: l.tags, emails: l.emails, ...pick((l.data ?? {}) as Json, LEAD_KEYS.filter((k) => k !== "emails")) })) };
+      return { total: data.total, leads: rows(data.leads).map(savedLead) };
     },
     true,
   );
@@ -265,9 +283,9 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "update_leads",
-    "Set the outreach status of saved leads and add or remove tags (ids from list_leads). Free.",
-    { project_id: projectId, ids: z.array(z.string().uuid()).min(1), status: z.enum(PIPELINE).optional(), add_tags: z.array(z.string()).optional(), remove_tags: z.array(z.string()).optional() },
-    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/bulk`, { ids: a.ids, status: a.status, addTags: a.add_tags, removeTags: a.remove_tags }),
+    "Set the outreach status or next contact date of saved leads and add or remove tags (ids from list_leads). Free.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1), status: z.enum(PIPELINE).optional(), next_contact_on: nextContactOn, add_tags: z.array(z.string()).optional(), remove_tags: z.array(z.string()).optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/bulk`, { ids: a.ids, status: a.status, nextContactOn: a.next_contact_on, addTags: a.add_tags, removeTags: a.remove_tags }),
   );
   tool(
     "find_saved_lead_emails",
@@ -296,6 +314,44 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool("list_lead_searches", "The project's lead searches, newest first, with status, counts and spend. Free.", { project_id: projectId }, async (a) => rest("GET", `/projects/${await resolveProject(a.project_id)}/lead-searches`), true);
   tool("cancel_lead_search", "Stop a running lead search. What it found and spent so far is kept.", { search_id: z.string().uuid() }, async (a) => rest("POST", `/lead-searches/${a.search_id}/cancel`));
+
+  // ── Outreach: what to say, and keeping track ────────────────────────────
+  tool(
+    "check_leads",
+    "Find reasons to contact up to 100 saved leads, in the background. Parts: website (phone speed test and homepage, $0.06 a lead), screenshot ($0.02), reviews (the latest 100, $0.01–0.02), ads (Google ads they run, $0.01). Parts checked in the last 30 days are skipped and cost nothing. Use dry_run for the price, then follow it with get_lead_check and read the results with list_leads.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(100), parts: z.array(z.enum(CHECK_PARTS)).min(1).optional().describe("Default: website and screenshot"), again: z.boolean().optional().describe("Pay again for parts checked recently"), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/lead-checks${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids, parts: a.parts, again: a.again }),
+  );
+  tool(
+    "get_lead_check",
+    "A lead check's status, leads done, spend and warnings. Free.",
+    { run_id: z.string().uuid() },
+    async (a) => pick((await rest("GET", `/lead-checks/${a.run_id}`)) as Json, ["id", "status", "parts", "done", "total", "costUsd", "warnings", "error", "createdAt", "finishedAt"]),
+    true,
+  );
+  tool(
+    "draft_messages",
+    "Have the AI draft an email, direct message or call script for up to 10 saved leads, built from their reasons and the project's outreach settings. From $0.01 a lead. The drafts are for the user to edit and send: nothing is sent. Use dry_run for the price.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(10), channel: z.enum(DRAFT_CHANNELS).optional(), instructions: z.string().max(1000).optional(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/leads/drafts${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids, channel: a.channel, instructions: a.instructions }),
+  );
+  tool(
+    "list_follow_ups",
+    "Saved leads and creators whose next contact date has come, longest waiting first. Free.",
+    { project_id: projectId, by: z.iso.date().optional().describe("Due by this day, YYYY-MM-DD. Default today (UTC)") },
+    async (a) => {
+      const data = (await rest("GET", `/projects/${await resolveProject(a.project_id)}/follow-ups${query({ by: a.by })}`)) as Json;
+      return { by: data.by, total: data.total, leads: rows(data.leads).map(savedLead), creators: rows(data.creators).map(savedCreator) };
+    },
+    true,
+  );
+  tool(
+    "log_contact",
+    "Record that the user contacted a saved lead or creator, after they say they did. Moves them to contacted and can set when to follow up. Sends nothing. Free.",
+    { project_id: projectId, lead_id: z.string().uuid().optional(), creator_id: z.string().uuid().optional(), channel: z.enum(CONTACT_CHANNELS), note: z.string().max(2000).optional(), contacted_on: z.iso.date().optional().describe("Default today (UTC)"), next_contact_on: nextContactOn, status: z.enum(PIPELINE).optional() },
+    async (a) =>
+      rest("POST", `/projects/${await resolveProject(a.project_id)}/contacts`, { leadId: a.lead_id, creatorId: a.creator_id, channel: a.channel, note: a.note, contactedOn: a.contacted_on, nextContactOn: a.next_contact_on, status: a.status }),
+  );
 
   // ── Monitors: brand mentions and conversations ──────────────────────────
   tool(

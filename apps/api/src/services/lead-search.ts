@@ -1,5 +1,5 @@
 import { setImmediate } from "node:timers/promises";
-import { type Lead, LEAD_FIELDS, matches, ruleGroupSchema } from "@openreach/shared";
+import { type Lead, LEAD_FIELDS, leadReasons, leadScore, matches, ruleGroupSchema } from "@openreach/shared";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
@@ -130,7 +130,10 @@ export const leadColumns = (lead: Lead) => ({
   reviews: lead.reviews,
   address: lead.address,
   data: lead,
+  score: leadScore(leadReasons(lead)),
 });
+
+const sameSite = sql`(${schema.leads.domain} is not distinct from excluded.domain)`;
 
 export const leadUpsertSet = {
   name: sql`excluded.name`,
@@ -142,6 +145,10 @@ export const leadUpsertSet = {
   reviews: sql`excluded.reviews`,
   address: sql`excluded.address`,
   data: sql`excluded.data`,
+  // What was learned about the old website says nothing about a new one.
+  checks: sql`case when ${sameSite} then ${schema.leads.checks} else ${schema.leads.checks} - '{speed,page,ads,screenshot}'::text[] end`,
+  // A checked lead keeps the score its check gave it.
+  score: sql`case when ${schema.leads.checks} = '{}'::jsonb or not ${sameSite} then excluded.score else ${schema.leads.score} end`,
   updatedAt: sql`now()`,
 };
 

@@ -1,0 +1,128 @@
+import { type AdsCheck, type CheckPart, extractEmails, hasOwnWebsite, type Lead, type LeadCheck, type PageCheck, type ReviewsCheck, reviewThemes, type SpeedCheck } from "@openreach/shared";
+import { estimateCost, type YepApi } from "@openreach/yepapi";
+
+/** One thing to buy. "website" is two of them, so a failed half can be bought again on its own. */
+export type Step = "speed" | "page" | "screenshot" | "reviews" | "ads";
+
+const STEPS: Record<CheckPart, Step[]> = { website: ["speed", "page"], screenshot: ["screenshot"], reviews: ["reviews"], ads: ["ads"] };
+export const REVIEWS_READ = 100;
+/** How long a check counts as current; asking again sooner costs nothing unless `again` is set. */
+export const FRESH_DAYS = 30;
+const SLOW_CALL = { timeoutMs: 120_000 };
+
+const reviewsUsd = estimateCost("/v1/maps/reviews", { place_id: "x", depth: REVIEWS_READ });
+export const STEP_USD: Record<Step, { min: number; max: number }> = {
+  speed: { min: 0.05, max: 0.05 },
+  page: { min: 0.01, max: 0.01 },
+  screenshot: { min: 0.02, max: 0.02 },
+  reviews: { min: reviewsUsd.min, max: reviewsUsd.max ?? reviewsUsd.min },
+  ads: { min: 0.01, max: 0.01 },
+};
+
+/** What is left to buy for a lead: parts it has no current answer for and that apply to it. */
+export function pendingSteps(lead: Pick<Lead, "domain" | "reviews">, checks: LeadCheck, parts: CheckPart[], again: boolean, now = Date.now()): Step[] {
+  return [...new Set(parts.flatMap((part) => STEPS[part]))].filter((step) => {
+    // A business without a website or reviews has nothing there to read.
+    if (step === "reviews" ? !lead.reviews : !hasOwnWebsite(lead)) return false;
+    const at = checks[step]?.at;
+    return again || !at || now - Date.parse(at) > FRESH_DAYS * 86_400_000;
+  });
+}
+
+const cents = (usd: number) => Math.round(usd * 100) / 100;
+export const priceOf = (steps: Step[]) => ({ min: cents(steps.reduce((sum, step) => sum + STEP_USD[step].min, 0)), max: cents(steps.reduce((sum, step) => sum + STEP_USD[step].max, 0)) });
+
+const MAX_HTML = 400_000;
+
+/** Removes whole elements such as scripts. Plain searching, as a pattern would be slow on a hostile page. */
+function without(html: string, tag: string): string {
+  const lower = html.toLowerCase();
+  let out = "";
+  let from = 0;
+  while (true) {
+    const open = lower.indexOf(`<${tag}`, from);
+    if (open < 0) return out + html.slice(from);
+    out += html.slice(from, open);
+    const close = lower.indexOf(`</${tag}`, open);
+    if (close < 0) return out;
+    const end = lower.indexOf(">", close);
+    if (end < 0) return out;
+    from = end + 1;
+  }
+}
+
+const SOCIALS = ["facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "youtube.com", "x.com", "twitter.com"];
+
+/** What a homepage's HTML shows a visitor. Only reports something missing when the page could be read. */
+export function readHomepage(html: string, finalUrl: string, lead: Pick<Lead, "phone">, at = new Date().toISOString()): { page: PageCheck; emails: string[] } {
+  const raw = html.slice(0, MAX_HTML);
+  const visible = without(without(raw, "script"), "style");
+  const text = visible.replace(/<[^<>]{0,3000}>/g, " ").replace(/&nbsp;/g, " ");
+  const digits = text.replace(/\D/g, "");
+  const ownNumber = (lead.phone ?? "").replace(/\D/g, "").slice(-7);
+  const emails = extractEmails(visible.replace(/mailto:/gi, " "));
+  const years = [...text.matchAll(/(?:©|&copy;|copyright)[^0-9]{0,40}((?:19|20)\d{2})(?:\s{0,3}[-–]\s{0,3}((?:19|20)\d{2}))?/gi)].map((match) => Number(match[2] ?? match[1]));
+  return {
+    page: {
+      at,
+      url: finalUrl.slice(0, 2000),
+      https: /^https:/i.test(finalUrl),
+      readable: text.replace(/\s+/g, " ").trim().length >= 300,
+      mobileReady: /<meta[^<>]{0,300}viewport/i.test(raw),
+      // Search engines read a number from structured data, which sits in a script.
+      hasPhone: /tel:/i.test(visible) || /"telephone"/i.test(raw) || (ownNumber.length === 7 && digits.includes(ownNumber)) || /\+?\d[\d().\s-]{7,16}\d/.test(text),
+      hasEmail: /mailto:/i.test(raw) || emails.length > 0,
+      hasForm: (/<form/i.test(raw) && /<textarea|type=["']?(email|tel)/i.test(raw)) || /calendly\.com|hsforms|typeform\.com|jotform|acuityscheduling/i.test(raw),
+      socials: SOCIALS.filter((host) => new RegExp(`(//|\\.)${host.replace(".", "\\.")}/`, "i").test(visible)),
+      copyrightYear: years.length ? Math.max(...years) : null,
+    },
+    emails: emails.slice(0, 5),
+  };
+}
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MAX_IMAGE_BYTES = 4_000_000;
+/** An ordinary phone. */
+const PHONE = { width: 390, height: 844 };
+
+export type StepResult = { costUsd: number; checks: LeadCheck; emails?: string[]; image?: Buffer };
+
+/** Buys one step for one lead. Throws when it could not be done; failed calls are not charged. */
+export async function runStep(yep: YepApi, step: Step, lead: Lead, market: { adsLocation: number }): Promise<StepResult> {
+  const at = new Date().toISOString();
+  const url = lead.website && /^https?:\/\//i.test(lead.website) ? lead.website : `https://${lead.domain}`;
+  if (step === "speed") {
+    const { data, costUsd } = await yep.onpage.lighthouse({ url, device: "mobile" }, SLOW_CALL);
+    if (typeof data.performanceScore !== "number") throw new Error("the speed test gave no result");
+    const score = (value: number | undefined) => Math.round((value ?? 1) * 100);
+    const speed: SpeedCheck = { at, performance: score(data.performanceScore), seo: score(data.seoScore), accessibility: score(data.accessibilityScore), largestPaintMs: Math.round(data.largestContentfulPaint ?? 0) };
+    return { costUsd, checks: { speed } };
+  }
+  if (step === "page") {
+    const { data, costUsd } = await yep.scrape.page({ url, format: "html" }, SLOW_CALL);
+    const html = String(data.content ?? data.html ?? "");
+    // An error page says nothing about the site. It was charged, so it is kept as unreadable.
+    const { page, emails } = readHomepage(data.statusCode >= 400 ? "" : html, data.url || url, lead, at);
+    return { costUsd, checks: { page }, emails };
+  }
+  if (step === "screenshot") {
+    const { data, costUsd } = await yep.scrape.screenshot({ url, ...PHONE }, SLOW_CALL);
+    const image = Buffer.from(data.image ?? "", "base64");
+    const usable = image.length <= MAX_IMAGE_BYTES && image.subarray(0, 8).equals(PNG);
+    return { costUsd, checks: { screenshot: { at } }, image: usable ? image : undefined };
+  }
+  if (step === "reviews") {
+    // English, whatever the market: Google translates, and the phrases counted are English.
+    const { data, costUsd } = await yep.maps.reviews({ place_id: lead.placeId, sort_by: "newest", depth: REVIEWS_READ, language: "en" }, SLOW_CALL);
+    const list = data.reviews ?? [];
+    const reviews: ReviewsCheck = { at, read: list.length, answered: list.filter((review) => review.ownerAnswer).length, themes: reviewThemes(list) };
+    return { costUsd, checks: { reviews } };
+  }
+  const { data, costUsd } = await yep.serp.googleAds({ query: lead.domain as string, location_code: market.adsLocation }, SLOW_CALL);
+  const shown = (data.results ?? []).map((row) => Date.parse((row.data?.lastShown ?? "").replace(" +00:00", "Z").replace(" ", "T"))).filter(Number.isFinite);
+  const last = shown.length ? Math.max(...shown) : null;
+  // Ads that stopped months ago are not a reason to call.
+  const current = last != null && Date.now() - last < 60 * 86_400_000;
+  const ads: AdsCheck = { at, found: current ? Math.max(data.totalResults ?? 0, shown.length) : 0, lastShown: last == null ? null : new Date(last).toISOString() };
+  return { costUsd, checks: { ads } };
+}

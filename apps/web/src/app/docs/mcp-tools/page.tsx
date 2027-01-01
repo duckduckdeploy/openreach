@@ -15,7 +15,7 @@ export default function McpToolsPage() {
   return (
     <DocArticle slug={slug}>
       <p>
-        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 38 tools. Each one calls the same REST route the dashboard uses, with the caller’s
+        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 43 tools. Each one calls the same REST route the dashboard uses, with the caller’s
         API key, so validation, prices, caching and limits are identical. Most tools take an optional <code>project_id</code>; leave it out when the
         account has one project. With no project at all, paid lookups run on their own in the United States market unless the input names a country.
       </p>
@@ -45,7 +45,7 @@ export default function McpToolsPage() {
           ['list_projects', 'Projects with website, description, niche words, competitors and market.', 'free'],
           ['create_project', 'Create a project for a product.', 'free'],
           ['get_project', 'A project and its shared context notes.', 'free'],
-          ['update_project', 'Change the description, niche words, competitors or context notes.', 'free'],
+          ['update_project', 'Change the description, niche words, competitors, context notes, or who message drafts come from and how they sound.', 'free'],
           ['list_sources', 'Every community searched, its group and whether it goes through a free API or Google.', 'free'],
           ['get_filter_fields', 'The fields and presets for lead and creator filter rules.', 'free'],
         ]}
@@ -78,7 +78,7 @@ export default function McpToolsPage() {
         rows={[
           ['list_creators', 'Saved creators with status, notes, tags and numbers; filter by platform, status, tag or search.', 'free'],
           ['save_creators', 'Save creators from a search or analysis; saving again refreshes numbers and keeps notes.', 'free'],
-          ['update_creators', 'Set the status of saved creators and add or remove tags.', 'free'],
+          ['update_creators', 'Set the status or next contact date of saved creators and add or remove tags.', 'free'],
           ['reanalyse_creators', 'Refresh up to 25 saved creators’ numbers.', '$0.02 – $0.03 each'],
         ]}
       />
@@ -89,14 +89,29 @@ export default function McpToolsPage() {
         head={head}
         mono={[0, 2]}
         rows={[
-          ['list_leads', 'Saved leads with status, notes, tags and emails; filter by website, status, tag or search.', 'free'],
+          ['list_leads', 'Saved leads with status, notes, tags, emails, reasons to contact them and a score; filter by website, status, tag or search.', 'free'],
           ['save_leads', 'Save businesses from find_leads to the lead list.', 'free'],
-          ['update_leads', 'Set the status of saved leads and add or remove tags.', 'free'],
-          ['find_saved_lead_emails', 'Find and store emails for up to 100 saved leads with a website.', '$0.01 or $0.03 each'],
+          ['update_leads', 'Set the status or next contact date of saved leads and add or remove tags.', 'free'],
+          ['find_saved_lead_emails', 'Find and store emails for up to 100 saved leads with a website.', '$0.01 each'],
           ['start_lead_search', 'Search Google Maps at scale in the background: queries × places, or a city grid, with filter rules.', '$0.07 per page'],
           ['get_lead_search', 'A lead search’s progress, spend and the places it found.', 'free'],
           ['list_lead_searches', 'The project’s lead searches with status, counts and spend.', 'free'],
           ['cancel_lead_search', 'Stop a running lead search; what it found stays.', 'free'],
+        ]}
+      />
+
+      <h2 id="outreach">Checks, messages and follow-ups</h2>
+      <p>These find what to say and keep track of who said what. None of them sends anything.</p>
+      <DocTable
+        caption="Outreach tools"
+        head={head}
+        mono={[0, 2]}
+        rows={[
+          ['check_leads', 'Check up to 100 saved leads in the background: website and phone speed, screenshot, reviews, Google ads.', '$0.01 – $0.11 each'],
+          ['get_lead_check', 'A check’s status, leads done, spend and warnings.', 'free'],
+          ['draft_messages', 'AI drafts of an email, direct message or call script for up to 10 saved leads.', 'from $0.01 each'],
+          ['list_follow_ups', 'Leads and creators whose next contact date has come.', 'free'],
+          ['log_contact', 'Record that you contacted someone, and when to get back to them.', 'free'],
         ]}
       />
 

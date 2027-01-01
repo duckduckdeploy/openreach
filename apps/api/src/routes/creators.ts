@@ -5,6 +5,7 @@ import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { clipped, optionalFlag, optionalList, optionalNumber, optionalText } from "../lib/clip";
 import { requireProject, requireUser } from "../lib/context";
+import { day } from "../lib/dates";
 import { analyseCreator, ANALYSE_USD } from "../lib/creators";
 import { notFound, parse, uuidParam } from "../lib/errors";
 import { assertRoom } from "../lib/limits";
@@ -157,7 +158,7 @@ export async function creatorRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const id = uuidParam(request.params.creatorId, "Creator");
-    const input = parse(z.object({ status: status.optional(), notes: z.string().max(5000).optional(), tags: tags.optional() }), request.body);
+    const input = parse(z.object({ status: status.optional(), notes: z.string().max(5000).optional(), tags: tags.optional(), nextContactOn: day.nullable().optional() }), request.body);
     const [row] = await dataDb
       .update(schema.creators)
       .set({ ...input, updatedAt: new Date() })
@@ -170,11 +171,12 @@ export async function creatorRoutes(app: FastifyInstance) {
   app.post<{ Params: { projectId: string } }>("/projects/:projectId/creators/bulk", async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
-    const input = parse(z.object({ ids, status: status.optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
+    const input = parse(z.object({ ids, status: status.optional(), nextContactOn: day.nullable().optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
     const rows = await dataDb
       .update(schema.creators)
       .set({
         status: input.status,
+        nextContactOn: input.nextContactOn,
         tags: sql`(select array(select distinct t from unnest(${schema.creators.tags} || ${textArray(input.addTags)}) t where not (t = any(${textArray(input.removeTags)}))))`,
         updatedAt: new Date(),
       })

@@ -261,6 +261,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  confirmDisabled,
   danger,
   pending,
   error,
@@ -271,6 +272,7 @@ export function ConfirmDialog({
   title: string;
   children?: ReactNode;
   confirmLabel: string;
+  confirmDisabled?: boolean;
   danger?: boolean;
   pending?: boolean;
   error?: unknown;
@@ -298,7 +300,7 @@ export function ConfirmDialog({
             <Button variant="ghost" onClick={onClose}>
               Cancel
             </Button>
-            <Button variant={danger ? "danger" : "primary"} loading={pending} onClick={onConfirm}>
+            <Button variant={danger ? "danger" : "primary"} loading={pending} disabled={confirmDisabled} onClick={onConfirm}>
               {confirmLabel}
             </Button>
           </div>

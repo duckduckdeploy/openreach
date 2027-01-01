@@ -15,6 +15,9 @@ export const priceRows: PriceRow[] = [
   { action: 'Analyse a creator', unit: 'Profile and recent posts: averages, engagement, contacts', price: '$0.02 – $0.03', href: '/tools/engagement-rate-calculator' },
   { action: 'Google Maps search', unit: 'One page of up to 20 businesses', price: '$0.07', href: '/tools/google-maps-scraper' },
   { action: 'Lead email (homepage)', unit: 'A contact email from one business’s website', price: '$0.01', href: '/tools/lead-finder' },
+  { action: 'Website check', unit: 'Phone speed, homepage and a screenshot of one business’s website', price: '$0.08', href: '/tools/lead-finder' },
+  { action: 'Review check', unit: 'What one business’s latest 100 Google reviews complain about', price: '$0.01 – $0.02', href: '/tools/lead-finder' },
+  { action: 'Message draft', unit: 'One email, direct message or call script, written by AI', price: 'from $0.01', href: '/tools/lead-finder' },
   { action: 'Community search', unit: 'One community through Google, 10 results', price: 'from $0.03', href: '/tools/brand-monitoring' },
   { action: 'Hacker News, GitHub, Stack Overflow', unit: 'Searched through their free official APIs', price: 'Free', href: '/tools/brand-monitoring' },
   { action: 'Subreddit finder', unit: 'One topic in three phrasings, 20 results each', price: 'from $0.18', href: '/tools/subreddit-finder' },
@@ -74,7 +77,7 @@ export const pricingFaqs: Faq[] = [
     question: 'What happens when my credits run out?',
     answer: [
       'Lookups that need data stop until you add credit with the data provider. Everything you have saved keeps working.',
-      'For a limited time, new HybridAPI accounts start with $5 in free credit. It covers data; HybridAPI unlocks AI models, which the optional AI check uses, after a first top-up.',
+      'For a limited time, new HybridAPI accounts start with $5 in free credit. It covers data; HybridAPI unlocks AI models, which the optional AI check and message drafts use, after a first top-up.',
     ],
   },
   {

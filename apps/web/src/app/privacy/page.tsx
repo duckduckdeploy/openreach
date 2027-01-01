@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           That work includes information people and businesses published themselves: creators&apos; public profiles and
-          bios, and businesses&apos; Google Maps listings. OpenReach stores only what you choose to save or monitor.
+          bios, and businesses&apos; Google Maps listings, and, when you check a lead, short excerpts of its reviews and a screenshot of its homepage. OpenReach stores only what you choose to save or monitor.
         </li>
       </ul>
 

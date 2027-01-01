@@ -25,6 +25,7 @@ export type * from './locations';
 /** Every endpoint the client covers, keyed by path. */
 export interface EndpointMap {
   '/v1/serp/google': { params: Serp.GoogleSerpParams; data: Serp.GoogleSerpData };
+  '/v1/serp/google-ads': { params: Serp.GoogleAdsParams; data: Serp.GoogleAdsData };
   '/v1/serp/google-autocomplete': {
     params: Serp.GoogleAutocompleteParams;
     data: Serp.GoogleAutocompleteData;
@@ -113,6 +114,7 @@ export interface EndpointMap {
 
   '/v1/scrape': { params: Scrape.ScrapeParams; data: Scrape.ScrapeData };
   '/v1/scrape/js': { params: Scrape.ScrapeJsParams; data: Scrape.ScrapeJsData };
+  '/v1/scrape/screenshot': { params: Scrape.ScreenshotParams; data: Scrape.ScreenshotData };
 
   '/v1/youtube/search': { params: Social.YoutubeSearchParams; data: Social.YoutubeSearchData };
   '/v1/youtube/channel': { params: Social.YoutubeChannelParams; data: Social.YoutubeChannelData };

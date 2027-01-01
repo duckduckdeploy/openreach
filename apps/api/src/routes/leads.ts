@@ -6,13 +6,15 @@ import { dataDb, schema } from "../db";
 import { dispatch } from "../jobs/dispatch";
 import { clipped, optionalFlag, optionalList, optionalNumber, optionalText, textList } from "../lib/clip";
 import { requireProject, requireUser } from "../lib/context";
+import { day } from "../lib/dates";
 import { conflict, notFound, parse, uuidParam } from "../lib/errors";
 import { dedupeLeads, EMAIL_USD, emailMethod, findLeadEmails } from "../lib/leads";
-import { assertRoom } from "../lib/limits";
+import { assertRoom, ceilingOf } from "../lib/limits";
 import { mapLimit } from "../lib/pool";
 import { textArray } from "../lib/sql";
 import { getYep } from "../lib/yep";
 import { estimateLeadSearch, failLeadSearch, leadColumns, leadSearchInput, leadUpsertSet, requireLeadSearch, startLeadSearch } from "../services/lead-search";
+import { cancelLeadCheck, failLeadCheck, latestLeadCheck, leadCheckInput, leadCheckView, planLeadCheck, requireLeadCheck, startLeadCheck, withReasons } from "../services/lead-checks";
 import { assertWithinCeiling } from "../services/run-lookup";
 
 const status = z.enum(PIPELINE);
@@ -48,9 +50,8 @@ const SORTS = {
   name: schema.leads.name,
   rating: schema.leads.rating,
   reviews: schema.leads.reviews,
+  score: schema.leads.score,
 } as const;
-
-const ceilingOf = (raw: string | undefined) => parse(z.object({ maxCostUsd: z.coerce.number().positive().finite().optional() }), { maxCostUsd: raw || undefined }).maxCostUsd;
 
 export async function leadRoutes(app: FastifyInstance) {
   // ── The lead list ─────────────────────────────────────────────────────────
@@ -97,7 +98,7 @@ export async function leadRoutes(app: FastifyInstance) {
         .offset(q.offset),
       dataDb.select({ n: sql<number>`count(*)::int` }).from(schema.leads).where(and(...where)),
     ]);
-    return { ok: true, data: { total: total?.n ?? 0, leads: rows } };
+    return { ok: true, data: { total: total?.n ?? 0, leads: rows.map(withReasons) } };
   });
 
   app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads", async (request, reply) => {
@@ -126,24 +127,25 @@ export async function leadRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
     const id = uuidParam(request.params.leadId, "Lead");
-    const input = parse(z.object({ status: status.optional(), notes: z.string().max(5000).optional(), tags: tags.optional(), emails: z.array(z.string().email()).max(20).optional() }), request.body);
+    const input = parse(z.object({ status: status.optional(), notes: z.string().max(5000).optional(), tags: tags.optional(), emails: z.array(z.string().email()).max(20).optional(), nextContactOn: day.nullable().optional() }), request.body);
     const [row] = await dataDb
       .update(schema.leads)
       .set({ ...input, updatedAt: new Date() })
       .where(and(eq(schema.leads.id, id), eq(schema.leads.projectId, project.id)))
       .returning();
     if (!row) throw notFound("Lead");
-    return { ok: true, data: row };
+    return { ok: true, data: withReasons(row) };
   });
 
   app.post<{ Params: { projectId: string } }>("/projects/:projectId/leads/bulk", async (request) => {
     const user = await requireUser(request);
     const project = await requireProject(user.id, request.params.projectId);
-    const input = parse(z.object({ ids, status: status.optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
+    const input = parse(z.object({ ids, status: status.optional(), nextContactOn: day.nullable().optional(), addTags: tags.default([]), removeTags: tags.default([]) }), request.body);
     const rows = await dataDb
       .update(schema.leads)
       .set({
         status: input.status,
+        nextContactOn: input.nextContactOn,
         tags: sql`(select array(select distinct t from unnest(${schema.leads.tags} || ${textArray(input.addTags)}) t where not (t = any(${textArray(input.removeTags)}))))`,
         updatedAt: new Date(),
       })
@@ -189,6 +191,56 @@ export async function leadRoutes(app: FastifyInstance) {
       }
     });
     return { ok: true, data: { checked: rows.length, withEmails: found, failed, costUsd: Math.round(costUsd * 100) / 100 } };
+  });
+
+  /** Starts a check of saved leads in the background (202). ?dryRun=1 returns its price only. */
+  app.post<{ Params: { projectId: string }; Querystring: { dryRun?: string; maxCostUsd?: string } }>("/projects/:projectId/lead-checks", async (request, reply) => {
+    const user = await requireUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    const input = parse(leadCheckInput, request.body);
+    const plan = await planLeadCheck(project.id, input);
+    if (request.query.dryRun === "1") return { ok: true, data: { estimate: plan.estimate, leads: plan.leads.length, dryRun: true } };
+    assertWithinCeiling(plan.estimate, ceilingOf(request.query.maxCostUsd));
+    if (!plan.leads.length) throw conflict("Nothing to check: these leads were checked in the last 30 days, or have no website or reviews to read.");
+    await getYep({ userId: user.id, projectId: project.id, feature: "leads" });
+    const run = await startLeadCheck(user.id, project.id, input, plan.leads, plan.estimate.max);
+    await dispatch("leads.check", { runId: run.id }, user.id, (message) => failLeadCheck(run.id, message));
+    return reply.status(202).send({ ok: true, data: { ...leadCheckView(run), estimate: plan.estimate } });
+  });
+
+  /** The project's latest check, or null. */
+  app.get<{ Params: { projectId: string } }>("/projects/:projectId/lead-checks/latest", async (request) => {
+    const user = await requireUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    const run = await latestLeadCheck(project.id);
+    return { ok: true, data: run && leadCheckView(run) };
+  });
+
+  app.get<{ Params: { runId: string } }>("/lead-checks/:runId", async (request) => {
+    const user = await requireUser(request);
+    const run = await requireLeadCheck(user.id, request.params.runId);
+    return { ok: true, data: leadCheckView(run) };
+  });
+
+  app.post<{ Params: { runId: string } }>("/lead-checks/:runId/cancel", async (request) => {
+    const user = await requireUser(request);
+    const run = await requireLeadCheck(user.id, request.params.runId);
+    await cancelLeadCheck(run.id);
+    return { ok: true, data: leadCheckView(await requireLeadCheck(user.id, run.id)) };
+  });
+
+  app.get<{ Params: { projectId: string; leadId: string } }>("/projects/:projectId/leads/:leadId/screenshot", async (request, reply) => {
+    const user = await requireUser(request);
+    const project = await requireProject(user.id, request.params.projectId);
+    const id = uuidParam(request.params.leadId, "Lead");
+    const [row] = await dataDb
+      .select({ image: schema.leadScreenshots.image })
+      .from(schema.leadScreenshots)
+      .innerJoin(schema.leads, eq(schema.leads.id, schema.leadScreenshots.leadId))
+      .where(and(eq(schema.leads.id, id), eq(schema.leads.projectId, project.id)))
+      .limit(1);
+    if (!row) throw notFound("Screenshot");
+    return reply.header("content-type", "image/png").header("x-content-type-options", "nosniff").header("cache-control", "private, max-age=3600").send(Buffer.from(row.image));
   });
 
   // ── Lead searches ─────────────────────────────────────────────────────────

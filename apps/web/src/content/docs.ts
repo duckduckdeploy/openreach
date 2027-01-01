@@ -126,8 +126,8 @@ export const docPages: DocPage[] = [
     slug: 'mcp-tools',
     title: 'MCP tools',
     h1: 'MCP tools reference',
-    seoTitle: 'OpenReach MCP Tools: All 38 Tools Explained',
-    description: 'All 38 tools of the OpenReach MCP server: creators, Google Maps leads, lead searches, brand and conversation monitors, and which ones spend.',
+    seoTitle: 'OpenReach MCP Tools: All 43 Tools Explained',
+    description: 'All 43 tools of the OpenReach MCP server: creators, Google Maps leads, lead searches, brand and conversation monitors, and which ones spend.',
     section: 'Reference',
   },
   {
