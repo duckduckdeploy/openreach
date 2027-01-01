@@ -1,5 +1,5 @@
 {
-  "id": "89be213a-cda4-43da-a40e-5b176c42d943",
+  "id": "4a368387-96f0-40a0-8877-8a553c284d7e",
   "prevId": "4b85abb0-f0c5-4c60-afae-35fd0340fa42",
   "version": "7",
   "dialect": "postgresql",
@@ -168,6 +168,12 @@
         "last_error": {
           "name": "last_error",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "busy_until": {
+          "name": "busy_until",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -1264,6 +1270,18 @@
         "hubspot_id": {
           "name": "hubspot_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hubspot_for": {
+          "name": "hubspot_for",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hubspot_sent_at": {
+          "name": "hubspot_sent_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

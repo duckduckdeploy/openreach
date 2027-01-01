@@ -3,9 +3,22 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { dataDb, schema } from "../db";
 import { requireProject, requireSessionUser, requireUser } from "../lib/context";
-import { badRequest, parse } from "../lib/errors";
+import { AppError, badRequest, parse } from "../lib/errors";
 import { connectionInput, connectionPatch, connectionView, createConnection, deliver, feedCsv, linkOf, recordDelivery, requireConnection, testNews } from "../services/connections";
 import { checkHubspotKey, exportToHubspot } from "../services/hubspot";
+
+const TESTS_A_MINUTE = 10;
+const tests = new Map<string, number>();
+let minute = 0;
+/** A test makes this server call an address the user chose: a few a minute are plenty. */
+function assertTestRoom(userId: string) {
+  const now = Math.floor(Date.now() / 60_000);
+  if (now !== minute) tests.clear();
+  minute = now;
+  const made = tests.get(userId) ?? 0;
+  if (made >= TESTS_A_MINUTE) throw new AppError(429, "rate_limited", "Too many tests. Try again in a minute.");
+  tests.set(userId, made + 1);
+}
 
 /**
  * Where a project sends its news and who reads its lists. Only the signed-in user sets these up: an
@@ -31,6 +44,7 @@ export async function connectionRoutes(app: FastifyInstance) {
     const user = await requireSessionUser(request);
     const { connection } = await requireConnection(user.id, request.params.connectionId);
     const input = parse(connectionPatch, request.body);
+    if (connection.kind === "hubspot" && input.active === false) throw badRequest("Remove the HubSpot connection to stop using it");
     const [row] = await dataDb
       .update(schema.connections)
       .set({ ...input, name: input.name ?? connection.name, ...(input.active ? { failures: 0, lastError: null } : {}) })
@@ -51,9 +65,10 @@ export async function connectionRoutes(app: FastifyInstance) {
     const user = await requireSessionUser(request);
     const { connection, project } = await requireConnection(user.id, request.params.connectionId);
     if (connection.kind !== "slack" && connection.kind !== "webhook") throw badRequest("Only Slack and webhooks can be tested");
-    const problem = await deliver(connection, testNews(project), []);
+    assertTestRoom(user.id);
+    const { problem, answer } = await deliver(connection, testNews(project), []);
     await recordDelivery(connection.id, problem);
-    return { ok: true, data: { sent: problem === null, problem } };
+    return { ok: true, data: { sent: problem === null, problem: answer ? `${problem}: ${answer}` : problem } };
   });
 
   /** A live CSV link, to copy again. */

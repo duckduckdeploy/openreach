@@ -141,8 +141,11 @@ export const leads = pgTable(
     drafts: jsonb("drafts").$type<Partial<Record<DraftChannel, Draft>>>().notNull().default({}),
     nextContactOn: date("next_contact_on"),
     lastContactedOn: date("last_contacted_on"),
-    // The company it became in the user's HubSpot, so it is never added twice.
+    // The company it became in the user's HubSpot, through which connection, and when it was last sent. Sent without an
+    // ID: HubSpot never confirmed it, so the next export looks for it there first.
     hubspotId: text("hubspot_id"),
+    hubspotFor: uuid("hubspot_for"),
+    hubspotSentAt: timestamp("hubspot_sent_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -501,6 +504,8 @@ export const connections = pgTable(
     failures: integer("failures").notNull().default(0),
     lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
     lastError: text("last_error"),
+    // While a HubSpot export runs: two at once would add every company twice.
+    busyUntil: timestamp("busy_until", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index("connections_project_idx").on(t.projectId)],

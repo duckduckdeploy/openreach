@@ -7,6 +7,7 @@ import { env } from "../env";
 import { enqueue } from "../jobs/queue";
 import { decrypt, encrypt, sha256 } from "../lib/crypto";
 import { AppError, badRequest, notFound } from "../lib/errors";
+import { safeError } from "../lib/log";
 import { postJson, type Reply, webhookUrl } from "../lib/outbound";
 
 export type Connection = typeof schema.connections.$inferSelect;
@@ -29,7 +30,7 @@ export const connectionPatch = z.object({ name: name.optional(), events: events.
 
 const appUrl = () => env.APP_URL.replace(/\/+$/, "");
 /** What anyone may see of a connection: never its address, token or signing key. */
-export const connectionView = ({ secretEnc: _, signingEnc: __, tokenHash: ___, ...rest }: Connection) => rest;
+export const connectionView = ({ secretEnc: _, signingEnc: __, tokenHash: ___, busyUntil: ____, ...rest }: Connection) => rest;
 
 export async function requireConnection(userId: string, id: string): Promise<{ connection: Connection; project: Project }> {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw notFound("Connection");
@@ -45,8 +46,6 @@ export async function requireConnection(userId: string, id: string): Promise<{ c
 
 /** Adds a connection. `reveal`: what is shown once (a signing key) or can be read again (a feed's link). */
 export async function createConnection(projectId: string, input: z.infer<typeof connectionInput>) {
-  const [row] = await dataDb.select({ n: count() }).from(schema.connections).where(eq(schema.connections.projectId, projectId));
-  if ((row?.n ?? 0) >= MAX_PER_PROJECT) throw new AppError(409, "limit_reached", `A project can have ${MAX_PER_PROJECT} connections. Delete one to add another.`);
   const values: typeof schema.connections.$inferInsert = { projectId, kind: input.kind, name: input.name ?? "", secretEnc: "" };
   const reveal: { signingKey?: string; link?: string } = {};
   if (input.kind === "slack" || input.kind === "webhook") {
@@ -62,11 +61,16 @@ export async function createConnection(projectId: string, input: z.infer<typeof 
     Object.assign(values, { name: input.name ?? (input.list === "leads" ? "Leads" : "Creators"), secretEnc: encrypt(token), tokenHash: sha256(token), list: input.list });
     reveal.link = feedLink(token);
   } else {
-    const [existing] = await dataDb.select({ id: schema.connections.id }).from(schema.connections).where(and(eq(schema.connections.projectId, projectId), eq(schema.connections.kind, "hubspot"))).limit(1);
-    if (existing) throw new AppError(409, "already_exists", "HubSpot is already connected. Remove it to use another key.");
     Object.assign(values, { secretEnc: encrypt(input.token), hint: `…${input.token.slice(-4)}` });
   }
-  const [connection] = await dataDb.insert(schema.connections).values(values).returning();
+  const [connection] = await dataDb.transaction(async (tx) => {
+    // Locked, so two made together cannot pass the limits.
+    await tx.select({ id: schema.projects.id }).from(schema.projects).where(eq(schema.projects.id, projectId)).for("update");
+    const existing = await tx.select({ kind: schema.connections.kind }).from(schema.connections).where(eq(schema.connections.projectId, projectId));
+    if (existing.length >= MAX_PER_PROJECT) throw new AppError(409, "limit_reached", `A project can have ${MAX_PER_PROJECT} connections. Delete one to add another.`);
+    if (input.kind === "hubspot" && existing.some((one) => one.kind === "hubspot")) throw new AppError(409, "already_exists", "HubSpot is already connected. Remove it to use another key.");
+    return tx.insert(schema.connections).values(values).returning();
+  });
   return { ...connectionView(connection!), ...reveal };
 }
 
@@ -93,7 +97,8 @@ const slackUrl = (url: string) => url.replaceAll("|", "%7C").replaceAll("<", "%3
 export function slackBody(news: News): string {
   const lines = [`*${plain(news.title)}* in ${plain(news.project.name, 120)}`];
   for (const item of news.items) lines.push(`• ${item.url && /^https?:\/\//i.test(item.url) ? `<${slackUrl(item.url)}|${plain(item.title, 150)}>` : plain(item.title, 150)}${item.detail ? `  ${plain(item.detail, 120)}` : ""}`);
-  if (news.count > news.items.length && news.items.length) lines.push(`and ${news.count - news.items.length} more`);
+  // A finished lead search lists the search, not the businesses it counts.
+  if (news.event !== "lead_search" && news.count > news.items.length && news.items.length) lines.push(`and ${news.count - news.items.length} more`);
   lines.push(`<${slackUrl(news.link)}|Open in OpenReach>`);
   return JSON.stringify({ text: lines.join("\n"), unfurl_links: false, unfurl_media: false });
 }
@@ -113,7 +118,7 @@ export async function tell(projectId: string, event: ConnectionEvent, gather: (p
     const news: News = { event, project: { id: project.id, name: project.name }, ...found };
     for (const { id } of wanted) await enqueue("connection.send", { connectionId: id, news }, project.userId);
   } catch (error) {
-    console.error(`Could not tell a project's channels about ${event}:`, (error as Error).message);
+    console.error(`Could not tell a project's channels about ${event}:`, safeError(error));
   }
 }
 
@@ -144,8 +149,11 @@ export const tellLeadSearch = (search: { id: string; projectId: string; name: st
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** One delivery with up to three tries. Returns what went wrong, or null. */
-export async function deliver(connection: Connection, news: News, waits = [2000, 10_000]): Promise<string | null> {
+/**
+ * One delivery with up to three tries. `problem` says what went wrong and is kept; `answer` is what the other server
+ * said, for the signed-in user's test only: servers often repeat the address, which is a secret.
+ */
+export async function deliver(connection: Connection, news: News, waits = [2000, 10_000]): Promise<{ problem: string | null; answer?: string }> {
   const url = decrypt(connection.secretEnc);
   const id = randomBytes(12).toString("hex");
   const sentAt = new Date().toISOString();
@@ -156,6 +164,7 @@ export async function deliver(connection: Connection, news: News, waits = [2000,
     headers["x-openreach-signature"] = `t=${at},v1=${createHmac("sha256", decrypt(connection.signingEnc)).update(`${at}.${body}`).digest("hex")}`;
   }
   let problem = "No answer";
+  let answer: string | undefined;
   for (let attempt = 0; ; attempt += 1) {
     let reply: Reply | null = null;
     try {
@@ -163,12 +172,15 @@ export async function deliver(connection: Connection, news: News, waits = [2000,
     } catch (error) {
       problem = error instanceof AppError ? error.message : `Could not be reached: ${clip((error as Error).message, 150)}`;
     }
-    if (reply && reply.status >= 200 && reply.status < 300) return null;
-    if (reply) problem = `Answered ${reply.status}${reply.text ? `: ${clip(reply.text, 100)}` : ""}`;
+    if (reply && reply.status >= 200 && reply.status < 300) return { problem: null };
+    if (reply) {
+      problem = `Answered ${reply.status}`;
+      answer = clip(reply.text, 100) || undefined;
+    }
     // A refusal will not change by asking again.
-    if (reply && reply.status < 500 && reply.status !== 429) return problem;
+    if (reply && reply.status < 500 && reply.status !== 429) return { problem, answer };
     const wait = waits[attempt];
-    if (wait === undefined) return problem;
+    if (wait === undefined) return { problem, answer };
     await sleep(Math.min(30_000, Math.max(wait, (reply?.retryAfter ?? 0) * 1000)));
   }
 }
@@ -186,7 +198,7 @@ export async function recordDelivery(id: string, problem: string | null) {
 
 export async function sendNews(connectionId: string, news: News) {
   const [connection] = await dataDb.select().from(schema.connections).where(and(eq(schema.connections.id, connectionId), eq(schema.connections.active, true))).limit(1);
-  if (connection) await recordDelivery(connection.id, await deliver(connection, news));
+  if (connection) await recordDelivery(connection.id, (await deliver(connection, news)).problem);
 }
 
 export const testNews = (project: Project): News => ({
@@ -207,17 +219,32 @@ export function cell(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   const text = String(value).replace(/\0/g, "");
-  const safe = /^[\s]*[=+\-@]/.test(text) || /^[\t\r]/.test(text) ? `'${text}` : text;
+  // Also after a semicolon or tab, which some spreadsheets split on.
+  const safe = (/^\s*[=+\-@＝＋－＠]|^[\t\r]/.test(text) ? `'${text}` : text).replace(/([;\t]\s*)(?=[=+\-@＝＋－＠])/g, "$1'");
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 const csv = (header: string[], rows: unknown[][]) => [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 
-/** The list behind a feed's token, newest first, as it is now. */
-export async function feedCsv(token: string): Promise<{ name: string; body: string }> {
+type Csv = { name: string; body: string };
+const FEED_CACHE_MS = 60_000;
+const feeds = new Map<string, { at: number; csv: Promise<Csv> }>();
+
+/** The list behind a feed's token. Made at most once a minute: anyone with the link can ask as often as they like. */
+export async function feedCsv(token: string): Promise<Csv> {
   const [row] = /^[A-Za-z0-9_-]{43}$/.test(token) ? await dataDb.select().from(schema.connections).where(and(eq(schema.connections.tokenHash, sha256(token)), eq(schema.connections.active, true))).limit(1) : [];
   if (!row) throw notFound("List");
+  const made = feeds.get(row.id);
+  if (made && Date.now() - made.at < FEED_CACHE_MS) return made.csv;
+  for (const [id, old] of feeds) if (feeds.size >= 20 || Date.now() - old.at >= FEED_CACHE_MS) feeds.delete(id);
+  const csv = makeFeed(row);
+  feeds.set(row.id, { at: Date.now(), csv });
+  csv.catch(() => feeds.delete(row.id));
   void dataDb.update(schema.connections).set({ lastOkAt: new Date() }).where(eq(schema.connections.id, row.id)).catch(() => {});
+  return csv;
+}
+
+async function makeFeed(row: Connection): Promise<Csv> {
   if (row.list === "creators") {
     const c = schema.creators;
     const rows = await dataDb.select().from(c).where(eq(c.projectId, row.projectId)).orderBy(desc(c.createdAt), desc(c.id)).limit(FEED_ROWS);

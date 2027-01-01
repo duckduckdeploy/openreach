@@ -100,6 +100,8 @@ describe("telling a channel what is new", () => {
     expect(text).toContain("<https://x.example/a%7Cb%3Ec|&lt;!channel&gt; hi *Fake* &lt;https://evil.example|click&gt;>");
     expect(text).not.toContain("javascript");
     expect(text).toContain("and 5 more");
+    const search = service.slackBody({ event: "lead_search", project: { id: "1", name: "A" }, title: "Lead search finished: 40 of 120 businesses fit", count: 40, items: [{ title: "Dentists", url: null, detail: "" }], link: "https://app.example/p/1" });
+    expect(search).not.toContain("more");
   });
 
   it("tries again after a server error, not after a refusal, and stops for good in the end", async () => {
@@ -109,10 +111,10 @@ describe("telling a channel what is new", () => {
     const row = async () => (await dataDb.select().from(schema.connections).where(eq(schema.connections.id, id)))[0]!;
     const news = service.testNews(project as never);
     replies.push(new Error("reset"), answer(503), answer(200));
-    expect(await service.deliver(await row(), news, [0, 0])).toBeNull();
+    expect(await service.deliver(await row(), news, [0, 0])).toEqual({ problem: null });
     sent.length = 0;
     replies.push({ status: 404, text: "no_service", retryAfter: null });
-    expect(await service.deliver(await row(), news, [0, 0])).toBe("Answered 404: no_service");
+    expect(await service.deliver(await row(), news, [0, 0])).toEqual({ problem: "Answered 404", answer: "no_service" });
     expect(sent).toHaveLength(1);
     for (let i = 0; i < 10; i += 1) await service.recordDelivery(id, "Answered 404");
     expect(await row()).toMatchObject({ active: false, failures: 10 });
@@ -158,6 +160,7 @@ describe("live CSV link", () => {
 });
 
 describe("HubSpot", () => {
+  const none = { added: 0, already: 0, unconfirmed: 0, refused: 0, left: 0 };
   it("adds what is missing, leaves what is there, and never adds a lead twice", async () => {
     const { api, project } = await readyUser();
     const base = `/projects/${project.id}`;
@@ -179,13 +182,58 @@ describe("HubSpot", () => {
       answer(200, { results: [{ id: "11", properties: { domain: "old.example" } }] }),
       answer(201, { results: [{ id: "13", properties: { name: "No Site", domain: null } }, { id: "12", properties: { name: "NEW", domain: "new.example" } }] }),
     );
-    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ added: 2, already: 1, notAdded: 0, sameCompany: 0 });
+    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ ...none, added: 2, already: 1 });
     expect(sent.map((call) => call.url)).toEqual([expect.stringMatching(/\/search$/), expect.stringMatching(/\/batch\/create$/)]);
     expect(sent[0]!.headers.authorization).toBe("Bearer pat-na1-right-key");
     const created = JSON.parse(sent[1]!.body).inputs.map((input: { properties: { name: string } }) => input.properties.name);
     expect(created.sort()).toEqual(["NEW", "No Site"]);
     sent.length = 0;
-    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ added: 0, already: 3, notAdded: 0, sameCompany: 0 });
+    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ ...none, already: 3 });
     expect(sent).toEqual([]);
+
+    // Another account knows nothing of the first one's companies: those with and without a website are looked for, then added.
+    await api.ok("DELETE", `/connections/${hubspot.id}`);
+    replies.push(answer(200, { results: [] }));
+    await api.ok("POST", `${base}/connections`, { kind: "hubspot", token: "pat-na1-other-key" });
+    replies.push(answer(200, { results: [] }), answer(200, { results: [] }), answer(201, { results: ids.map((id: string, i: number) => ({ id: String(20 + i), objectWriteTraceId: id })) }));
+    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ ...none, added: 3 });
+  });
+
+  it("does not add twice what HubSpot never confirmed, and looks for it first", async () => {
+    const { api, project } = await readyUser();
+    const base = `/projects/${project.id}`;
+    await api.ok("POST", `${base}/leads`, { leads: [{ placeId: "a", name: "No Site", address: "1 Main St" }] });
+    replies.push(answer(200, { results: [] }));
+    await api.ok("POST", `${base}/connections`, { kind: "hubspot", token: "pat-na1-right-key" });
+    const ids = (await api.ok("GET", `${base}/leads`)).leads.map((lead: { id: string }) => lead.id);
+    replies.push(new Error("timeout"));
+    expect((await api.post(`${base}/leads/hubspot`, { ids })).status).toBe(502);
+    sent.length = 0;
+    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ ...none, unconfirmed: 1 });
+    expect(sent).toEqual([]);
+    await data.dataDb.update(data.schema.leads).set({ hubspotSentAt: new Date(Date.now() - 11 * 60_000) }).where(eq(data.schema.leads.id, ids[0]));
+    replies.push(answer(200, { results: [{ id: "9", properties: { name: "no site", address: "1 Main St" } }] }));
+    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ ...none, already: 1 });
+    expect(sent.map((call) => call.url)).toEqual([expect.stringMatching(/\/search$/)]);
+  });
+
+  it("makes one company of branches with one website, sets a refused lead aside, and runs once at a time", async () => {
+    const { api, project } = await readyUser();
+    const base = `/projects/${project.id}`;
+    replies.push(answer(200, { results: [] }));
+    const { id } = await api.ok("POST", `${base}/connections`, { kind: "hubspot", token: "pat-na1-right-key" });
+    await api.ok("POST", `${base}/leads`, { leads: [{ placeId: "a", name: "A North", website: "https://www.a.example/north" }, { placeId: "b", name: "A South", domain: "https://A.example/" }, { placeId: "c", name: "Bad", website: "https://www.facebook.com/bad" }] });
+    const { leads } = await api.ok("GET", `${base}/leads`);
+    const ids = leads.map((lead: { id: string }) => lead.id);
+    await data.dataDb.update(data.schema.connections).set({ busyUntil: new Date(Date.now() + 60_000) }).where(eq(data.schema.connections.id, id));
+    expect((await api.post(`${base}/leads/hubspot`, { ids })).status).toBe(409);
+    await data.dataDb.update(data.schema.connections).set({ busyUntil: null }).where(eq(data.schema.connections.id, id));
+    sent.length = 0;
+    replies.push(answer(200, { results: [] }), answer(400), answer(201, { results: [{ id: "31", properties: { domain: "a.example", name: "A North" } }, { id: "31", properties: { domain: "a.example", name: "A South" } }] }), answer(400));
+    expect(await api.ok("POST", `${base}/leads/hubspot`, { ids })).toEqual({ ...none, added: 1, already: 1, refused: 1 });
+    expect(JSON.parse(sent[0]!.body).filterGroups[0].filters[0].values).toEqual(["a.example"]);
+    const inputs = JSON.parse(sent[1]!.body).inputs;
+    expect(inputs).toHaveLength(2);
+    expect(inputs.find((input: { properties: { name: string } }) => input.properties.name === "Bad").properties.domain).toBeUndefined();
   });
 });

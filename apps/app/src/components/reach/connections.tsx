@@ -18,6 +18,7 @@ export type Connection = {
   events: ConnectionEvent[];
   list: FeedList | null;
   active: boolean;
+  failures: number;
   lastOkAt: string | null;
   lastError: string | null;
   createdAt: string;
@@ -172,7 +173,7 @@ function JustAdded({ project, created }: { project: Project; created: Created })
   );
 }
 
-function ConnectionRow({ project, connection }: { project: Project; connection: Connection }) {
+function ConnectionRow({ project, connection, onRemoved }: { project: Project; connection: Connection; onRemoved: () => void }) {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: connectionsKey(project.id) });
   const [removing, setRemoving] = useState(false);
@@ -185,6 +186,7 @@ function ConnectionRow({ project, connection }: { project: Project; connection: 
     mutationFn: () => api(path, { method: "DELETE" }),
     onSuccess: () => {
       setRemoving(false);
+      onRemoved();
       void refresh();
     },
   });
@@ -201,7 +203,7 @@ function ConnectionRow({ project, connection }: { project: Project; connection: 
           {about}
           {connection.lastOkAt && ` · last ${connection.kind === "feed" ? "read" : "used"} ${dateTime(connection.lastOkAt)}`}
         </p>
-        {connection.lastError && <p className="mt-1 text-[13px] text-neg">{connection.active ? "The last one failed" : "Turned off after failing ten times"}: {connection.lastError}</p>}
+        {connection.lastError && <p className="mt-1 text-[13px] text-neg">{connection.active || connection.failures < 10 ? "The last one failed" : "Turned off after failing ten times"}: {connection.lastError}</p>}
         {test.data?.sent && <p className="mt-1 text-[13px] text-muted">Test sent.</p>}
         <ErrorNote error={test.error ?? activate.error ?? link.error} />
       </div>
@@ -246,7 +248,7 @@ export function Connections({ project }: { project: Project }) {
         <Card className="mb-6">
           <ul className="divide-y divide-line">
             {connections.data.map((connection) => (
-              <ConnectionRow key={connection.id} project={project} connection={connection} />
+              <ConnectionRow key={connection.id} project={project} connection={connection} onRemoved={() => setCreated((shown) => (shown?.id === connection.id ? null : shown))} />
             ))}
           </ul>
         </Card>

@@ -203,7 +203,7 @@ export default function RestApiPage() {
           ['GET, POST /projects/:id/connections', 'List (never the address or key), or add: { kind: slack|webhook, url, name?, events? }, { kind: feed, list: leads|creators } or { kind: hubspot, token }.'],
           ['PATCH, DELETE /connections/:connectionId', 'Change { name, events, active }, or remove it.'],
           ['POST /connections/:connectionId/test', 'Send a test to Slack or a webhook. Returns { sent, problem }.'],
-          ['POST /projects/:id/leads/hubspot', '{ ids } adds up to 500 saved leads to HubSpot. Returns { added, already, notAdded }.'],
+          ['POST /projects/:id/leads/hubspot', '{ ids } adds up to 500 saved leads to HubSpot. Returns { added, already, unconfirmed, refused, left }; send unconfirmed ones again after ten minutes, and left ones right away.'],
         ]}
       />
 

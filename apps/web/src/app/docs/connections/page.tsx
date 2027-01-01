@@ -52,7 +52,7 @@ export default function ConnectionsPage() {
       <h2 id="sheets">Google Sheets and Excel</h2>
       <p>
         Make a link for your leads or creators and paste the formula into the first cell of an empty sheet. It holds the newest 5,000 rows, with status,
-        notes and contact details. Google reads it again from time to time. In Excel, use Data, From Web.
+        notes and contact details. It is at most a minute old when Google reads it again. In Excel, use Data, From Web.
       </p>
       <Callout title="The link is the key">
         <p>
@@ -71,13 +71,13 @@ export default function ConnectionsPage() {
       </ol>
       <p>
         Each lead becomes a company with its name, website, phone, address and the reasons to contact it. OpenReach only adds: a company with the same
-        website is left exactly as it is.
+        website is left exactly as it is, and branches that share a website become one company.
       </p>
 
       <h2 id="webhooks">Webhooks</h2>
       <p>
         For Zapier, Make, n8n or your own code. OpenReach posts JSON to an https address, tries up to three times if your server fails, and turns the
-        webhook off after ten failures in a row.
+        webhook off after ten failures in a row. A repeated try carries the same <code>id</code>, so you can skip one you have already handled.
       </p>
       <DocTable
         caption="Events"

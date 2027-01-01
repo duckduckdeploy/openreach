@@ -276,7 +276,15 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
   });
   const toHubspot = useConnections(project).data?.some((connection) => connection.kind === "hubspot") ?? false;
   const hubspot = useMutation({
-    mutationFn: (picked: string[]) => api<{ added: number; already: number; notAdded: number }>(`/projects/${project.id}/leads/hubspot`, { method: "POST", body: { ids: picked.slice(0, 500) } }),
+    // In parts, so none takes longer than a request may.
+    mutationFn: async (picked: string[]) => {
+      const sum = { added: 0, already: 0, unconfirmed: 0, refused: 0, left: 0 };
+      for (let start = 0; start < picked.length; start += 100) {
+        const part = await api<typeof sum>(`/projects/${project.id}/leads/hubspot`, { method: "POST", body: { ids: picked.slice(start, start + 100) } });
+        for (const key of Object.keys(sum) as (keyof typeof sum)[]) sum[key] += part[key];
+      }
+      return sum;
+    },
   });
 
   // Only rows on screen: a selection hidden by a filter must not be changed or removed.
@@ -350,7 +358,10 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
         )}
         {hubspot.data && (
           <span className="text-muted">
-            {hubspot.data.added} added to HubSpot, {hubspot.data.already} already there{hubspot.data.notAdded > 0 && `, ${hubspot.data.notAdded} not added: press again to retry`}.
+            {hubspot.data.added} added to HubSpot, {hubspot.data.already} already there.
+            {hubspot.data.unconfirmed > 0 && ` HubSpot did not confirm ${hubspot.data.unconfirmed}: press again in ten minutes, so none is added twice.`}
+            {hubspot.data.refused > 0 && ` HubSpot refused ${hubspot.data.refused}.`}
+            {hubspot.data.left > 0 && ` ${hubspot.data.left} left: press again.`}
           </span>
         )}
         {emails.data && <span className="text-muted">Found emails for {emails.data.withEmails} of {emails.data.checked} checked.</span>}
