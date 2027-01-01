@@ -4,13 +4,14 @@ import { env } from "./env";
 import { auth } from "./lib/auth";
 import { toHeaders } from "./lib/context";
 import { AppError, isInvalidInput } from "./lib/errors";
-import { safeError } from "./lib/log";
+import { loggedRequest, safeError } from "./lib/log";
 import { toAppError } from "./lib/yep";
 import { registerMcp } from "./mcp/server";
 import { accountRoutes } from "./routes/account";
 import { creatorRoutes } from "./routes/creators";
 import { leadRoutes } from "./routes/leads";
 import { oauthPublicRoutes, oauthSessionRoutes } from "./routes/oauth";
+import { connectionRoutes } from "./routes/connections";
 import { lookupRoutes } from "./routes/lookups";
 import { monitorRoutes } from "./routes/monitors";
 import { reportRoutes } from "./routes/reports";
@@ -21,7 +22,7 @@ import { publicToolRoutes } from "./routes/public-tools";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: env.NODE_ENV === "test" ? false : { level: "info", redact: ["req.headers.authorization", "req.headers.cookie"] },
+    logger: env.NODE_ENV === "test" ? false : { level: "info", redact: ["req.headers.authorization", "req.headers.cookie"], serializers: { req: loggedRequest } },
     bodyLimit: 1024 * 1024,
     // A hop count, not "trust everything": with true, any client could set X-Forwarded-For and
     // pick its own address, which would defeat per-address rate limits. See TRUST_PROXY_HOPS.
@@ -112,6 +113,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       await api.register(outreachRoutes);
       await api.register(monitorRoutes);
       await api.register(reviewRoutes);
+      await api.register(connectionRoutes);
       await api.register(reportRoutes);
       await api.register(oauthSessionRoutes);
     },

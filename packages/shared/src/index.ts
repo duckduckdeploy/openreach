@@ -46,3 +46,4 @@ export const PIPELINE_LABELS: Record<PipelineStatus, string> = {
   won: "Won",
   lost: "Not a fit",
 };
+export * from "./connections";

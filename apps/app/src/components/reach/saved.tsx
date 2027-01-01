@@ -2,7 +2,7 @@
 
 import { type Creator, type Lead, PIPELINE, PIPELINE_LABELS, PLATFORM_IDS, PLATFORMS, type PipelineStatus } from "@openreach/shared";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Mail, RefreshCw, SearchCheck, StickyNote, Trash2 } from "lucide-react";
+import { Mail, RefreshCw, SearchCheck, StickyNote, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/kit";
 import { type Column, DataTable } from "@/components/research/data-table";
@@ -13,6 +13,7 @@ import type { Project } from "@/lib/hooks";
 import { fetchAll, inChunks } from "@/lib/pages";
 import { type PriceRange, priceRange, useDryRun } from "@/lib/price";
 import { StatusSelect } from "./bits";
+import { useConnections } from "./connections";
 import { creatorColumns, creatorCsv } from "./creators";
 import { CheckDialog, CheckProgress } from "./lead-check";
 import { leadColumns, leadCsv } from "./leads";
@@ -273,6 +274,10 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
     mutationFn: (ids: string[]) => api<{ checked: number; withEmails: number }>(`/projects/${project.id}/leads/emails`, { method: "POST", body: { ids, method: "website" } }),
     onSuccess: saved.refresh,
   });
+  const toHubspot = useConnections(project).data?.some((connection) => connection.kind === "hubspot") ?? false;
+  const hubspot = useMutation({
+    mutationFn: (picked: string[]) => api<{ added: number; already: number; notAdded: number }>(`/projects/${project.id}/leads/hubspot`, { method: "POST", body: { ids: picked.slice(0, 500) } }),
+  });
 
   // Only rows on screen: a selection hidden by a filter must not be changed or removed.
   const ids = saved.rows.filter((r) => selected.has(r.id)).map((r) => r.id);
@@ -338,9 +343,19 @@ export function SavedLeads({ project, searchId }: { project: Project; searchId?:
           <Mail className="size-3.5" aria-hidden /> Find emails
           {emailPrice.estimate && (emailPrice.estimate.max === 0 ? " · none to look up" : ` · ${priceRange(emailPrice.estimate)}`)}
         </Button>
+        {toHubspot && (
+          <Button size="sm" loading={hubspot.isPending} onClick={() => hubspot.mutate(ids)} title="Adds the selected leads to HubSpot as companies. Companies already there are left alone.">
+            <Users className="size-3.5" aria-hidden /> HubSpot
+          </Button>
+        )}
+        {hubspot.data && (
+          <span className="text-muted">
+            {hubspot.data.added} added to HubSpot, {hubspot.data.already} already there{hubspot.data.notAdded > 0 && `, ${hubspot.data.notAdded} not added: press again to retry`}.
+          </span>
+        )}
         {emails.data && <span className="text-muted">Found emails for {emails.data.withEmails} of {emails.data.checked} checked.</span>}
       </BulkBar>
-      <ErrorNote error={saved.list.error ?? saved.patch.error ?? saved.bulk.error ?? emails.error} />
+      <ErrorNote error={saved.list.error ?? saved.patch.error ?? saved.bulk.error ?? emails.error ?? hubspot.error} />
       {saved.list.isPending ? (
         <Spinner />
       ) : saved.total === 0 && !status && !website && !search ? (

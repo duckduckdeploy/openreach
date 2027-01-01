@@ -46,6 +46,12 @@ export default function PrivacyPage() {
         . OpenReach does not process payments.
       </p>
 
+      <h2>Tools you connect</h2>
+      <p>
+        If you connect Slack, a webhook or HubSpot to a project, OpenReach sends them that project&apos;s news or the leads you choose. Their addresses and keys
+        are stored encrypted. A live CSV link can be read by anyone who has it, until you remove it.
+      </p>
+
       <h2>Community APIs</h2>
       <p>
         Some searches go to the free official APIs of Hacker News (Algolia), GitHub and Stack Exchange, and, on installs

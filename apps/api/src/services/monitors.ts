@@ -7,6 +7,7 @@ import { notFound, runInProgress } from "../lib/errors";
 import { affordableForAi, AI_MIN_USD, aiBatches, type AiVerdict, aiScore, planSearches, runSearches, type SearchRequest } from "../lib/mention-search";
 import { firstRunAt } from "../lib/pool";
 import { errorMessage, getYep, isFatalForRun } from "../lib/yep";
+import { tellMentions } from "./connections";
 
 type Monitor = typeof schema.monitors.$inferSelect;
 
@@ -289,10 +290,12 @@ export async function processMonitorRun(runId: string) {
       .update(schema.monitors)
       .set({ searchedUntil: until, ...(cancelled || stopped ? {} : { lastRunAt: startedAt }) })
       .where(eq(schema.monitors.id, monitor.id));
-    await dataDb
+    const [ended] = await dataDb
       .update(schema.monitorRuns)
       .set({ status: cancelled ? "cancelled" : stopped ? "failed" : "completed", error: cancelled ? null : stopped, found: kept, added, costUsd: Math.round(costUsd * 100) / 100, warnings: warnings.slice(0, 20), finishedAt: new Date() })
-      .where(and(eq(schema.monitorRuns.id, runId), inArray(schema.monitorRuns.status, ["running", "cancelled"])));
+      .where(and(eq(schema.monitorRuns.id, runId), inArray(schema.monitorRuns.status, ["running", "cancelled"])))
+      .returning({ status: schema.monitorRuns.status });
+    if (ended?.status === "completed" && added) await tellMentions(monitor, startedAt);
   } catch (error) {
     await dataDb
       .update(schema.monitorRuns)

@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { PgBoss } from "pg-boss";
 import { env } from "../env";
 import { safeError } from "../lib/log";
+import type { News } from "../services/connections";
 
 export type JobMap = {
   "leads.run": { searchId: string };
@@ -9,6 +10,7 @@ export type JobMap = {
   "monitor.run": { runId: string };
   "reviews.check": { watchId: string; claim: string };
   "summary.send": { userId: string };
+  "connection.send": { connectionId: string; news: News };
   "scheduler.tick": Record<string, never>;
   "scheduler.daily": Record<string, never>;
   "maintenance.cleanup": Record<string, never>;
@@ -50,6 +52,7 @@ const QUEUES: Record<keyof JobMap, true> = {
   "monitor.run": true,
   "reviews.check": true,
   "summary.send": true,
+  "connection.send": true,
   "scheduler.tick": true,
   "scheduler.daily": true,
   "maintenance.cleanup": true,
@@ -69,6 +72,7 @@ export async function startWorker(log: FastifyBaseLogger) {
   await import("./monitors");
   await import("./reviews");
   await import("./summary");
+  await import("./connections");
   await import("./scheduler");
 
   await ensureStarted();
