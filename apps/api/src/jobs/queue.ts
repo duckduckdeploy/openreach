@@ -7,7 +7,10 @@ export type JobMap = {
   "leads.run": { searchId: string };
   "leads.check": { runId: string };
   "monitor.run": { runId: string };
+  "reviews.check": { watchId: string; claim: string };
+  "summary.send": { userId: string };
   "scheduler.tick": Record<string, never>;
+  "scheduler.daily": Record<string, never>;
   "maintenance.cleanup": Record<string, never>;
 };
 
@@ -45,7 +48,10 @@ const QUEUES: Record<keyof JobMap, true> = {
   "leads.run": true,
   "leads.check": true,
   "monitor.run": true,
+  "reviews.check": true,
+  "summary.send": true,
   "scheduler.tick": true,
+  "scheduler.daily": true,
   "maintenance.cleanup": true,
 };
 
@@ -61,6 +67,8 @@ export async function startWorker(log: FastifyBaseLogger) {
   await import("./leads");
   await import("./lead-checks");
   await import("./monitors");
+  await import("./reviews");
+  await import("./summary");
   await import("./scheduler");
 
   await ensureStarted();
@@ -80,6 +88,8 @@ export async function startWorker(log: FastifyBaseLogger) {
     });
   }
   await b.schedule("scheduler.tick", "*/5 * * * *");
+  // Reviews and summaries: due at set times of the day, looked at every five minutes too.
+  await b.schedule("scheduler.daily", "*/5 * * * *");
   await b.schedule("maintenance.cleanup", "*/15 * * * *");
   log.info("worker started");
 }

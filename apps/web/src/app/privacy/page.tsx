@@ -23,7 +23,11 @@ export default function PrivacyPage() {
         <li>Your HybridAPI key, stored encrypted, so the app can make calls on your behalf.</li>
         <li>
           The work you create in the app: projects, saved creators and leads with your notes and statuses, lead searches,
-          monitors and the mentions they find.
+          monitors and the mentions they find, Google reviews of the businesses you watch, and client reports with the logo you add.
+        </li>
+        <li>
+          A client report can be read without an account only after you turn on its link, by anyone who has that link, until you turn it off. Email
+          summaries are sent only if you turn them on.
         </li>
         <li>
           That work includes information people and businesses published themselves: creators&apos; public profiles and

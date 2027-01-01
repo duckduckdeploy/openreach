@@ -16,6 +16,8 @@ export type Project = {
   context?: Record<string, unknown>;
   /** Who message drafts come from, what they offer and how they sound. */
   outreach?: Outreach;
+  /** The most the app may spend for this project in a month, USD. */
+  monthlyLimitUsd?: number | null;
   locationCode: number;
   locationName: string;
   /** ISO 3166-1 alpha-2, lowercase. */

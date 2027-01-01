@@ -1,8 +1,9 @@
+import type { SummarySchedule } from "@openreach/shared";
 import { api } from "./api";
 
 export type Me = {
   user: { id: string; email: string; name: string };
-  settings: { hasYepapiKey: boolean; yepapiKeyHint: string | null; yepapiKeyCheckedAt: string | null; monthlyBudgetUsd: number | null };
+  settings: { hasYepapiKey: boolean; yepapiKeyHint: string | null; yepapiKeyCheckedAt: string | null; monthlyBudgetUsd: number | null; summary: SummarySchedule; summaryNextAt: string | null; canEmail: boolean };
   /** This install's agent endpoint and docs, for the agent setup prompt. */
   links?: { mcpUrl: string; docsUrl: string };
 };

@@ -163,3 +163,10 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+}

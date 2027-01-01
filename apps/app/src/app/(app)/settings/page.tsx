@@ -2,10 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, RefreshCw, Trash2 } from "lucide-react";
-import { agentSetupPrompt } from "@openreach/shared";
-import { useId, useState } from "react";
+import { agentSetupPrompt, SUMMARY_SCHEDULES, type SummarySchedule } from "@openreach/shared";
+import { useEffect, useId, useState } from "react";
 import { useBalance } from "@/components/balance";
-import { ConfirmDialog } from "@/components/kit";
+import { Check as Tick, ConfirmDialog, Segmented } from "@/components/kit";
 import { Badge, Button, Card, CardHeader, ErrorNote, Field, Input, PageHeader, Spinner, Stat, Table } from "@/components/ui";
 import { api, dateTime, num, usd } from "@/lib/api";
 import { deleteAccount, type Me } from "@/lib/auth";
@@ -157,6 +157,127 @@ function BudgetCard({ settings }: { settings: Me["settings"] }) {
         </div>
       </form>
     </Card>
+  );
+}
+
+const SUMMARY_LABELS: Record<SummarySchedule, string> = { off: "Off", daily: "Every morning", weekly: "Mondays" };
+
+function SummaryCard({ settings, email }: { settings: Me["settings"]; email: string }) {
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: (summary: SummarySchedule) => api("/settings/summary", { method: "PUT", body: { summary, zone: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["me"] }),
+  });
+  const send = useMutation({ mutationFn: () => api<{ result: "sent" | "nothing_new" | "off" }>("/settings/summary/send", { method: "POST", body: {} }) });
+  return (
+    <div id="summary" className="scroll-mt-6">
+      <Card>
+        <CardHeader title="Email summary" description="New mentions, conversations and reviews across your projects, and who is due to be contacted. Free, and nothing is sent when nothing is new." />
+        <div className="space-y-3 p-4">
+          {settings.canEmail ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <Segmented label="Email summary" value={save.isPending ? save.variables : settings.summary} onChange={(summary) => save.mutate(summary)} options={SUMMARY_SCHEDULES.map((id) => ({ id, label: SUMMARY_LABELS[id] }))} />
+                <Button size="sm" loading={send.isPending} onClick={() => send.mutate()}>
+                  Send me one now
+                </Button>
+              </div>
+              <p className="text-[13px] text-muted" role="status">
+                {send.data?.result === "sent"
+                  ? `Sent to ${email}.`
+                  : send.data?.result === "off"
+                    ? "Confirm your email address first, then try again."
+                  : send.data?.result === "nothing_new"
+                    ? "Nothing is new in the last few days, so there is nothing to send."
+                    : settings.summary !== "off" && settings.summaryNextAt
+                      ? `The next one goes to ${email} on ${dateTime(settings.summaryNextAt)}.`
+                      : `Goes to ${email} at 8 in the morning, your time.`}
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px] text-muted">This install has no email set up. Whoever runs it can add a mail server with SMTP_URL.</p>
+          )}
+          <ErrorNote error={save.error ?? send.error} />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+type Brand = { name: string | null; credit: boolean; hasLogo: boolean };
+
+function ReportBrandCard() {
+  const queryClient = useQueryClient();
+  const brand = useQuery({ queryKey: ["report-brand"], queryFn: () => api<Brand>("/settings/report-brand") });
+  return (
+    <div id="report-brand" className="scroll-mt-6">
+      <Card>
+        <CardHeader title="Your brand on reports" description="Shown on every client report, also on those already shared." />
+        {brand.data ? <BrandForm version={brand.dataUpdatedAt} brand={brand.data} onSaved={(saved) => queryClient.setQueryData(["report-brand"], saved)} /> : brand.isPending ? <Spinner /> : <ErrorNote error={brand.error} />}
+      </Card>
+    </div>
+  );
+}
+
+function BrandForm({ brand, version, onSaved }: { brand: Brand; version: number; onSaved: (brand: Brand) => void }) {
+  const [name, setName] = useState(brand.name ?? "");
+  const [credit, setCredit] = useState(brand.credit);
+  const save = useMutation({ mutationFn: () => api<Brand>("/settings/report-brand", { method: "PUT", body: { name: name.trim() || null, credit } }), onSuccess: onSaved });
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      if (file.size > 300_000) throw new Error("Use a picture under 300 KB.");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return api<Brand>("/settings/report-brand/logo", { method: "PUT", body: { image: btoa(binary) } });
+    },
+    onSuccess: onSaved,
+  });
+  const remove = useMutation({ mutationFn: () => api<Brand>("/settings/report-brand/logo", { method: "DELETE" }), onSuccess: onSaved });
+  return (
+    <div className="space-y-4 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {brand.hasLogo && <img src={`/api/settings/report-brand/logo?v=${version}`} alt="Your logo" className="max-h-12 max-w-52 rounded-sm bg-white object-contain p-1" />}
+        <label className="text-[13px]">
+          <span className="mb-1 block font-medium">Logo</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="text-[13px] text-muted file:mr-3 file:h-8 file:rounded-md file:border file:border-edge file:bg-surface file:px-2.5 file:text-[13px] file:font-medium file:text-ink"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) upload.mutate(file);
+            }}
+          />
+        </label>
+        {brand.hasLogo && (
+          <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate()}>
+            <Trash2 className="size-3.5" aria-hidden /> Remove logo
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted">PNG, JPEG or WebP, under 300 KB. Reports have a white background.</p>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate();
+        }}
+      >
+        <div className="max-w-sm">
+          <Field label="Name">
+            <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder="Pixel & Co" />
+          </Field>
+        </div>
+        <Tick checked={credit} onChange={setCredit}>
+          Show a small “Made with OpenReach” line
+        </Tick>
+        <Button type="submit" loading={save.isPending} disabled={name === (brand.name ?? "") && credit === brand.credit}>
+          Save
+        </Button>
+      </form>
+      <ErrorNote error={save.error ?? upload.error ?? remove.error} />
+    </div>
   );
 }
 
@@ -476,6 +597,11 @@ function DeleteAccountCard() {
 
 export default function SettingsPage() {
   const me = useMe();
+  const loaded = Boolean(me.data);
+  // The cards arrive after the page does, so a link to one (#summary) is followed here.
+  useEffect(() => {
+    if (loaded && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [loaded]);
   if (!me.data) return <Spinner />;
   return (
     <>
@@ -484,6 +610,8 @@ export default function SettingsPage() {
         <YepKeyCard settings={me.data.settings} />
         <UsageCard />
         <BudgetCard settings={me.data.settings} />
+        <SummaryCard settings={me.data.settings} email={me.data.user.email} />
+        <ReportBrandCard />
         {me.data.links && <AgentCard links={me.data.links} />}
         <ConnectedAppsCard />
         <ApiKeysCard />

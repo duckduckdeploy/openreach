@@ -29,7 +29,7 @@ export default function ErrorsPage() {
           ['yepapi_key_invalid', '400', 'HybridAPI rejected the key. Copy the whole key again from HybridAPI and replace it in Settings.'],
           ['yepapi_no_credits', '402', 'Your HybridAPI balance is empty. Top up at hybridapi.com; OpenReach cannot do it for you.'],
           ['yepapi_account_frozen', '402', 'HybridAPI froze the account pending a billing review. Contact HybridAPI support.'],
-          ['budget_reached', '402', 'Your monthly OpenReach spending limit is reached. Raise or clear it in Settings, or wait for the next month (UTC).'],
+          ['budget_reached', '402', 'Your monthly OpenReach spending limit, or the project’s own, is reached. Raise or clear it in Settings or on the project’s overview, or wait for the next month (UTC).'],
           ['cost_ceiling_exceeded', '400', 'The call could cost more than the max_cost_usd you gave. Raise the ceiling or ask for less (fewer pages, communities or grid points). details.estimate has the price.'],
         ]}
       />
@@ -45,6 +45,8 @@ export default function ErrorsPage() {
           ['validation_error', '400', 'A field is missing or out of range. The message names the field; details lists every problem.'],
           ['bad_request', '400', 'The request cannot be done as asked, for example a location code that does not exist. The message says why.'],
           ['not_found', '404', 'The project, list item, search, monitor or run does not exist, or belongs to another account.'],
+          ['too_many_emails', '429', 'You asked for several emails within an hour. Wait, then try again.'],
+          ['email_failed', '502', 'The mail server did not take the email. Try again later; on your own install, check SMTP_URL.'],
           ['creator_not_found', '404', 'No account with that handle on that platform. Check the spelling, or paste the profile link.'],
           ['conflict', '409', 'A run is already going for that monitor, or you have the most lead searches running at once (details.reason is run_in_progress). Wait, or cancel one. Also returned when deleting a lead search that is still running.'],
           ['limit_reached', '409', 'The account holds the most it can: 100 projects, 50 monitors, or 50,000 saved leads or creators. Delete some to add more.'],

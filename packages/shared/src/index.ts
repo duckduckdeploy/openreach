@@ -1,6 +1,7 @@
 import catalog from "./models.json" with { type: "json" };
 
 export * from "./agent-setup";
+export * from "./client-work";
 export * from "./conversations";
 export * from "./countries";
 export * from "./creators";

@@ -13,7 +13,7 @@ describe("sessions", () => {
     const { api, email } = await signUp("Ada");
     const me = await api.ok("GET", "/me");
     expect(me.user).toMatchObject({ email, name: "Ada" });
-    expect(me.settings).toEqual({ hasYepapiKey: false, yepapiKeyHint: null, yepapiKeyCheckedAt: null, monthlyBudgetUsd: null });
+    expect(me.settings).toEqual({ hasYepapiKey: false, yepapiKeyHint: null, yepapiKeyCheckedAt: null, monthlyBudgetUsd: null, summary: "off", summaryNextAt: null, canEmail: false });
   });
 
   it("refuses cookie-authenticated writes from another origin (CSRF)", async () => {

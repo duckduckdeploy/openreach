@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CHECK_PARTS, CONTACT_CHANNELS, DRAFT_CHANNELS, MENTION_STATUSES, PIPELINE, PLATFORM_IDS, SOURCE_IDS } from "@openreach/shared";
+import { CHECK_PARTS, CONTACT_CHANNELS, DRAFT_CHANNELS, MENTION_STATUSES, PIPELINE, PLATFORM_IDS, REPORT_SECTIONS, REVIEW_SCHEDULES, REVIEW_WATCH_KINDS, SOURCE_IDS } from "@openreach/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { resolveUser } from "../lib/context";
@@ -352,6 +352,50 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
     async (a) =>
       rest("POST", `/projects/${await resolveProject(a.project_id)}/contacts`, { leadId: a.lead_id, creatorId: a.creator_id, channel: a.channel, note: a.note, contactedOn: a.contacted_on, nextContactOn: a.next_contact_on, status: a.status }),
   );
+
+  // ── Google reviews and client reports ───────────────────────────────────
+  tool("list_review_watches", "Businesses whose Google reviews are watched (the user's own and competitors), with rating, schedule, price, unread count and the last check. Free.", { project_id: projectId }, async (a) => rest("GET", `/projects/${await resolveProject(a.project_id)}/review-watches`), true);
+  tool(
+    "watch_reviews",
+    "Watch a business's Google reviews on a schedule, and read its newest 50 now. kind=own for the user's own business, competitor for others. Take place_id and name from find_leads or list_leads. Use dry_run for the price of a check and of a month.",
+    { project_id: projectId, place_id: z.string(), name: z.string(), kind: z.enum(REVIEW_WATCH_KINDS).optional(), schedule: z.enum(REVIEW_SCHEDULES).optional().describe("Default weekly"), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/review-watches${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { place: { placeId: a.place_id, name: a.name }, kind: a.kind, schedule: a.schedule }),
+  );
+  tool(
+    "check_reviews",
+    "Read a watched business's newest reviews now, in the background. list_review_watches shows when it is done. Use dry_run for the price.",
+    { watch_id: z.string().uuid(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/review-watches/${a.watch_id}/checks${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, {}),
+  );
+  tool(
+    "list_reviews",
+    "Google reviews of the watched businesses, newest first. status=new for unread ones, unanswered for the user's own that still need a reply. Free.",
+    { project_id: projectId, watch_id: z.string().uuid().optional(), status: z.enum([...MENTION_STATUSES, "unanswered"]).optional(), max_rating: z.number().min(1).max(5).optional(), limit: z.number().int().min(1).max(500).optional() },
+    async (a) => {
+      const data = (await rest("GET", `/projects/${await resolveProject(a.project_id)}/reviews${query({ watchId: a.watch_id, status: a.status, maxRating: a.max_rating, limit: a.limit ?? 50 })}`)) as Json;
+      return { total: data.total, reviews: rows(data.reviews).map((r) => pick(r, ["id", "business", "kind", "rating", "text", "publishedAt", "ownerAnswer", "status", "draft", "url"])) };
+    },
+    true,
+  );
+  tool(
+    "set_review_status",
+    "Mark reviews read, replied or ignored (ids from list_reviews). Free.",
+    { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(500), status: z.enum(MENTION_STATUSES) },
+    async ({ project_id, ...body }) => rest("POST", `/projects/${await resolveProject(project_id)}/reviews/status`, body),
+  );
+  tool(
+    "draft_review_reply",
+    "Have the AI draft a public reply to one review of the user's own business. From $0.01. The user edits it and posts it on Google: nothing is posted. Use dry_run for the price.",
+    { project_id: projectId, review_id: z.string().uuid(), instructions: z.string().max(1000).optional(), dry_run: dryRun, max_cost_usd: maxCost.optional() },
+    async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/reviews/${a.review_id}/reply${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { instructions: a.instructions }),
+  );
+  tool(
+    "create_report",
+    "Make a client report from what the project already has: mentions, conversations, reviews, leads and creators between two days, compared with the same number of days before. It stays private until the user turns its link on in the dashboard. Free.",
+    { project_id: projectId, from: z.iso.date(), to: z.iso.date(), title: z.string().max(200).optional(), note: z.string().max(3000).optional().describe("A short summary for the client, shown above the numbers"), sections: z.array(z.enum(REPORT_SECTIONS)).min(1).optional() },
+    async ({ project_id, ...body }) => rest("POST", `/projects/${await resolveProject(project_id)}/reports`, body),
+  );
+  tool("list_reports", "The project's client reports, newest first, with the link of those that are shared. Free.", { project_id: projectId }, async (a) => rest("GET", `/projects/${await resolveProject(a.project_id)}/reports`), true);
 
   // ── Monitors: brand mentions and conversations ──────────────────────────
   tool(

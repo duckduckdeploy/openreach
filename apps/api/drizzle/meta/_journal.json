@@ -15,6 +15,13 @@
       "when": 1798700000000,
       "tag": "0001_confirmed_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798781784524,
+      "tag": "0002_email_summary",
+      "breakpoints": true
     }
   ]
 }

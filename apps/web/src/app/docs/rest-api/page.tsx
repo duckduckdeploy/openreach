@@ -94,6 +94,8 @@ export default function RestApiPage() {
           ['PUT /settings/yepapi-key', '{ apiKey }. Verified without spending credits. Never returned.'],
           ['DELETE /settings/yepapi-key', 'Remove the key.'],
           ['PUT /settings/budget', '{ monthlyBudgetUsd: number | null }.'],
+          ['PUT /settings/summary', '{ summary: off|daily|weekly, zone }. Email summaries at 8 in the morning in that time zone. Needs a signed-in session and a mail server.'],
+          ['GET, PUT /settings/report-brand', '{ name, credit }: what reports show. PUT or DELETE /settings/report-brand/logo sets the picture ({ image }, base64 PNG, JPEG or WebP under 300 KB). Changes need a signed-in session.'],
           ['GET /balance', 'Live HybridAPI balance, with this month’s paid calls, spend and limit. Free.'],
           ['GET /usage', 'This month’s spend in total, by feature and by day, and the latest calls.'],
           ['GET, POST /api-keys; DELETE /api-keys/:id', 'List, create ({ name }; the key is in the reply once) and revoke. Creating needs a signed-in session.'],
@@ -108,6 +110,10 @@ export default function RestApiPage() {
         <code>GET/POST /projects</code>, <code>GET/PATCH/DELETE /projects/:projectId</code>. Fields: <code>name</code>, <code>domain</code>,{' '}
         <code>description</code>, <code>keywords</code> (niche and problem words), <code>competitors</code>, <code>locationCode</code>,{' '}
         <code>country</code>, <code>language</code>, <code>context</code> (free-form notes for agents). Deleting a project deletes everything in it.
+      </p>
+      <p>
+        <code>GET /projects/:projectId/spend</code> gives this month’s spend and the project’s own limit, and <code>PUT /projects/:projectId/limit</code>{' '}
+        with <code>monthlyLimitUsd</code> (or null) changes it. Changing it needs a signed-in session, so an agent cannot raise its own limit.
       </p>
 
       <h2 id="creators">Creators</h2>
@@ -148,6 +154,35 @@ export default function RestApiPage() {
           ['GET, POST /projects/:id/lead-searches', 'POST { queries, locations?, mode: text|grid, grid?, pages, params?, filters?, autoSave? } starts a search (202). ?dryRun=1 returns its size and price.'],
           ['GET /lead-searches/:searchId', 'Progress and spend, with the places found: ?matched=all|yes|no &limit= &offset=.'],
           ['POST /lead-searches/:searchId/cancel; DELETE /lead-searches/:searchId', 'Cancel a running search, or delete a finished one (saved leads stay).'],
+        ]}
+      />
+
+      <h2 id="reviews">Google reviews</h2>
+      <DocTable
+        caption="Review routes"
+        head={['Route', 'Notes']}
+        mono={[0]}
+        rows={[
+          ['GET /projects/:id/review-watches', 'The businesses watched, with rating, unread count, price and last check.'],
+          ['POST /projects/:id/review-watches', 'Paid. { place: { placeId, name, address? }, kind?: own|competitor, schedule?: manual|daily|weekly|monthly } and a first check. ?dryRun=1, ?maxCostUsd=.'],
+          ['PATCH, DELETE /review-watches/:watchId', 'Change { kind, schedule }, or stop watching and remove its reviews.'],
+          ['POST /review-watches/:watchId/checks', 'Paid. Read the newest 50 reviews now (202). ?dryRun=1, ?maxCostUsd=.'],
+          ['GET /projects/:id/reviews', '?watchId= &status=new|read|replied|ignored|unanswered &maxRating= &limit= &offset=. Returns { total, reviews }.'],
+          ['POST /projects/:id/reviews/status', '{ ids, status }.'],
+          ['POST /projects/:id/reviews/:reviewId/reply', 'Paid. { instructions? } drafts a reply to a review of your own business. Nothing is posted. ?dryRun=1, ?maxCostUsd=.'],
+        ]}
+      />
+
+      <h2 id="reports">Client reports</h2>
+      <DocTable
+        caption="Report routes"
+        head={['Route', 'Notes']}
+        mono={[0]}
+        rows={[
+          ['GET, POST /projects/:id/reports', 'List, or make one: { from, to, title?, note?, sections?: mentions|conversations|reviews|leads|creators }, up to 366 days.'],
+          ['GET, DELETE /reports/:reportId', 'The report as its reader sees it, or delete it.'],
+          ['PATCH /reports/:reportId', '{ title?, note?, shared? }. shared turns its link on or off. Needs a signed-in session.'],
+          ['GET /shared-reports/:token', 'A report whose link is on. No sign-in.'],
         ]}
       />
 

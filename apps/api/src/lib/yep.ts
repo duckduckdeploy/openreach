@@ -13,16 +13,16 @@ export function monthStart(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-export async function monthSpend(userId: string): Promise<number> {
+export async function monthSpend(userId: string, projectId?: string): Promise<number> {
   const [row] = await db
     .select({ total: sql<number>`coalesce(sum(${schema.usageLog.costUsd}), 0)::float8` })
     .from(schema.usageLog)
-    .where(and(eq(schema.usageLog.userId, userId), gte(schema.usageLog.createdAt, monthStart())));
+    .where(and(eq(schema.usageLog.userId, userId), projectId ? eq(schema.usageLog.projectId, projectId) : undefined, gte(schema.usageLog.createdAt, monthStart())));
   return row?.total ?? 0;
 }
 
 /**
- * This process's view of a user's month spend, so a paid call does not run a SUM over usage_log
+ * This process's view of a user's (or one of their projects') month spend, so a paid call does not run a SUM over usage_log
  * each time. The API runs as one process, so its own calls are all seen here:
  * - logged: the last SUM, re-read every few seconds, plus rows written since
  * - unwritten: calls that returned but whose usage_log row is not written yet
@@ -40,28 +40,30 @@ type Spend = {
 };
 
 const SPEND_TTL_MS = 5_000;
-const spendByUser = new Map<string, Spend>();
+/** By user ID, and by "project:" and a project's ID. */
+const spendBy = new Map<string, Spend>();
+const projectKey = (projectId: string) => `project:${projectId}`;
 
-function spendOf(userId: string): Spend {
+function spendOf(key: string): Spend {
   const month = monthStart().getTime();
-  let spend = spendByUser.get(userId);
+  let spend = spendBy.get(key);
   if (!spend || spend.month !== month) {
     // A new month starts from a fresh SUM; calls still in flight stay counted.
     spend = { month, logged: 0, readAt: 0, reading: null, writtenWhileReading: 0, unwritten: spend?.unwritten ?? 0, reserved: spend?.reserved ?? 0 };
-    spendByUser.set(userId, spend);
+    spendBy.set(key, spend);
   }
   return spend;
 }
 
-async function freshSpend(userId: string): Promise<Spend> {
-  const spend = spendOf(userId);
+async function freshSpend(userId: string, projectId?: string): Promise<Spend> {
+  const spend = spendOf(projectId ? projectKey(projectId) : userId);
   if (Date.now() - spend.readAt > SPEND_TTL_MS) {
     spend.reading ??= (async () => {
       spend.writtenWhileReading = 0;
       try {
         // A row written while the SUM ran may or may not be in it; it is counted either way, so
         // spend is never under-read (at worst over-read until the next refresh).
-        spend.logged = (await monthSpend(userId)) + spend.writtenWhileReading;
+        spend.logged = (await monthSpend(userId, projectId)) + spend.writtenWhileReading;
         spend.readAt = Date.now();
       } finally {
         spend.reading = null;
@@ -76,7 +78,7 @@ const spendTotal = (spend: Spend) => spend.logged + spend.unwritten + spend.rese
 
 /** Cost of the user's calls in this process that returned but are not in usage_log yet. */
 export function unwrittenSpend(userId: string): number {
-  return spendByUser.get(userId)?.unwritten ?? 0;
+  return spendBy.get(userId)?.unwritten ?? 0;
 }
 
 // Client method path ("serp.google") to its endpoint, found once by calling each method of a
@@ -123,11 +125,16 @@ function reservationFor(path: string, args: unknown[]): number {
   }
 }
 
-const budgetReached = (budget: number, spent: number) =>
+/** One of the limits a call has to stay under: the account's, or the project's. */
+type Limit = { max: number; projectId?: string };
+
+const budgetReached = ({ max, projectId }: Limit, spent: number) =>
   new AppError(
     402,
     "budget_reached",
-    `Your monthly spending limit of $${budget.toFixed(2)} is reached ($${spent.toFixed(2)} spent). Raise it in Settings to continue.`,
+    projectId
+      ? `This project's monthly spending limit of $${max.toFixed(2)} is reached ($${spent.toFixed(2)} spent). Raise it on the project's overview to continue.`
+      : `Your monthly spending limit of $${max.toFixed(2)} is reached ($${spent.toFixed(2)} spent). Raise it in Settings to continue.`,
   );
 
 // Free methods of the client; they stay usable when the budget is reached.
@@ -159,7 +166,7 @@ function guarded<T extends object>(target: T, before: (path: string, args: unkno
  * A HybridAPI client bound to the user's own key. Every billed or failed call is written to
  * usage_log, which is what the monthly budget is measured against.
  *
- * With a budget set, every paid call is first checked against the month's spend (see Spend:
+ * With a limit set on the account, the project or both, every paid call is first checked against the month's spend (see Spend:
  * usage_log, calls whose rows are still being written, and the worst-case price of calls in
  * flight, which each call reserves before it is made), so overlapping runs and parallel
  * requests see each other's spend and a long background run stops at the budget instead of
@@ -175,12 +182,22 @@ export async function getYep(context: CallContext): Promise<YepApi> {
   if (!settings?.yepapiKeyEnc) {
     throw new AppError(400, "yepapi_key_missing", "Add your HybridAPI key in Settings before running this.");
   }
-  const budget = settings.monthlyBudgetUsd;
+  const { userId } = context;
+  const projectId = context.projectId ?? undefined;
+  const limits: Limit[] = settings.monthlyBudgetUsd == null ? [] : [{ max: settings.monthlyBudgetUsd }];
+  if (projectId) {
+    const [project] = await dataDb.select({ max: schema.projects.monthlyLimitUsd }).from(schema.projects).where(and(eq(schema.projects.id, projectId), eq(schema.projects.userId, userId))).limit(1);
+    if (project?.max != null) limits.push({ max: project.max, projectId });
+  }
+  // Every call counts towards both, whichever has a limit.
+  const spends = () => [spendOf(userId), ...(projectId ? [spendOf(projectKey(projectId))] : [])];
   // This client's calls whose usage_log row could not be written; they stay counted for it.
   let lost = 0;
-  if (budget != null && !context.freeOnly) {
-    const spent = spendTotal(await freshSpend(context.userId)) + lost;
-    if (spent >= budget) throw budgetReached(budget, spent);
+  if (!context.freeOnly) {
+    for (const limit of limits) {
+      const spent = spendTotal(await freshSpend(userId, limit.projectId));
+      if (spent >= limit.max) throw budgetReached(limit, spent);
+    }
   }
   const client = createYepApi({
     apiKey: decrypt(settings.yepapiKeyEnc),
@@ -188,7 +205,7 @@ export async function getYep(context: CallContext): Promise<YepApi> {
     onCall: (call) => {
       // Free and unbilled calls are not worth a row, except failures, which help debugging.
       if (call.ok && call.costUsd === 0) return;
-      spendOf(context.userId).unwritten += call.costUsd;
+      for (const spend of spends()) spend.unwritten += call.costUsd;
       void db
         .insert(schema.usageLog)
         .values({
@@ -204,30 +221,33 @@ export async function getYep(context: CallContext): Promise<YepApi> {
         .then(
           () => {
             // Looked up again, not kept from before: a new month replaces the object.
-            const spend = spendOf(context.userId);
-            spend.unwritten -= call.costUsd;
-            spend.logged += call.costUsd;
-            if (spend.reading) spend.writtenWhileReading += call.costUsd;
+            for (const spend of spends()) {
+              spend.unwritten -= call.costUsd;
+              spend.logged += call.costUsd;
+              if (spend.reading) spend.writtenWhileReading += call.costUsd;
+            }
           },
           // A row that could not be written stays counted here, so this client still respects the budget.
           () => {
-            spendOf(context.userId).unwritten -= call.costUsd;
+            for (const spend of spends()) spend.unwritten -= call.costUsd;
             lost += call.costUsd;
           },
         );
     },
   });
-  if (budget == null) return client;
+  if (!limits.length) return client;
   return guarded(client, async (path, args) => {
-    const spend = await freshSpend(context.userId);
+    for (const limit of limits) await freshSpend(userId, limit.projectId);
     // Read, checked and reserved with no await in between, so calls made together see each other.
-    const spent = spendTotal(spend) + lost;
-    if (spent >= budget) throw budgetReached(budget, spent);
+    for (const limit of limits) {
+      const spent = spendTotal(spendOf(limit.projectId ? projectKey(limit.projectId) : userId)) + lost;
+      if (spent >= limit.max) throw budgetReached(limit, spent);
+    }
     const amount = reservationFor(path, args);
-    spend.reserved += amount;
+    for (const spend of spends()) spend.reserved += amount;
     // By the time the call settles it has reported its actual cost (as unwritten).
     return () => {
-      spendOf(context.userId).reserved -= amount;
+      for (const spend of spends()) spend.reserved -= amount;
     };
   });
 }

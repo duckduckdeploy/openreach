@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { processLeadCheck } from "../src/services/lead-checks";
+import { checkReviews } from "../src/services/reviews";
 import { processLeadSearch } from "../src/services/lead-search";
 import { getApp, readyUser } from "./client";
 import { harness } from "./harness";
@@ -52,7 +53,7 @@ describe("MCP server", () => {
     expect(init.body.result.instructions).toMatch(/Never contact anyone/);
     const { body } = await rpc({ apiKey: key }, "tools/list");
     const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean }; inputSchema: { properties: Record<string, unknown> } }[];
-    expect(tools).toHaveLength(43);
+    expect(tools).toHaveLength(51);
     for (const name of ["find_creators", "analyse_creators", "find_leads", "brand_mentions", "find_conversations", "find_subreddits", "start_lead_search", "find_saved_lead_emails", "reanalyse_creators", "check_leads", "draft_messages"]) {
       const tool = tools.find((t) => t.name === name);
       expect(Object.keys(tool!.inputSchema.properties), name).toEqual(expect.arrayContaining(["max_cost_usd", "dry_run"]));
@@ -126,6 +127,20 @@ describe("MCP server", () => {
     expect((await call("list_follow_ups", { by: "2027-01-05" })).json).toMatchObject({ total: 1, leads: [{ name: "Ace", status: "contacted", nextContactOn: "2027-01-05" }] });
     await call("update_leads", { ids: [lead.id], next_contact_on: null });
     expect((await call("list_follow_ups", { by: "2027-01-05" })).json.total).toBe(0);
+  });
+
+  it("watches reviews, drafts a reply and writes a report it cannot share", async () => {
+    const { call } = await agent();
+    expect((await call("watch_reviews", { place_id: "mine", name: "My Shop", dry_run: true })).json).toMatchObject({ dryRun: true, estimate: { run: { max: 0.01 } } });
+    const watch = (await call("watch_reviews", { place_id: "mine", name: "My Shop", max_cost_usd: 0.05 })).json;
+    await checkReviews(watch.id, (harness.enqueued.findLast((job) => job.name === "reviews.check")!.data as { claim: string }).claim);
+    expect((await call("list_review_watches")).json[0]).toMatchObject({ name: "My Shop", kind: "own", checking: false, kept: 20 });
+    const { reviews } = (await call("list_reviews", { status: "unanswered", max_rating: 3, limit: 5 })).json;
+    expect((await call("draft_review_reply", { review_id: reviews[0].id, max_cost_usd: 0.05 })).json).toMatchObject({ costUsd: 0.01, draft: expect.stringContaining("Thank you") });
+    await call("set_review_status", { ids: [reviews[0].id], status: "replied" });
+    const report = (await call("create_report", { from: "2026-12-01", to: "2026-12-31" })).json;
+    expect(report).toMatchObject({ title: "Report for Acme", link: null });
+    expect((await call("list_reports")).json).toHaveLength(1);
   });
 
   it("creates a monitor priced first, and reads the feed", async () => {
