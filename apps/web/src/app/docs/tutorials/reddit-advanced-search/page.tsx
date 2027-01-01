@@ -195,14 +195,14 @@ export default function RedditAdvancedSearchPage() {
         </li>
       </ul>
       <p>
-        OpenReach reads search results and official APIs; it never posts, comments or votes. Once you have found the threads, you reply yourself:{' '}
+        OpenReach only reads; it never posts, comments or votes. Once you have found the threads, you reply yourself:{' '}
         <Link href="/docs/tutorials/find-customers-on-reddit">how to find customers on Reddit</Link> covers how, and{' '}
         <Link href="/docs/tutorials/get-reddit-karma">how to get karma on Reddit</Link> covers becoming a member people trust.
       </p>
 
       <Callout tone="cost" title="What it costs">
         <p>
-          A community search is from $0.03 per source and phrasing through Google, on your own HybridAPI key.
+          A Reddit search is $0.01 per phrasing, on your own HybridAPI key.
         </p>
       </Callout>
     </DocArticle>

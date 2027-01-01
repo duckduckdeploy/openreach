@@ -16,7 +16,7 @@ function Communities({ project }: { project: Project }) {
       <div className="space-y-8">
         <Card>
           <CardHeader title="From your monitors" description="Ranked by the mentions and conversations your monitors found there." />
-          {found.isPending ? <Spinner /> : <CommunityTable rows={found.data ?? []} empty="Your monitors haven't found anything yet. Create a brand or conversation monitor first." />}
+          {found.isPending ? <Spinner /> : <CommunityTable scopeId={project.id} rows={found.data ?? []} empty="Your monitors haven't found anything yet. Create a brand or conversation monitor first." />}
           <ErrorNote error={found.error} />
         </Card>
         {canEdit && <section>

@@ -427,7 +427,7 @@ export const terms: GlossaryTerm[] = [
       'Whether it is acceptable depends on what is collected, how and from where: public business facts are different from personal data, and respecting robots.txt and rate limits is different from getting around a site’s blocks.',
     ],
     why: ['Scraping powers many lead and research tools. The safe path is to prefer official APIs and licensed data, collect only what you need, and stop when a site says no.'],
-    openreach: { body: 'OpenReach uses official APIs and a licensed data provider, and never gets around a site that blocks it. Google Maps data comes from Google’s official Places data.', ...mapsTool },
+    openreach: { body: 'OpenReach has no scraper of its own: it uses official APIs and HybridAPI, a third-party data provider. Google Maps data comes from Google’s official Places data.', ...mapsTool },
     related: ['google-maps-scraping', 'gdpr', 'data-enrichment', 'lead-list'],
   },
   {

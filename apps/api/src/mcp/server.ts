@@ -184,7 +184,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   );
   tool(
     "list_sources",
-    "Every community OpenReach searches (Reddit, Quora, Hacker News, GitHub, Stack Overflow, X, LinkedIn, Product Hunt, review sites, app stores…) with its ID, group and whether it is searched through a free API or Google. Free.",
+    "Every community OpenReach searches (Reddit, Quora, Hacker News, GitHub, Stack Overflow, X, LinkedIn, Product Hunt, review sites, app stores…) with its ID, group and how it is searched: a free API, directly through HybridAPI, or Google. Free.",
     {},
     async () => {
       const data = (await rest("GET", "/sources")) as Json;

@@ -10,12 +10,13 @@ import { DataTable } from "@/components/research/data-table";
 import { ExportButton, RunPrompt, ViewStatus, ViewMeta } from "@/components/research/lookup-ui";
 import { type Draft, SearchBar, useDraft, useUrlText } from "@/components/research/search-bar";
 import { Button, Card, CardHeader, cx, Input } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, num } from "@/lib/api";
 import type { Project } from "@/lib/hooks";
 import { useLookupQuery } from "@/lib/lookup";
 import { ago, OutLink } from "./bits";
+import { SubredditButton, ThreadButton } from "./thread";
 
-export type Community = { community: string; sourceId: string; threads: number; comments: number; newest: string | null; avgIntent: number; examples: { title: string; url: string }[] };
+export type Community = { community: string; sourceId: string; threads: number; comments: number; newest: string | null; avgIntent: number; examples: { title: string; url: string }[]; members?: number | null; about?: string | null };
 export type FeedItem = Mention & { id?: string; status?: MentionStatus; aiNote?: string | null };
 
 const list = (value: string | null) =>
@@ -43,7 +44,7 @@ export function SentimentWord({ value }: { value: Mention["sentiment"] }) {
 }
 
 /** One page in the feed: where, who, how old, how much it invites a reply, and why. */
-export function MentionRow({ item, showIntent, actions }: { item: FeedItem; showIntent?: boolean; actions?: ReactNode }) {
+export function MentionRow({ item, scopeId, showIntent, actions }: { item: FeedItem; scopeId: string; showIntent?: boolean; actions?: ReactNode }) {
   const source = sourceById.get(item.sourceId);
   return (
     <li className={cx("border-b border-line px-4 py-3 last:border-b-0", item.status === "ignored" && "opacity-60")}>
@@ -79,6 +80,7 @@ export function MentionRow({ item, showIntent, actions }: { item: FeedItem; show
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {showIntent && <IntentMeter value={item.intent} />}
+          <ThreadButton scopeId={scopeId} url={item.url} where={item.community} />
           {actions}
         </div>
       </div>
@@ -99,7 +101,7 @@ export function StatusActions({ item, onStatus }: { item: FeedItem; onStatus: (s
   );
 }
 
-export function CommunityTable({ rows, empty = "No communities yet." }: { rows: Community[]; empty?: string }) {
+export function CommunityTable({ rows, scopeId, empty = "No communities yet." }: { rows: Community[]; scopeId: string; empty?: string }) {
   return (
     <DataTable
       rows={rows}
@@ -124,7 +126,9 @@ export function CommunityTable({ rows, empty = "No communities yet." }: { rows: 
                 ) : (
                   <span className="font-medium">{c.community}</span>
                 )}
-                <p className="text-xs text-muted">{sourceById.get(c.sourceId)?.name ?? c.sourceId}</p>
+                <p className="text-xs text-muted">{c.members != null ? `${num(c.members)} members` : (sourceById.get(c.sourceId)?.name ?? c.sourceId)}</p>
+                {c.about && <p className="mt-0.5 line-clamp-2 max-w-xs text-xs text-muted">{c.about}</p>}
+                {reddit && <SubredditButton scopeId={scopeId} community={c.community} />}
               </div>
             );
           },
@@ -153,7 +157,7 @@ export function CommunityTable({ rows, empty = "No communities yet." }: { rows: 
   );
 }
 
-type SourceInfo = { id: string; via: "api" | "google" };
+type SourceInfo = { id: string; via: "api" | "direct" | "google" };
 
 /** Every source in groups, with the free ones marked. The selection is a list of source IDs. */
 export function SourcePicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
@@ -180,6 +184,7 @@ export function SourcePicker({ value, onChange }: { value: string[]; onChange: (
                   <input type="checkbox" className="size-3.5 accent-(--color-accent)" checked={chosen.has(s.id)} onChange={() => toggle(s.id)} />
                   <span>{s.name}</span>
                   {via.get(s.id) === "api" && <span className="font-mono text-[10px] uppercase text-pos" title="Searched through its free official API">free</span>}
+                  {via.get(s.id) === "direct" && <span className="font-mono text-[10px] text-muted" title="Searched on the platform itself, $0.01 a page">$0.01</span>}
                 </label>
               ))}
             </div>
@@ -245,7 +250,7 @@ const Warnings = ({ items }: { items: string[] }) => items.map((warning) => (
 
 type SearchResult = { mentions: FeedItem[]; communities: Community[]; warnings: string[] };
 
-function Results({ data, lookup, title, showIntent }: { data: SearchResult; lookup: Parameters<typeof ViewMeta>[0]["lookups"][number]; title: string; showIntent?: boolean }) {
+function Results({ data, scopeId, lookup, title, showIntent }: { data: SearchResult; scopeId: string; lookup: Parameters<typeof ViewMeta>[0]["lookups"][number]; title: string; showIntent?: boolean }) {
   const [filter, setFilter] = useState("");
   const shown = useMemo(() => {
     const needle = filter.trim().toLowerCase();
@@ -268,7 +273,7 @@ function Results({ data, lookup, title, showIntent }: { data: SearchResult; look
         {shown.length ? (
           <ul>
             {shown.map((item) => (
-              <MentionRow key={item.url} item={item} showIntent={showIntent} />
+              <MentionRow key={item.url} item={item} scopeId={scopeId} showIntent={showIntent} />
             ))}
           </ul>
         ) : (
@@ -277,7 +282,7 @@ function Results({ data, lookup, title, showIntent }: { data: SearchResult; look
       </Card>
       <Card className="self-start">
         <CardHeader title="Where it comes from" description="Communities ranked by threads found." />
-        <CommunityTable rows={data.communities} />
+        <CommunityTable rows={data.communities} scopeId={scopeId} />
       </Card>
     </div>
   );
@@ -316,7 +321,7 @@ export function BrandMentions({ project }: { project: Project }) {
         </RunPrompt>
       )}
       <ViewStatus lookups={[lookup]} />
-      {lookup.data && <Results data={lookup.data} lookup={lookup} title="mentions" />}
+      {lookup.data && <Results data={lookup.data} scopeId={project.id} lookup={lookup} title="mentions" />}
     </>
   );
 }
@@ -363,12 +368,12 @@ export function CustomerFinder({ project }: { project: Project }) {
         </RunPrompt>
       )}
       <ViewStatus lookups={[lookup]} />
-      {lookup.data && <Results data={lookup.data} lookup={lookup} title="conversations" showIntent />}
+      {lookup.data && <Results data={lookup.data} scopeId={project.id} lookup={lookup} title="conversations" showIntent />}
     </>
   );
 }
 
-type SubredditResult = { subreddits: Community[]; threads: FeedItem[]; warnings: string[] };
+type SubredditResult = { subreddits: Community[]; named?: { community: string; about: string | null }[]; threads: FeedItem[]; warnings: string[] };
 
 /** The subreddit finder: where a topic is discussed most. */
 export function SubredditFinder({ project }: { project: Project }) {
@@ -387,13 +392,31 @@ export function SubredditFinder({ project }: { project: Project }) {
           <Card>
             <CardHeader title={`${lookup.data.subreddits.length} subreddits`} description={<ViewMeta lookups={[lookup]} />} />
             <Warnings items={lookup.data.warnings} />
-            <CommunityTable rows={lookup.data.subreddits} empty="No subreddits found for these topics." />
+            <CommunityTable rows={lookup.data.subreddits} scopeId={project.id} empty="No subreddits found for these topics." />
           </Card>
+          {Boolean(lookup.data.named?.length) && (
+            <Card>
+              <CardHeader title="Also named for your topics" description="Found by name, without a matching thread. Check them before you spend time there." />
+              <ul>
+                {lookup.data.named?.map((found) => (
+                  <li key={found.community} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-2.5 last:border-b-0">
+                    <div className="min-w-0 flex-1">
+                      <OutLink href={`https://www.reddit.com/${found.community}/`} className="text-[14px] font-medium">
+                        {found.community}
+                      </OutLink>
+                      {found.about && <p className="line-clamp-2 max-w-3xl text-[13px] text-muted">{found.about}</p>}
+                    </div>
+                    <SubredditButton scopeId={project.id} community={found.community} />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card>
             <CardHeader title="Threads" description="The discussions behind the ranking." />
             <ul>
               {lookup.data.threads.slice(0, 50).map((item) => (
-                <MentionRow key={item.url} item={item} showIntent />
+                <MentionRow key={item.url} item={item} scopeId={project.id} showIntent />
               ))}
             </ul>
           </Card>

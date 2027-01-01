@@ -49,10 +49,10 @@ export async function lookupRoutes(app: FastifyInstance) {
     }
   });
 
-  // Free: every community OpenReach can search, and how (a free API, or Google search through HybridAPI).
+  // Free: every community OpenReach can search, and how (a free API, the platform's own search through HybridAPI, or Google through HybridAPI).
   app.get("/sources", async (request) => {
     await requireUser(request);
-    const sources = SOURCES.map((s) => ({ ...s, via: s.api && apiAvailable(s.api) ? "api" : "google" }));
+    const sources = SOURCES.map((s) => ({ ...s, via: s.api && apiAvailable(s.api) ? "api" : s.direct ? "direct" : "google" }));
     return { ok: true, data: { groups: SOURCE_GROUPS, sources } };
   });
 

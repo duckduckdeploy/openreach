@@ -1,6 +1,6 @@
 /**
  * Runs each engine once against the real HybridAPI and prints a summary, to catch response shapes that
- * drifted from what the code expects. Costs about $0.25. Not part of the test suite.
+ * drifted from what the code expects. Costs about $0.40. Not part of the test suite.
  *
  *   HYBRIDAPI_KEY=ha_sk_… pnpm --filter @openreach/api exec tsx scripts/live-check.ts
  */
@@ -14,6 +14,7 @@ const key = process.env.HYBRIDAPI_KEY;
 if (!key) throw new Error("Set HYBRIDAPI_KEY");
 const { analyseCreator, discoverCreators } = await import("../src/lib/creators");
 const { searchPlaces } = await import("../src/lib/leads");
+const { checkSubreddit, readThread, requireThread } = await import("../src/lib/threads");
 const { planSearches, rankCommunities, runSearches } = await import("../src/lib/mention-search");
 
 let spent = 0;
@@ -27,6 +28,19 @@ async function check(name: string, run: () => Promise<unknown>) {
   }
 }
 
+await check("direct search: reddit, x, youtube, tiktok, news", async () => {
+  const request = { mode: "brand" as const, terms: ["notion"], sources: ["reddit", "x", "youtube", "tiktok", "news"] };
+  const found = await runSearches(yep, planSearches(request), request);
+  const per: Record<string, number> = {};
+  for (const mention of found.mentions) per[mention.sourceId] = (per[mention.sourceId] ?? 0) + 1;
+  const first = found.mentions.find((mention) => mention.sourceId === "reddit");
+  const thread = first && (await readThread(yep, requireThread(first.url))).thread;
+  return { per, warnings: found.warnings, first, thread: thread && { title: thread.title, replies: thread.replies.length } };
+});
+await check("subreddit", async () => {
+  const { subreddit, rules, warnings } = await checkSubreddit(yep, "smallbusiness");
+  return { members: subreddit.members, postsPerDay: subreddit.postsPerDay, medianReplies: subreddit.medianReplies, rules: rules.length, warnings };
+});
 await check("youtube discover", async () => {
   const r = await discoverCreators(yep, "youtube", "home espresso", { pages: 1, country: "us", language: "en" });
   return { count: r.creators.length, top: r.creators.slice(0, 3).map((c) => [c.handle, c.followers, c.matchedPosts]) };
@@ -55,7 +69,7 @@ await check("maps", async () => {
   const r = await searchPlaces(yep, { query: "plumber", location: "Austin, TX", pages: 1 });
   return { count: r.leads.length, first: r.leads[0] && [r.leads[0].name, r.leads[0].domain, r.leads[0].reviews] };
 });
-await check("brand mentions (reddit via Google, HN, GitHub, Stack Overflow)", async () => {
+await check("brand mentions (Reddit direct, HN, GitHub, Stack Overflow)", async () => {
   const request = { mode: "brand" as const, terms: ["posthog"], sources: ["reddit", "hackernews", "github", "stackoverflow"], since: new Date(Date.now() - 60 * 86_400_000) };
   const r = await runSearches(yep, planSearches(request), request);
   const bySource: Record<string, number> = {};

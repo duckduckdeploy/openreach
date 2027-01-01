@@ -51,7 +51,7 @@ const control = [
   {
     icon: Bot,
     title: 'Honest outreach',
-    body: 'No scraping around blocks, no automated posting or DMs. OpenReach finds and organises; you reach out as yourself.',
+    body: 'No automated posting, comments or DMs. OpenReach finds and organises; you reach out as yourself.',
   },
 ];
 

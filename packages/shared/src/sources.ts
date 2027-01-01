@@ -1,16 +1,17 @@
 /**
  * Where OpenReach looks for brand mentions and for people asking about a problem.
  *
- * Every source is searched one of two ways:
+ * Every source is searched one of three ways:
  * - `api`: a free official API, called from the OpenReach server (Hacker News, GitHub, Stack Exchange,
  *   and Reddit when the operator has set up Reddit API credentials).
+ * - `direct`: HybridAPI's own search of Reddit, X, YouTube, TikTok and Google News, at $0.01 a page, newest first for
+ *   brands. It knows authors, dates and reply counts, which Google's results often lack.
  * - otherwise a Google search through HybridAPI at $0.03 per 10 results ($0.01 without `site:`): `site:` plus the words and
  *   `after:` for fresh pages. HybridAPI's Google drops `site:` on some calls, so a dropped one is
  *   tried with `site:` at the end and then as the words plus the source's name ("crm for small
  *   business reddit"). Results whose host is not one of `domains` are dropped.
  *
- * OpenReach never scrapes a site that refuses it. Sites that block servers (Reddit, Quora, X…) are
- * reached through search results or their official API only.
+ * OpenReach itself never fetches these sites' pages, and never posts to them.
  */
 
 export const SOURCE_GROUPS = {
@@ -21,6 +22,7 @@ export const SOURCE_GROUPS = {
   reviews: "Review sites",
   social: "Social networks",
   video: "Video",
+  news: "News",
   blogs: "Blogs and newsletters",
   forums: "Forums",
   apps: "App stores and marketplaces",
@@ -32,6 +34,9 @@ export type SourceGroup = keyof typeof SOURCE_GROUPS;
 export type SourceKind = "thread" | "question" | "post" | "review" | "video" | "article" | "repo" | "listing";
 
 export type SourceApi = "hn" | "github" | "stackexchange" | "reddit";
+
+/** HybridAPI's searches of a platform itself. */
+export type SourceDirect = "reddit" | "x" | "youtube" | "tiktok" | "news";
 
 export type Source = {
   id: string;
@@ -46,6 +51,8 @@ export type Source = {
   word?: string;
   /** Searched through a free API instead of Google. */
   api?: SourceApi;
+  /** Searched on the platform itself, through HybridAPI, when no free API can be used. */
+  direct?: SourceDirect;
   /** Checked by default in a new brand-mention monitor. */
   mentions: boolean;
   /** Checked by default when looking for people asking for help (customer finder). */
@@ -58,12 +65,12 @@ const s = (
   group: SourceGroup,
   kind: SourceKind,
   domains: string[],
-  defaults: { mentions?: boolean; conversations?: boolean; site?: string; api?: SourceApi; word?: string } = {},
-): Source => ({ id, name, group, kind, domains, mentions: defaults.mentions ?? false, conversations: defaults.conversations ?? false, site: defaults.site, api: defaults.api, word: defaults.word });
+  defaults: { mentions?: boolean; conversations?: boolean; site?: string; api?: SourceApi; direct?: SourceDirect; word?: string } = {},
+): Source => ({ id, name, group, kind, domains, mentions: defaults.mentions ?? false, conversations: defaults.conversations ?? false, site: defaults.site, api: defaults.api, direct: defaults.direct, word: defaults.word });
 
 export const SOURCES: Source[] = [
   // Reddit
-  s("reddit", "Reddit", "reddit", "thread", ["reddit.com"], { mentions: true, conversations: true, api: "reddit" }),
+  s("reddit", "Reddit", "reddit", "thread", ["reddit.com"], { mentions: true, conversations: true, api: "reddit", direct: "reddit" }),
 
   // Q&A
   s("quora", "Quora", "qa", "question", ["quora.com"], { mentions: true, conversations: true }),
@@ -108,7 +115,7 @@ export const SOURCES: Source[] = [
   s("sitejabber", "Sitejabber", "reviews", "review", ["sitejabber.com"]),
 
   // Social networks
-  s("x", "X (Twitter)", "social", "post", ["x.com", "twitter.com"], { mentions: true, conversations: true, word: "twitter" }),
+  s("x", "X (Twitter)", "social", "post", ["x.com", "twitter.com"], { mentions: true, conversations: true, word: "twitter", direct: "x" }),
   s("linkedin", "LinkedIn posts", "social", "post", ["linkedin.com"], { mentions: true, conversations: true, site: "linkedin.com/posts" }),
   s("linkedin-articles", "LinkedIn articles", "social", "article", ["linkedin.com"], { site: "linkedin.com/pulse", word: "linkedin article" }),
   s("facebook", "Facebook groups and pages", "social", "post", ["facebook.com"], { conversations: true, word: "facebook group" }),
@@ -120,9 +127,12 @@ export const SOURCES: Source[] = [
   s("instagram", "Instagram", "social", "post", ["instagram.com"]),
 
   // Video
-  s("youtube", "YouTube", "video", "video", ["youtube.com"], { mentions: true }),
-  s("tiktok", "TikTok", "video", "video", ["tiktok.com"], { mentions: true }),
+  s("youtube", "YouTube", "video", "video", ["youtube.com"], { mentions: true, direct: "youtube" }),
+  s("tiktok", "TikTok", "video", "video", ["tiktok.com"], { mentions: true, direct: "tiktok" }),
   s("vimeo", "Vimeo", "video", "video", ["vimeo.com"]),
+
+  // News. Any publisher, so there are no hosts to check.
+  s("news", "News sites", "news", "article", [], { mentions: true, direct: "news" }),
 
   // Blogs and newsletters
   s("medium", "Medium", "blogs", "article", ["medium.com"], { mentions: true }),

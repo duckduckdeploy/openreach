@@ -37,13 +37,18 @@ export default function FindCustomersPage() {
         <Step title="Pick your subreddits">
           <p>
             The <Link href="/tools/subreddit-finder">subreddit finder</Link> ranks subreddits by how often your topic comes up, the replies those
-            threads get and how recent they are. Choose two or three to become a regular in.
+            threads get and how recent they are. <Ui>Can I post here?</Ui> shows each one’s members, activity and rules. Choose two or three to become a
+            regular in.
           </p>
         </Step>
         <Step title="Reply the right way">
           <ul>
             <li>
               Read the rules and the pinned posts first: most subreddits limit <Link href="/glossary/self-promotion">self-promotion</Link>.
+            </li>
+            <li>
+              <Ui>Read and reply</Ui> opens a thread with its replies and can draft an answer. Treat the draft as a start: check it, put it in your own
+              words and post it yourself.
             </li>
             <li>Answer the question, mention alternatives honestly, and name your product once, saying it is yours.</li>
             <li>Answer questions for a couple of weeks before you ever mention what you sell.</li>
@@ -59,8 +64,9 @@ export default function FindCustomersPage() {
 
       <Callout tone="cost" title="What it costs">
         <p>
-          From $0.03 per community searched through Google, per phrasing; a search over the default communities is about $1 to $2.30. The subreddit
-          finder is $0.18 to $0.42 a topic. A self-hosted install with Reddit API credentials searches Reddit for free.
+          Reddit and X are $0.01 per phrasing; other communities, searched through Google, are from $0.03. A search over the default communities is
+          about $0.90 to $2, over Reddit alone $0.03. The subreddit finder is $0.04 to $0.15 a topic, a subreddit check $0.03, and reading a thread
+          $0.02. A self-hosted install with Reddit API credentials searches Reddit for free.
         </p>
       </Callout>
     </DocArticle>

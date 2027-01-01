@@ -149,7 +149,8 @@ export const features: Feature[] = [
       { title: 'Where you are discussed', body: 'Communities ranked by how often they mention you.' },
     ],
     costs: [
-      { action: 'Community search', unit: 'One community through Google, per term', price: 'from $0.03' },
+      { action: 'Community search', unit: 'Reddit, X, YouTube, TikTok or news, per term', price: '$0.01' },
+      { action: 'Other community search', unit: 'One community through Google, per term', price: 'from $0.03' },
       { action: 'Hacker News, GitHub, Stack Overflow', unit: 'Free official APIs', price: 'Free' },
       { action: 'AI check', unit: 'Up to 25 new results', price: 'from $0.01' },
     ],
@@ -183,7 +184,10 @@ export const features: Feature[] = [
       { title: 'No automated posting', body: 'You reply yourself, as yourself. OpenReach keeps track of what you replied to.' },
     ],
     costs: [
-      { action: 'Community search', unit: 'One community through Google, per phrasing', price: 'from $0.03' },
+      { action: 'Community search', unit: 'Reddit or X, per phrasing', price: '$0.01' },
+      { action: 'Other community search', unit: 'One community through Google, per phrasing', price: 'from $0.03' },
+      { action: 'Read a thread', unit: 'One Reddit or X post and its replies', price: '$0.02' },
+      { action: 'Reply draft', unit: 'One thread, for you to edit and post', price: 'from $0.01' },
       { action: 'AI check', unit: 'Up to 25 new results', price: 'from $0.01' },
     ],
   },
@@ -257,7 +261,7 @@ export const features: Feature[] = [
       'Each platform has its own page with example prompts and the tools it uses: the [Reddit MCP server](/features/reddit-mcp), [YouTube MCP server](/features/youtube-mcp), [Instagram MCP server](/features/instagram-mcp) and [TikTok MCP server](/features/tiktok-mcp).',
     ],
     capabilities: [
-      { title: '53 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
+      { title: '56 tools', body: 'Search, analyse, save, track and monitor: the whole workspace.' },
       { title: 'Spending controls', body: 'dry_run and max_cost_usd on every paid tool, plus your monthly limit.' },
       { title: 'OAuth or API keys', body: 'Sign in from ChatGPT or Claude, or use an API key from Settings.' },
       { title: 'Skills', body: 'A Claude Code plugin with five marketing workflows.' },
@@ -279,7 +283,7 @@ export const features: Feature[] = [
     what: [
       'The OpenReach MCP server gives your agent read-only Reddit search built for marketing: where your [brand is mentioned](/glossary/brand-mentions), who is asking for a product like yours, and which [subreddits](/glossary/subreddit) your buyers spend time in. Results come back as structured data the agent can sort, summarise and save: title, subreddit, date, replies, link and, for questions, an intent score from 0 to 100.',
       'It is a research tool, not a posting bot. There is no tool that posts, comments, votes or sends messages, so an agent cannot do any of that through OpenReach, by mistake or on purpose. You read the threads it finds and reply yourself, as a real member of the community, which is what Reddit’s rules on [self-promotion](/glossary/self-promotion) ask for anyway.',
-      'By default Reddit is searched through Google, one paid search per term or phrasing. A self-hosted install can add the client ID and secret of a Reddit app, and Reddit is then searched through Reddit’s official API at no data cost.',
+      'By default Reddit is searched through HybridAPI, $0.01 a page. A self-hosted install can add the client ID and secret of a Reddit app, and Reddit is then searched through Reddit’s official API at no data cost.',
     ],
     prompts: {
       title: 'Reddit prompts for your agent',
@@ -296,6 +300,8 @@ export const features: Feature[] = [
         { name: 'brand_mentions', body: 'Threads and comments that name your brand, its domain or other spellings, on Reddit and up to 60 other communities. Results must contain one of the terms, and words you exclude drop the noise.' },
         { name: 'find_conversations', body: 'People asking about the problem your product solves, phrased the way people ask for help: “best …”, “looking for …”, “alternative to …”. Each result gets an intent score; name competitors to catch people unhappy with them.' },
         { name: 'find_subreddits', body: 'The subreddits where a topic is discussed most, ranked by matching threads, the replies on them and how recent they are, with example threads. The same engine as the [subreddit finder](/tools/subreddit-finder).' },
+        { name: 'read_thread', body: 'One thread in full, with up to 100 replies. `draft_reply` then writes an answer for you to edit and post yourself.' },
+        { name: 'check_subreddit', body: 'A subreddit’s members, activity and rules, with the rules about promotion marked.' },
         { name: 'create_monitor', body: 'Run either search on a schedule (daily, weekly or monthly). Each run reads only pages newer than the last one. `run_monitor` starts a run now.' },
         { name: 'list_mentions', body: 'What your monitors found, newest or highest intent first. `set_mention_status` marks threads as read, replied or ignored.' },
         { name: 'get_communities', body: 'Where your mentions and conversations come from, ranked: the subreddits and forums worth being active in. Free.' },
@@ -309,8 +315,10 @@ export const features: Feature[] = [
     ],
     connectTitle: 'Add the Reddit MCP server to your agent',
     costs: [
-      { action: 'Reddit searched through Google', unit: 'Per term or phrasing, 10 results', price: 'from $0.03' },
-      { action: 'Subreddit finder', unit: 'Three phrasings, 20 results each', price: 'from $0.18' },
+      { action: 'Reddit search', unit: 'Per term or phrasing, one page', price: '$0.01' },
+      { action: 'Read a thread', unit: 'The post and up to 100 replies', price: '$0.02' },
+      { action: 'Check a subreddit', unit: 'Members, activity and rules', price: '$0.03' },
+      { action: 'Subreddit finder', unit: 'One topic in three phrasings', price: 'from $0.04' },
       { action: 'Reddit through its official API (self-hosted)', unit: 'With your own Reddit app', price: 'Free' },
       { action: 'Hacker News, GitHub and Stack Overflow', unit: 'Official APIs', price: 'Free' },
       { action: 'Optional AI check', unit: 'Up to 25 new results', price: 'from $0.01' },
@@ -318,7 +326,7 @@ export const features: Feature[] = [
     costNote: 'A monitor costs the same per run as the search it repeats; its dry run shows the price of a run and of a month.',
     faqs: [
       { question: 'Can the Reddit MCP server post or comment on Reddit?', answer: ['No. It only searches and reads. There is no posting, commenting, voting or messaging tool, so an agent connected to OpenReach cannot do any of those things.'] },
-      { question: 'Does it need a Reddit API key?', answer: ['No. By default Reddit is searched through Google, paid per search from your own HybridAPI key. If you self-host, you can add a Reddit app’s client ID and secret and OpenReach uses Reddit’s official API instead, at no data cost.'] },
+      { question: 'Does it need a Reddit API key?', answer: ['No. By default Reddit is searched through HybridAPI, paid per search from your own key. If you self-host, you can add a Reddit app’s client ID and secret and OpenReach uses Reddit’s official API instead, at no data cost.'] },
       { question: 'Which AI agents does it work with?', answer: ['Any MCP client: Claude Code, Claude Desktop, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and others. ChatGPT and Claude can sign in with OAuth; the rest use an API key. The [MCP setup guide](/docs/mcp) has the config for each.'] },
       { question: 'How do I find customers on Reddit with it?', answer: ['Ask your agent to run find_conversations for the problems your product solves, then read the highest-intent threads and reply where you can genuinely help. The [Reddit lead generation](/tools/reddit-lead-generation) page explains the approach.'] },
     ],

@@ -81,6 +81,7 @@ export interface YepApi {
     googleAiMode: Method<'/v1/serp/google-ai-mode'>;
     /** Ads a domain runs, from Google's Ads Transparency Center. */
     googleAds: Method<'/v1/serp/google-ads'>;
+    googleNews: Method<'/v1/serp/google-news'>;
     bing: Method<'/v1/serp/bing'>;
   };
   keywords: {
@@ -161,6 +162,22 @@ export interface YepApi {
     userPosts: Method<'/v1/instagram/user-posts'>;
     similar: Method<'/v1/instagram/user-similar'>;
     hashtag: Method<'/v1/instagram/hashtag'>;
+  };
+  reddit: {
+    search: Method<'/v1/reddit/search'>;
+    searchSubreddits: Method<'/v1/reddit/search-subreddits'>;
+    subreddit: Method<'/v1/reddit/subreddit'>;
+    subredditPosts: Method<'/v1/reddit/subreddit-posts'>;
+    rules: Method<'/v1/reddit/subreddit-rules'>;
+    post: Method<'/v1/reddit/post'>;
+    comments: Method<'/v1/reddit/post-comments'>;
+  };
+  x: {
+    search: Method<'/v1/twitter/search'>;
+    user: Method<'/v1/twitter/user'>;
+    userTweets: Method<'/v1/twitter/user-tweets'>;
+    tweet: Method<'/v1/twitter/tweet'>;
+    replies: Method<'/v1/twitter/tweet-replies'>;
   };
 }
 
@@ -272,6 +289,7 @@ export function createYepApi(options: YepApiOptions): YepApi {
       googleAutocomplete: method('/v1/serp/google-autocomplete'),
       googleAiMode: method('/v1/serp/google-ai-mode'),
       googleAds: method('/v1/serp/google-ads'),
+      googleNews: method('/v1/serp/google-news'),
       bing: method('/v1/serp/bing'),
     },
     keywords: {
@@ -349,6 +367,22 @@ export function createYepApi(options: YepApiOptions): YepApi {
       userPosts: method('/v1/instagram/user-posts'),
       similar: method('/v1/instagram/user-similar'),
       hashtag: method('/v1/instagram/hashtag'),
+    },
+    reddit: {
+      search: method('/v1/reddit/search'),
+      searchSubreddits: method('/v1/reddit/search-subreddits'),
+      subreddit: method('/v1/reddit/subreddit'),
+      subredditPosts: method('/v1/reddit/subreddit-posts'),
+      rules: method('/v1/reddit/subreddit-rules'),
+      post: method('/v1/reddit/post'),
+      comments: method('/v1/reddit/post-comments'),
+    },
+    x: {
+      search: method('/v1/twitter/search'),
+      user: method('/v1/twitter/user'),
+      userTweets: method('/v1/twitter/user-tweets'),
+      tweet: method('/v1/twitter/tweet'),
+      replies: method('/v1/twitter/tweet-replies'),
     },
   };
 }

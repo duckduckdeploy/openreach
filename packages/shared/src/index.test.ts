@@ -59,9 +59,9 @@ describe("model catalog", () => {
 });
 
 describe("sources", () => {
-  it("has unique ids and at least one domain each", () => {
+  it("has unique ids, and hosts to check for every source but the news", () => {
     expect(new Set(SOURCES.map((s) => s.id)).size).toBe(SOURCES.length);
-    for (const source of SOURCES) expect(source.domains.length, source.id).toBeGreaterThan(0);
+    expect(SOURCES.filter((source) => !source.domains.length).map((source) => source.id)).toEqual(["news"]);
     expect(SOURCES.length).toBeGreaterThanOrEqual(60);
   });
 

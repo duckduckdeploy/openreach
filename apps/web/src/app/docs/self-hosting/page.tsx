@@ -188,7 +188,7 @@ export default function SelfHostingPage() {
           ['SIGN_UP', 'Set to closed so nobody can create an account after the first one, except people the first account invites to a project. Open by default: on a public address, anyone can sign up. To add a person later, open it, let them sign up, and close it again.'],
           ['WEBHOOK_ALLOW_PRIVATE', 'true lets webhooks reach http:// and private addresses, such as an n8n on the same network. Only set it if you trust everyone with an account: they could then reach whatever this server can.'],
           ['SMTP_URL, MAIL_FROM', 'A mail server (smtps://user:password@host:465) and sender. New accounts then confirm their email address before the first sign-in, and password reset links are emailed. Unset: addresses are not checked, and you make a reset link on the server, as below.'],
-          ['REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET', 'Search Reddit through its official API, for free, with an app you register at reddit.com/prefs/apps (application-only OAuth). Unset: Reddit is searched through Google results.'],
+          ['REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET', 'Search Reddit through its official API, for free, with an app you register at reddit.com/prefs/apps (application-only OAuth). Unset: Reddit is searched through HybridAPI, $0.01 a page.'],
           ['GITHUB_TOKEN', 'A GitHub token with no scopes, for a higher rate limit on GitHub issue search. Works without one.'],
           ['STACKEXCHANGE_KEY', 'A Stack Apps key, which raises the Stack Exchange quota from 300 to 10,000 requests a day.'],
           ['LEAD_SEARCH_MAX_CALLS', 'The most Google Maps calls one lead search may make. 500 by default.'],

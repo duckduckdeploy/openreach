@@ -8,8 +8,9 @@ description: Find the subreddits and other communities where the user's audience
 ## Money rules (every OpenReach skill)
 
 - Rough costs:
-  - `find_subreddits` from $0.06 per phrasing per topic (20 Google results each), free with a Reddit API set up on the server
-  - `find_conversations` from $0.03 per Google-searched source per phrasing
+  - `find_subreddits` $0.04 to $0.15 per topic
+  - `check_subreddit` $0.03 each: members, activity and rules
+  - `find_conversations` $0.01 per phrasing for Reddit and X, from $0.03 for a source searched through Google
   - `get_communities` is free and ranks the communities a project's monitors already found
 - Before each paid call, run it with `dry_run: true` and say the price. Agree a limit and pass it as `max_cost_usd`.
 - End with what the paid calls cost in total.
@@ -22,7 +23,7 @@ description: Find the subreddits and other communities where the user's audience
    - adjacent: the audience is there, the problem comes up sometimes
    - skip: big general subreddits where a small account gets buried
 3. **Beyond Reddit.** Run `find_conversations` over the non-Reddit sources (Quora, Stack Exchange, Indie Hackers, Hacker News, forums) and take the top of `communities`. If the project has monitors, `get_communities` adds what they found, free.
-4. **Read the rules.** For the top five communities, tell the user to read the rules and the pinned posts: many ban self-promotion or allow it only in a weekly thread.
+4. **Read the rules.** Run `check_subreddit` on the top subreddits: its rules about promotion are marked, and the replies and posts a day show whether it is alive. For other communities, tell the user to read the rules and the pinned posts: many ban self-promotion or allow it only in a weekly thread.
 5. **Plan.** A four-week plan:
    - weeks 1–2: answer questions only, no links
    - week 3: one genuinely useful post (a guide, data, a lesson learned)

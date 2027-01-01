@@ -53,7 +53,7 @@ describe("MCP server", () => {
     expect(init.body.result.instructions).toMatch(/Never contact anyone/);
     const { body } = await rpc({ apiKey: key }, "tools/list");
     const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean }; inputSchema: { properties: Record<string, unknown> } }[];
-    expect(tools).toHaveLength(53);
+    expect(tools).toHaveLength(56);
     for (const name of ["find_creators", "analyse_creators", "find_leads", "brand_mentions", "find_conversations", "find_subreddits", "start_lead_search", "find_saved_lead_emails", "reanalyse_creators", "check_leads", "draft_messages"]) {
       const tool = tools.find((t) => t.name === name);
       expect(Object.keys(tool!.inputSchema.properties), name).toEqual(expect.arrayContaining(["max_cost_usd", "dry_run"]));
@@ -157,7 +157,7 @@ describe("MCP server", () => {
   it("creates a monitor priced first, and reads the feed", async () => {
     const { call } = await agent();
     const priced = (await call("create_monitor", { kind: "topic", terms: ["crm for plumbers"], sources: ["reddit", "hackernews"], dry_run: true })).json;
-    expect(priced).toMatchObject({ dryRun: true, estimate: { googleSearches: 3, freeSearches: 2 } });
+    expect(priced).toMatchObject({ dryRun: true, estimate: { googleSearches: 0, directSearches: 3, freeSearches: 2 } });
     const monitor = (await call("create_monitor", { kind: "topic", terms: ["crm for plumbers"], sources: ["hackernews"], schedule: "weekly" })).json;
     expect((await call("list_monitors")).json[0]).toMatchObject({ id: monitor.id, schedule: "weekly" });
     const run = (await call("run_monitor", { monitor_id: monitor.id })).json;

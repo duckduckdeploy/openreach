@@ -177,7 +177,7 @@ describe("budget and usage", () => {
   it("lists available lookups for free", async () => {
     const { api } = await signUp();
     const lookups = await api.ok<{ name: string }[]>("GET", "/lookups");
-    expect(lookups.map((l) => l.name)).toEqual(["find_creators", "analyse_creator", "analyse_creators", "similar_creators", "find_leads", "lead_emails", "brand_mentions", "find_conversations", "find_subreddits"]);
+    expect(lookups.map((l) => l.name)).toEqual(["find_creators", "analyse_creator", "analyse_creators", "similar_creators", "find_leads", "lead_emails", "brand_mentions", "find_conversations", "find_subreddits", "check_subreddit", "read_thread", "draft_reply"]);
   });
 });
 

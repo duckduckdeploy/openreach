@@ -131,8 +131,43 @@ const ttUser = (handle: string, i: number) => ({
 const DAY = 86_400;
 const now = () => Math.floor(Date.now() / 1000);
 
+const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+const redditPost = (i: number, q: string) => ({ id: `t3_${hash(q).toString(36)}${i}`, title: `Which ${q} would you recommend? (${i})`, author: `redditor${i}`, subreddit: SUBREDDITS[i % 3], permalink: `https://www.reddit.com/r/${SUBREDDITS[i % 3]}/comments/${(hash(q) + i).toString(36)}/${slug(q)}/`, selftext: `We are looking for ${q}. What do you use?`, score: 10 + i, num_comments: 12 + i, created_at: iso(i + 1), over_18: false, locked: false });
+const xUser = (username: string, i = 1) => ({ id: String(1000 + hash(username)), username, name: username.replace(/\W/g, " "), description: `Writes about coffee. collabs@${slug(username)}.example`, location: "Austin, TX", website: `https://${slug(username)}.example`, avatar: null, followers_count: 12_000 * i, tweet_count: 900, is_blue_verified: i % 2 === 0, protected: false });
+const tweet = (i: number, text: string, username = HANDLES[i % HANDLES.length]!.replace(/\W/g, "")) => ({ id: String(2_000_000_000 + hash(text) + i), url: `https://x.com/${username}/status/${2_000_000_000 + hash(text) + i}`, text, created_at: iso(i + 1), author: xUser(username, i + 1), likes: 20 + i, retweets: 3, replies: 4, quotes: 1, views: 4000 + i, is_retweet: false, possibly_sensitive: false });
+const withoutOperators = (query: string) => query.replace(/\s(since:\S+|after:\S+|-\S+)/g, "").replaceAll('"', "");
+
 export function handle(path: string, body: any): unknown {
   switch (path) {
+    case "/v1/reddit/search":
+      return { posts: Array.from({ length: 5 }, (_, i) => redditPost(i + (body.cursor ? 5 : 0), withoutOperators(body.query))), cursor: body.cursor ? null : "next" };
+    case "/v1/reddit/search-subreddits":
+      return { subreddits: [{ name: "SaaS", description: "Software" }, { name: slug(body.query).replaceAll("-", "_").slice(0, 20), description: `All about ${body.query}`, over_18: false }], cursor: null };
+    case "/v1/reddit/subreddit":
+      return { name: body.subreddit, title: body.subreddit, description: "Questions and answers for owners.", subscribers: 120_000, created_at: "2010-01-25T03:14:39+00:00", type: "public", submission_type: "self", over_18: false };
+    case "/v1/reddit/subreddit-rules":
+      return { rules: [{ title: "Be kind", description: "No insults.", applies_to: "all" }, { title: "No self-promotion", description: "Do not advertise your product outside the weekly thread.", applies_to: "link" }] };
+    case "/v1/reddit/subreddit-posts":
+      return { posts: Array.from({ length: 10 }, (_, i) => ({ ...redditPost(i, "a question"), created_at: iso(i / 2 + 0.5), num_comments: i })), cursor: null };
+    case "/v1/reddit/post":
+      return { ...redditPost(0, "invoicing app"), permalink: body.url, subreddit: "smallbusiness" };
+    case "/v1/reddit/post-comments":
+      return { comments: [{ author: "a1", body: "We use a spreadsheet.", score: 9, created_at: iso(1), permalink: `${body.url}c1/`, replies: [{ author: "a2", body: "Same here", score: 2, created_at: iso(1), replies: [] }] }, { author: null, body: "[deleted]", is_deleted: true, replies: [] }], cursor: null };
+    case "/v1/twitter/search": {
+      const q = withoutOperators(String(body.query));
+      if (body.type === "people") return { users: [0, 1, 2, 3].map((i) => ({ ...xUser(HANDLES[i]!.replace(/\W/g, ""), i + 1), protected: i === 3 })), cursor: null };
+      return { tweets: Array.from({ length: 6 }, (_, i) => tweet(i, i === 5 ? "Something else entirely" : `Anyone using ${q}? Looking for recommendations ${i}`)), cursor: null };
+    }
+    case "/v1/twitter/user":
+      return xUser(String(body.username), 2);
+    case "/v1/twitter/user-tweets":
+      return { tweets: [...Array.from({ length: 8 }, (_, i) => tweet(i, `Coffee note ${i}`, body.username)), { ...tweet(9, "RT someone"), is_retweet: true }], cursor: null };
+    case "/v1/twitter/tweet":
+      return tweet(0, "Anyone know a good invoicing app for plumbers?", "joeplumber");
+    case "/v1/twitter/tweet-replies":
+      return { tweets: [tweet(1, "I like a paper notebook"), tweet(2, "Following")], cursor: null };
+    case "/v1/serp/google-news":
+      return { query: body.query, totalResults: 2, results: [{ position: 1, type: "newsSearch", title: `${withoutOperators(String(body.query))} raises prices`, url: "https://www.daily.example/story", description: "", domain: "www.daily.example" }, { position: 2, type: "newsSearch", title: "Unconnected story", url: "https://www.other.example/x", description: "", domain: "www.other.example" }] };
     case "/v1/serp/google":
       return serp(body);
     case "/v1/maps/search": {
@@ -195,6 +230,7 @@ export function handle(path: string, body: any): unknown {
         return { model: body.model, message: { role: "assistant", content: "```json\n" + JSON.stringify(reply) + "\n```" }, usage: { promptTokens: 400, completionTokens: 120, totalTokens: 520 }, costUsd: 0.01 };
       }
       if (/fill in a marketing form/.test(String(body.messages?.[0]?.content))) return { model: body.model, message: { role: "assistant", content: "```json\n" + JSON.stringify({ name: "Acme", description: "Scheduling and invoices for plumbers.", keywords: ["plumber scheduling", "trade invoicing"], competitors: ["Jobber"], creatorNiche: "plumbing", leadQuery: "plumber", leadPlace: null, problems: ["scheduling app for plumbers", "plumber invoicing"] }) + "\n```" }, usage: { promptTokens: 900, completionTokens: 150, totalTokens: 1050 }, costUsd: 0.01 };
+      if (prompt.startsWith("WRITE A THREAD REPLY")) return { model: body.model, message: { role: "assistant", content: "Start with what you already track, then pick the tool that fits. I work on Acme, which does this." }, usage: { promptTokens: 600, completionTokens: 80, totalTokens: 680 }, costUsd: 0.01 };
       if (/public reply to one Google review/.test(String(body.messages?.[0]?.content))) return { model: body.model, message: { role: "assistant", content: "Thank you for telling us. Please call the office so we can put this right." }, usage: { promptTokens: 300, completionTokens: 60, totalTokens: 360 }, costUsd: 0.01 };
       // Scoring requests: every item relevant except ones whose title says "unrelated".
       const list = prompt.slice(prompt.lastIndexOf("\n\n") + 2);

@@ -51,6 +51,7 @@ export const pricing: Readonly<Record<YepEndpoint, PriceRule>> = {
   '/v1/serp/google': googlePages,
   '/v1/serp/google-autocomplete': flat(0.01),
   '/v1/serp/google-ai-mode': flat(0.01),
+  '/v1/serp/google-news': serpPages,
   '/v1/serp/bing': serpPages,
   '/v1/serp/google-ads': { ...serpPages, pageSize: 40 },
 
@@ -119,6 +120,20 @@ export const pricing: Readonly<Record<YepEndpoint, PriceRule>> = {
   '/v1/instagram/user-posts': flat(0.01),
   '/v1/instagram/user-similar': flat(0.01),
   '/v1/instagram/hashtag': flat(0.01),
+
+  '/v1/reddit/search': flat(0.01),
+  '/v1/reddit/search-subreddits': flat(0.01),
+  '/v1/reddit/subreddit': flat(0.01),
+  '/v1/reddit/subreddit-posts': flat(0.01),
+  '/v1/reddit/subreddit-rules': flat(0.01),
+  '/v1/reddit/post': flat(0.01),
+  '/v1/reddit/post-comments': flat(0.01),
+
+  '/v1/twitter/search': flat(0.01),
+  '/v1/twitter/user': flat(0.01),
+  '/v1/twitter/user-tweets': flat(0.01),
+  '/v1/twitter/tweet': flat(0.01),
+  '/v1/twitter/tweet-replies': flat(0.01),
 };
 
 export interface CostEstimate {

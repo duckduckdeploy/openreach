@@ -8,7 +8,7 @@ description: Find where a product is being talked about across Reddit, Hacker Ne
 ## Money rules (every OpenReach skill)
 
 - Rough costs:
-  - `brand_mentions` from $0.03 per Google-searched source per brand term; Hacker News, GitHub and Stack Overflow are free
+  - `brand_mentions` $0.01 per brand term each for Reddit, X, YouTube, TikTok and news, from $0.03 for a source searched through Google; Hacker News, GitHub and Stack Overflow are free
   - a monitor costs the same per run; `list_monitors` shows the price per run and per month
   - AI scoring adds about $0.01 per 25 results
 - Before each paid call, run it with `dry_run: true` and say the price. Agree a limit and pass it as `max_cost_usd`.
@@ -24,7 +24,7 @@ description: Find where a product is being talked about across Reddit, Hacker Ne
    - complaints to fix or reply to
    - praise worth sharing or turning into a testimonial
    - where they come from (`communities` in the result)
-4. **Reply drafts.** For the three to five mentions most worth it, draft a helpful, honest reply that discloses the user's role. No marketing voice; answer the question.
+4. **Reply drafts.** For the three to five mentions most worth it, read Reddit and X threads in full with `read_thread` ($0.02) and draft a helpful, honest reply that discloses the user's role. No marketing voice; answer the question.
 5. **Monitor.** Offer a brand monitor with `create_monitor` (`kind: "brand"`, the same terms and exclusions, `schedule: "weekly"`, or `"daily"` for about seven times the monthly price). Quote the price per month from the dry run first. Later, `list_mentions` with `status: "new"` shows what came in.
 6. **Google reviews.** If the product is a business on Google Maps, offer to watch its reviews, and a competitor's: `watch_reviews` with the place ID from `find_leads`, $0.01 a check. `list_reviews` with `status: "unanswered"` shows the ones that still need a reply; `draft_review_reply` drafts one. The user posts it on Google.
 7. **Report.** For a client, `create_report` counts a period from what the project already has, for free. It stays private; the user turns on its link in the dashboard.

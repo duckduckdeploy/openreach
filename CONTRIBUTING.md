@@ -49,7 +49,8 @@ GitHub runs the same checks, builds the apps and starts the Docker setup.
 ## What fits OpenReach
 
 - It finds and organises. It never posts, comments or sends messages for anyone.
-- It uses official APIs and search results, and does not get around a site's blocks.
+- It reads communities through free official APIs where they exist and through HybridAPI otherwise. It has no scraper of its own, and
+  the docs say plainly which data comes from where.
 - Anything that costs money shows its price first and respects the user's monthly limit.
 
 ## Licence

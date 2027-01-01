@@ -73,7 +73,7 @@ describe("monitors", () => {
   });
 
   it("keeps the mentions already paid for when credits run out", async () => {
-    const { monitor, run } = await monitorWith({ sources: ["quora", "reddit", "x", "linkedin", "producthunt", "g2"].filter((s) => s !== "g2") });
+    const { monitor, run } = await monitorWith({ sources: ["quora", "indiehackers", "devto", "linkedin", "producthunt"] });
     failAfter(SERP, 1, NO_CREDITS);
     const done = await run();
     expect(done).toMatchObject({ status: "failed", costUsd: 0.03 });
@@ -99,7 +99,7 @@ describe("monitors", () => {
   });
 
   it("stays under the ceiling with AI scoring on, retries included", async () => {
-    const { api, project, monitor } = await monitorWith({ terms: ["sitedrop plainmiss"], sources: ["quora", "reddit"], aiScoring: true });
+    const { api, project, monitor } = await monitorWith({ terms: ["sitedrop plainmiss"], sources: ["quora", "devto"], aiScoring: true });
     const { id } = await api.ok("POST", `/monitors/${monitor.id}/runs?maxCostUsd=0.1`);
     const before = mark();
     await processMonitorRun(id);
@@ -107,7 +107,7 @@ describe("monitors", () => {
     expect(callsTo(SERP, before)).toHaveLength(3);
     expect((await runRow(id)).costUsd).toBeLessThanOrEqual(0.1);
     const from = mark();
-    await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions?maxCostUsd=0.07`, { terms: ["sitedrop plainmiss"], sources: ["quora", "reddit"], aiScoring: true });
+    await api.ok("POST", `/projects/${project.id}/lookups/brand_mentions?maxCostUsd=0.07`, { terms: ["sitedrop plainmiss"], sources: ["quora", "devto"], aiScoring: true });
     expect(callsTo(SERP, from)).toHaveLength(2);
   });
 
@@ -123,13 +123,13 @@ describe("monitors", () => {
 describe("lookups", () => {
   it("answers with the credits error, not an empty list, when nothing could be searched", async () => {
     const { api, project } = await readyUser();
-    failAfter(SERP, 0, NO_CREDITS);
+    failAfter("/v1/reddit/search", 0, NO_CREDITS);
     expect((await api.post(`/projects/${project.id}/lookups/find_subreddits`, { topics: ["espresso"] })).body.error?.code).toBe("yepapi_no_credits");
   });
 
   it("does not cache a subreddit search that failed", async () => {
     const { api, project } = await readyUser();
-    failAfter(SERP, 0, DOWN);
+    failAfter("/v1/reddit/search", 0, DOWN);
     expect((await api.ok("POST", `/projects/${project.id}/lookups/find_subreddits`, { topics: ["espresso"] })).data.warnings).not.toEqual([]);
     harness.fake.failures.clear();
     const second = await api.ok("POST", `/projects/${project.id}/lookups/find_subreddits`, { topics: ["espresso"] });
