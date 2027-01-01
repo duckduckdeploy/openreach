@@ -15,7 +15,7 @@ export default function McpToolsPage() {
   return (
     <DocArticle slug={slug}>
       <p>
-        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 56 tools. Each one calls the same REST route the dashboard uses, with the caller’s
+        The MCP server at <code>{'{API_URL}'}/mcp</code> offers 57 tools. Each one calls the same REST route the dashboard uses, with the caller’s
         API key, so validation, prices, caching and limits are identical. Most tools take an optional <code>project_id</code>; leave it out when you
         have one project of your own, and pass it for one shared with you. With no project of your own, paid lookups run on their own in the United States market unless the input names a country.
       </p>
@@ -70,6 +70,7 @@ export default function McpToolsPage() {
           ['find_subreddits', 'Subreddits ranked by matching threads, replies and recency, with members, plus those named for the topic.', '$0.04 – $0.15 per topic'],
           ['check_subreddit', 'A subreddit’s members, activity and rules, with the rules about promotion marked.', '$0.03'],
           ['read_thread', 'One Reddit or X post with up to 100 replies.', '$0.02'],
+          ['ai_answers', 'Whether ChatGPT, Gemini and Google AI Mode name your brand or a competitor when asked what a buyer would ask, and the pages they cite.', '$0.01 – $0.11 per question'],
           ['draft_reply', 'A reply to a thread for you to edit and post yourself. It discloses who you are and respects the subreddit’s rules.', 'from $0.01'],
         ]}
       />

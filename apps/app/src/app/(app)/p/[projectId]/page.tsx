@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, AtSign, CalendarClock, FileText, Hash, MapPin, MessageCircleQuestion, Star, Users } from "lucide-react";
+import { ArrowRight, AtSign, CalendarClock, FileText, Hash, MapPin, MessageCircleQuestion, Sparkles, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { FirstSearches } from "@/components/reach/first-searches";
@@ -159,6 +159,7 @@ function Overview({ project }: { project: Project }) {
     { href: `${p}/leads`, icon: MapPin, title: "Build a lead list", text: "Businesses on Google Maps that fit your pitch, across whole cities." },
     { href: `${p}/follow-ups`, icon: CalendarClock, title: "Follow up", text: "Everyone you planned to contact today, with what was said before." },
     { href: `${p}/reviews`, icon: Star, title: "Watch your reviews", text: "New Google reviews of your business and your competitors, with replies drafted for you." },
+    { href: `${p}/ai-answers`, icon: Sparkles, title: "Ask the AI assistants", text: "Whether ChatGPT, Gemini and Google's AI Mode name you, and which pages they cite." },
     { href: `${p}/reports`, icon: FileText, title: "Report to a client", text: "A month's results as a private link or a PDF, with your logo on it." },
     { href: `${p}/mentions`, icon: AtSign, title: "Monitor your brand", text: "Every new mention across Reddit, Hacker News, GitHub, review sites and more." },
     { href: `${p}/conversations`, icon: MessageCircleQuestion, title: "Find customers", text: "People asking for what you sell, ranked by how ready they are to buy." },

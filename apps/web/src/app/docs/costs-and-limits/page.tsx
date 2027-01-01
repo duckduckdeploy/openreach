@@ -27,6 +27,8 @@ export default function CostsPage() {
           ['Reddit, X, YouTube, TikTok or news search', '$0.01 per page', 'Mentions, conversations, subreddit finder'],
           ['Reddit or X thread', '$0.02', 'The post and its replies'],
           ['Subreddit check', '$0.03', 'Members, activity and rules'],
+          ['ChatGPT or Gemini answer', '$0.05', 'AI answers'],
+          ['Google AI Mode answer', '$0.01', 'AI answers'],
           ['Google Maps search', '$0.07 per page of 20', 'Lead finder, lead searches'],
           ['Google search in one community', '$0.03 per 10 results', 'Communities searched through Google (HybridAPI charges more for searches limited to one site)'],
           ['Other Google search', '$0.01 per 10 results', 'Instagram profiles'],
@@ -57,6 +59,7 @@ export default function CostsPage() {
           ['Watch the reviews of your business and 3 competitors, weekly', 'about $0.17 a month'],
           ['A brand check over 15 communities, 9 of them through Google', '$0.27 – $0.63'],
           ['Subreddit finder, one topic', '$0.04 – $0.15'],
+          ['One question to ChatGPT, Gemini and Google AI Mode', '$0.11'],
         ]}
       />
       <p>
