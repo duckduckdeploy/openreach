@@ -175,6 +175,8 @@ export type SearchOutcome = {
   failed: number;
   /** Sources whose every search was answered. */
   completeSources: string[];
+  /** Sources that had more new posts than the pages read. */
+  more: string[];
   /** What stopped the run early; `mentions` still holds everything paid for before it. */
   fatal: unknown;
 };
@@ -204,6 +206,7 @@ export async function runSearches(
   for (const { source } of plan.searches) pending.set(source.id, (pending.get(source.id) ?? 0) + 1);
   // Every first try is counted from the start, so a retry never takes the money of a search still to come.
   let committed = plan.usd;
+  const more = new Set<string>();
   const answeredSearch = (id: string) => {
     const left = (pending.get(id) ?? 1) - 1;
     pending.set(id, left);
@@ -218,11 +221,13 @@ export async function runSearches(
         raw.push(...hits.map((hit) => fromApi(search, hit)));
       } else if (search.via === "direct" && search.source.direct) {
         let cursor: string | undefined;
+        let lastPage = 0;
         for (let page = 0; page < pagesFor(depth); page++) {
           if (page > 0) {
             if (hooks.maxCostUsd != null && committed + DIRECT_PAGE_USD > hooks.maxCostUsd + 1e-9) {
               warnings.add("Some searches stopped after one page, to stay under the spending limit.");
-              break;
+              // Not marked as answered: a monitor looks at this period again.
+              return;
             }
             committed += DIRECT_PAGE_USD;
           }
@@ -230,8 +235,11 @@ export async function runSearches(
           costUsd += res.costUsd;
           raw.push(...res.hits.map((hit) => fromApi(search, hit)));
           cursor = res.next;
+          lastPage = res.hits.length;
           if (!cursor) break;
         }
+        // Newest first with a full last page: older posts of the period were left unread.
+        if (cursor && lastPage >= 15 && request.mode === "brand" && sinceOf(request, search.source.id) && ["reddit", "x"].includes(search.source.direct)) more.add(search.source.name);
       } else {
         // Results on the source are kept from every try; the next form runs after a dropped operator
         // or an upstream failure. The search fails only when every form failed.
@@ -275,7 +283,7 @@ export async function runSearches(
   });
 
   const completeSources = [...pending.keys()].filter((id) => !incomplete.has(id));
-  return { mentions: scoreMentions(raw, request), costUsd: Math.round(costUsd * 100) / 100, warnings: [...warnings], searchesDone: done, failed, completeSources, fatal };
+  return { mentions: scoreMentions(raw, request), costUsd: Math.round(costUsd * 100) / 100, warnings: [...warnings], searchesDone: done, failed, completeSources, more: [...more], fatal };
 }
 
 /** Accounts that post automatically: dependency bots on GitHub, moderators' bots on Reddit. */
@@ -408,3 +416,5 @@ export function rankCommunities(mentions: Mention[]) {
     .map((g) => ({ ...g, avgIntent: Math.round(g.avgIntent) }))
     .sort((a, b) => b.threads - a.threads || b.comments - a.comments);
 }
+
+export const moreToRead = (sources: string[]) => `${sources.join(" and ")} had more new posts than were read. The newest are here; search more often, or deeper, to get the rest.`;

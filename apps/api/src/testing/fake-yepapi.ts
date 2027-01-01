@@ -191,6 +191,8 @@ export function handle(path: string, body: any): unknown {
       const reviews = Array.from({ length: 20 }, (_, i) => ({ reviewId: `rev${i}`, timestamp: new Date((now() - i * 3 * DAY) * 1000).toISOString().replace("T", " ").replace(/\.\d+Z/, " +00:00"), reviewUrl: `https://www.google.com/maps/reviews/rev${i}`, rating: i % 5 === 2 ? 5 : 2, text: said[i % 5], author: `Customer ${i}`, localGuide: false, ownerAnswer: i === 0 ? "Sorry to hear that" : undefined }));
       return { placeId: body.place_id, sortBy: body.sort_by, depth: body.depth, reviewCount: reviews.length, totalReviews: 20, rating: 3.4, reviews };
     }
+    case "/v1/seo/domain/metrics":
+      return { target: body.domain, page: {}, domainMetrics: { domainRating: 3, backlinks: 40, refDomains: 9, traffic: 21.6, trafficValue: 12, organicKeywords: 14 } };
     case "/v1/seo/onpage/lighthouse":
       return { url: body.url, device: body.device, performanceScore: 0.31, accessibilityScore: 0.8, bestPracticesScore: 0.9, seoScore: 0.64, firstContentfulPaint: 4100, largestContentfulPaint: 8120, cumulativeLayoutShift: 0.1, speedIndex: 7000, totalBlockingTime: 900 };
     case "/v1/scrape/screenshot":

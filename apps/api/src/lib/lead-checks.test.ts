@@ -56,6 +56,15 @@ describe("pendingSteps", () => {
   });
 
   it("buys nothing that a business does not have", () => {
-    expect(pendingSteps({ domain: "facebook.com", reviews: 0 }, {}, ["website", "screenshot", "reviews", "ads"], false)).toEqual([]);
+    expect(pendingSteps({ domain: "facebook.com", reviews: 0 }, {}, ["website", "screenshot", "reviews", "ads", "traffic"], false)).toEqual([]);
+    // Figures for a shared address are the platform's own.
+    expect(pendingSteps({ domain: "ace.wixsite.com", reviews: 0 }, {}, ["traffic"], false)).toEqual([]);
+  });
+
+  it("names what a site is built with, from its code alone", () => {
+    const platform = (html: string) => readHomepage(html, "https://a.com", { phone: null }).page.platform;
+    expect(platform('<link href="https://a.com/wp-content/themes/x.css">')).toBe("WordPress");
+    expect(platform('<img src="https://static.wixstatic.com/media/x.png">')).toBe("Wix");
+    expect(platform("<p>We build Shopify and WordPress sites</p>")).toBeNull();
   });
 });

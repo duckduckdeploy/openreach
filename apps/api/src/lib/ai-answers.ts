@@ -1,6 +1,5 @@
 import { websiteDomain } from "@openreach/shared";
 import type { YepApi } from "@openreach/yepapi";
-import { contains } from "./mention-search";
 import { storable } from "./text";
 import { errorMessage, isFatalForRun } from "./yep";
 
@@ -17,13 +16,20 @@ export type Brand = { names: string[]; domain: string | null };
 // A web request ends after about 100 seconds, so every question is asked at once and a slow one is given up on.
 const CALL = { timeoutMs: 75_000, maxRetries: 1 };
 
-/** Markdown links and pictures as their words: an address in a link is a source, not a mention. */
-const words = (markdown: string) => markdown.replace(/!?\[([^\]\n]{0,300})\]\([^)\s]{0,2000}\)/g, "$1").replace(/https?:\/\/[^\s<>()"]{1,2000}/g, "");
+/** Markdown as its words: an address in a link is a source, not a mention. */
+const words = (markdown: string) => markdown.replaceAll("**", "").replace(/^#{1,6} /gm, "").replace(/!?\[([^\]\n]{0,300})\]\([^)\s]{0,2000}\)/g, "$1").replace(/https?:\/\/[^\s<>()"]{1,2000}/g, "");
 
-const firstAt = (text: string, name: string) => text.toLowerCase().indexOf(name.toLowerCase());
+/** Where a name first stands on its own, or -1: "Ramp" is not in "trampoline". Scripts written without spaces have no such edges. */
+function firstAt(text: string, name: string): number {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.search(new RegExp(`(?<![\\p{Script=Latin}\\p{N}])${escaped}(?![\\p{Script=Latin}\\p{N}])`, "iu"));
+}
+const names = (text: string, name: string) => firstAt(text, name) >= 0;
+const textOf = (value: unknown) => (typeof value === "string" ? value : "");
+const sourcesIn = (value: unknown): Source[] => (Array.isArray(value) ? value.filter((item) => item && typeof item === "object") : []).map((item: Source) => ({ title: textOf(item.title), url: textOf(item.url) }));
 const within = (domain: string, own: string) => domain === own || domain.endsWith(`.${own}`);
 
-type Source = { title?: string | null; url?: string | null; domain?: string | null };
+type Source = { title?: string | null; url?: string | null };
 
 export function readAnswer(question: string, engine: Engine, raw: string, sources: Source[], brand: Brand, competitors: string[]): AiAnswer {
   const text = storable(words(raw).trim().slice(0, 12_000));
@@ -33,20 +39,20 @@ export function readAnswer(question: string, engine: Engine, raw: string, source
     if (!domain || !/^https?:\/\//i.test(source.url ?? "") || cited.size >= 30) continue;
     cited.set(source.url as string, { title: storable((source.title || domain).slice(0, 200)), url: (source.url as string).slice(0, 1000), domain });
   }
-  const own = brand.names.filter((name) => contains(text, name));
-  const names = [...(own.length ? [{ name: brand.names[0] as string, at: Math.min(...own.map((name) => firstAt(text, name))) }] : []), ...competitors.filter((name) => contains(text, name)).map((name) => ({ name, at: firstAt(text, name) }))];
+  const own = brand.names.filter((name) => names(text, name));
+  const named = [...(own.length ? [{ name: brand.names[0] as string, at: Math.min(...own.map((name) => firstAt(text, name))) }] : []), ...competitors.filter((name) => names(text, name)).map((name) => ({ name, at: firstAt(text, name) }))];
   const list = [...cited.values()];
-  return { question, engine, text, names: names.sort((a, b) => a.at - b.at).map(({ name }) => name), namesYou: own.length > 0, citesYou: Boolean(brand.domain && list.some((source) => within(source.domain, brand.domain as string))), cited: list };
+  return { question, engine, text, names: named.sort((a, b) => a.at - b.at).map(({ name }) => name), namesYou: own.length > 0, citesYou: Boolean(brand.domain && list.some((source) => within(source.domain, brand.domain as string))), cited: list };
 }
 
 async function ask(yep: YepApi, engine: Engine, question: string, market: { country: string; language: string; locationCode: number }) {
   if (engine === "google") {
     const { data, costUsd } = await yep.serp.googleAiMode({ query: question, location_code: market.locationCode, language: market.language }, CALL);
     const answer = ((data.results ?? []) as { data?: { markdown?: string; references?: Source[] } | null }[]).find((result) => result.data?.markdown)?.data;
-    return { text: answer?.markdown ?? "", sources: answer?.references ?? [], costUsd };
+    return { text: textOf(answer?.markdown), sources: sourcesIn(answer?.references), costUsd };
   }
   const { data, costUsd } = await yep.ai[engine]({ keyword: question, location: market.country.toLowerCase(), language: market.language }, CALL);
-  return { text: data.response ?? "", sources: data.references ?? [], costUsd };
+  return { text: textOf(data.response), sources: sourcesIn(data.references), costUsd };
 }
 
 export async function askEngines(yep: YepApi, questions: string[], engines: Engine[], brand: Brand, competitors: string[], market: { country: string; language: string; locationCode: number }) {
@@ -80,6 +86,8 @@ export async function askEngines(yep: YepApi, questions: string[], engines: Engi
     }
   return {
     costUsd,
+    /** An assistant that failed may answer next time; one with nothing to say has answered. */
+    incomplete: failure !== null,
     warnings,
     answers,
     /** In how many of the answers each name comes up, and how often it comes first. */

@@ -3,13 +3,13 @@ import type { YepApi } from "@openreach/yepapi";
 import { z } from "zod";
 import { analyseCreator, ANALYSE_USD, discoverCreators, discoveryCalls, similarInstagram } from "../lib/creators";
 import { EMAIL_USD, emailMethod, findLeadEmails, MAPS_PAGE_USD, searchPlaces } from "../lib/leads";
-import { affordableForAi, AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, type SearchRequest } from "../lib/mention-search";
+import { affordableForAi, AI_MIN_USD, aiScore, applyVerdicts, planSearches, rankCommunities, runSearches, type SearchRequest, moreToRead } from "../lib/mention-search";
 import { mapLimit } from "../lib/pool";
 import { checkSubreddit, draftThreadReply, readRules, readThread, type ReplyFor, RULES_USD, SUBREDDIT_USD, THREAD_USD, threadOf, requireThread } from "../lib/threads";
 import { askEngines, ENGINE_IDS, ENGINES } from "../lib/ai-answers";
 import { plain } from "../lib/community";
 import { AppError } from "../lib/errors";
-import { errorMessage, isFatalForRun } from "../lib/yep";
+import { cached, errorMessage, isFatalForRun } from "../lib/yep";
 
 /**
  * The market a lookup runs in: a project's, or one chosen for a standalone tool (id null).
@@ -28,6 +28,8 @@ export type Lookup<S extends z.ZodObject = z.ZodObject> = {
   feature: string;
   /** Seconds a result is reused for the same user and input. 0 = never cached. */
   ttl: number;
+  /** The result depends on the project's name and website, so another project gets its own. */
+  aboutProject?: boolean;
   input: S;
   estimate: (input: z.infer<S>, project: Project) => Estimate;
   /** `maxCostUsd` is passed only to lookups without an upper price (estimate.max null), which must stay under it while running. */
@@ -102,7 +104,9 @@ async function communitySearch(yep: YepApi, request: SearchRequest, ai: boolean,
     mentions = [...applyVerdicts(scored, scoring.verdicts), ...mentions.slice(scored.length)];
     if (request.mode === "topic") mentions.sort((a, b) => b.intent - a.intent);
   }
-  return { mentions, costUsd: round(costUsd), warnings, searches: outcome.searchesDone, partial: warnings.length > 0 };
+  const partial = warnings.length > 0;
+  if (outcome.more.length) warnings.push(moreToRead(outcome.more));
+  return { mentions, costUsd: round(costUsd), warnings, searches: outcome.searchesDone, partial };
 }
 
 /** Top subreddits whose size is looked up. */
@@ -116,7 +120,7 @@ const subreddit = z
   .pipe(z.string().regex(/^\w{2,21}$/, "That is not a subreddit name"))
   .describe("Subreddit name, e.g. smallbusiness or r/smallbusiness");
 const reply = z.object({ author: z.string().max(100).nullable().default(null), text: z.string().max(2000), score: z.number().nullable().default(null), publishedAt: z.string().max(40).nullable().default(null), depth: z.number().int().min(0).default(0), url: z.string().max(500).nullable().default(null) });
-const threadText = z.object({ title: z.string().max(600).nullable().default(null), text: z.string().max(9000).default(""), replies: z.array(reply).max(100).default([]) });
+const threadText = z.object({ locked: z.boolean().default(false),  title: z.string().max(600).nullable().default(null), text: z.string().max(9000).default(""), replies: z.array(reply).max(100).default([]) });
 
 export const lookups: Lookup[] = [
   // ── Influencers ───────────────────────────────────────────────────────────
@@ -409,20 +413,23 @@ export const lookups: Lookup[] = [
       const reading = (i.thread ? 0 : THREAD_USD) + (requireThread(i.url).platform === "reddit" ? RULES_USD : 0);
       return { min: round(reading + AI_MIN_USD), max: null, formula: `${i.thread ? "" : "Reading the thread $0.02 + "}${threadOf(i.url)?.platform === "reddit" ? "subreddit rules $0.01 + " : ""}AI from $0.01` };
     },
-    run: async (yep, i, p) => {
+    run: async (yep, i, p, { userId }) => {
       const ref = requireThread(i.url);
-      const warnings: string[] = [];
       let costUsd = 0;
-      const given = i.thread && { platform: ref.platform, url: i.url, community: ref.platform === "reddit" ? `r/${ref.subreddit}` : null, author: null, publishedAt: null, score: null, comments: null, locked: false, ...i.thread };
-      const read = given ? null : await readThread(yep, ref);
-      costUsd += read?.costUsd ?? 0;
+      // Kept for half an hour, so trying again after the AI failed does not pay for the same reading twice.
+      const reading = async <T>(what: string, run: () => Promise<{ data: T; costUsd: number; partial?: boolean }>) => {
+        const res = userId ? await cached(userId, `draft_reply:${what}`, { url: i.url, project: p.id }, HOUR / 2, false, run) : { ...(await run()), cached: false };
+        if (!res.cached) costUsd += res.costUsd;
+        return res.data;
+      };
+      const given = i.thread && { platform: ref.platform, url: i.url, community: ref.platform === "reddit" ? `r/${ref.subreddit}` : null, author: null, publishedAt: null, score: null, comments: null, ...i.thread };
+      const read = given ? null : await reading("thread", async () => { const { costUsd: paid, ...data } = await readThread(yep, ref); return { data, costUsd: paid, partial: data.warnings.length > 0 }; });
+      const warnings = [...(read?.warnings ?? [])];
       const thread = given ?? read!.thread;
       let rules: Awaited<ReturnType<typeof readRules>>["rules"] = [];
       if (ref.platform === "reddit") {
         try {
-          const res = await readRules(yep, ref.subreddit);
-          costUsd += res.costUsd;
-          rules = res.rules;
+          rules = await reading("rules", async () => { const res = await readRules(yep, ref.subreddit); return { data: res.rules, costUsd: res.costUsd }; });
         } catch (error) {
           if (isFatalForRun(error)) throw error;
           warnings.push("The subreddit's rules could not be read. Check them before you post.");
@@ -438,6 +445,7 @@ export const lookups: Lookup[] = [
     description:
       "Asks ChatGPT, Gemini and Google's AI Mode what a buyer would ask, and reports whether each answer names the user's brand or its competitors, in which order, and which pages it cites. Ask without naming the brand (\"best invoicing app for plumbers\"), or every answer will name it. Answers vary from one time to the next, so read the result as a sample. The cited pages are where being listed or mentioned would help.",
     feature: "ai-answers",
+    aboutProject: true,
     ttl: DAY,
     input: z.object({
       questions: z.array(z.string().trim().min(3).max(300)).min(1).max(3).describe("What a buyer would ask, without the brand's name"),
@@ -453,8 +461,8 @@ export const lookups: Lookup[] = [
       const names = i.brand.length ? i.brand : p.name ? [p.name] : [];
       if (!names.length) throw new AppError(400, "bad_request", "Say what your brand is called, in brand.");
       const own = new Set(names.map((name) => name.toLowerCase()));
-      const { costUsd, ...data } = await askEngines(yep, [...new Set(i.questions)], i.engines, { names, domain: p.domain ? p.domain.replace(/^www\./, "").toLowerCase() : null }, [...new Set(i.competitors)].filter((name) => !own.has(name.toLowerCase())), p);
-      return { data, costUsd: round(costUsd), partial: data.warnings.length > 0 };
+      const { costUsd, incomplete, ...data } = await askEngines(yep, [...new Set(i.questions)], i.engines, { names, domain: p.domain ? p.domain.replace(/^www\./, "").toLowerCase() : null }, [...new Set(i.competitors)].filter((name) => !own.has(name.toLowerCase())), p);
+      return { data, costUsd: round(costUsd), partial: incomplete };
     },
   }),
 ];

@@ -33,7 +33,7 @@ export async function runLookup(userId: string, project: Market, name: string, r
   // The project's market is part of the cache key because it fills in omitted location fields.
   // Results are kept per account, so someone the project is shared with gets their own for this project: the account's
   // others would show them what its owner looked up elsewhere.
-  const cacheParams = { input, market: [project.locationCode, project.country, project.language], ...(options.byMember ? { project: project.id } : {}) };
+  const cacheParams = { input, market: [project.locationCode, project.country, project.language], ...(options.byMember ? { project: project.id } : {}), ...(lookup.aboutProject ? { about: [project.name, project.domain] } : {}) };
   // Free lookups have nothing to ask about, so they run either way.
   if (options.cachedOnly && estimate.max !== 0) {
     const free = await freeResult(userId, name, cacheParams);

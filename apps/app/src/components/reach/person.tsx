@@ -20,7 +20,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { Facts, SectionTitle, Segmented, SidePanel } from "@/components/kit";
 import { Badge, Button, cx, ErrorNote, Field, Input, Select, Textarea, useCanEdit } from "@/components/ui";
-import { api, dateOnly } from "@/lib/api";
+import { api, dateOnly, num } from "@/lib/api";
 import { localDay, showDay } from "@/lib/dates";
 import type { Project } from "@/lib/hooks";
 import { type PriceRange, priceRange, useDryRun } from "@/lib/price";
@@ -261,11 +261,13 @@ const percent = (value: number) => `${value} / 100`;
 
 /** Why to contact a lead, and what the checks saw. */
 function Why({ project, row }: { project: Project; row: LeadRow }) {
-  const { speed, page, reviews, ads, screenshot } = row.checks;
+  const { speed, page, reviews, ads, traffic, screenshot } = row.checks;
   const [noPicture, setNoPicture] = useState(false);
   const facts: [string, ReactNode][] = [];
   if (speed) facts.push(["Speed on a phone", percent(speed.performance)], ["Search engine setup", percent(speed.seo)], ["Ease of use for everyone", percent(speed.accessibility)]);
   if (page) facts.push(["On the homepage", page.readable ? [page.hasPhone && "phone", page.hasEmail && "email", page.hasForm && "form"].filter(Boolean).join(", ") || "no contact details" : "could not be read"], ["Social profiles", page.socials.join(", ") || "none linked"]);
+  if (page?.platform) facts.push(["Website built with", page.platform]);
+  if (traffic) facts.push(["Visits from Google a month", `about ${num(traffic.visits)}`], ["Searches it shows up for", num(traffic.keywords)], ["Sites linking to it", num(traffic.linkingSites)]);
   if (reviews) facts.push(["Reviews read", `${reviews.read}, ${reviews.answered} answered`]);
   if (ads) facts.push(["Google ads", ads.found ? `${ads.found} found` : "none running"]);
   const examples = reviews?.themes.flatMap((theme) => theme.examples.slice(0, 1)) ?? [];

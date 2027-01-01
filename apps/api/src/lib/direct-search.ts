@@ -87,7 +87,10 @@ async function searchReddit(yep: YepApi, query: string, options: DirectOptions):
 async function searchX(yep: YepApi, query: string, options: DirectOptions): Promise<Page> {
   const excludes = (options.excludes ?? []).map((word) => word.trim()).filter((word) => word && !/\s/.test(word));
   const since = options.since ? `since:${options.since.toISOString().slice(0, 10)}` : "";
-  const res = await yep.x.search({ query: [phrase(query, options.mode), ...excludes.map((word) => `-${word}`), since].filter(Boolean).join(" "), type: wantsNewest(options) ? "latest" : "top", count: 20, cursor: options.cursor });
+  // X takes 512 characters. Words that do not fit are dropped from the results afterwards, like all of them.
+  let q = [phrase(query, options.mode), since].filter(Boolean).join(" ");
+  for (const word of excludes) if (q.length + word.length + 2 <= 500) q += ` -${word}`;
+  const res = await yep.x.search({ query: q, type: wantsNewest(options) ? "latest" : "top", count: 20, cursor: options.cursor });
   const tweets = res.data.tweets ?? [];
   return { hits: kept(tweets.map(tweetHit), options.since), costUsd: res.costUsd, next: tweets.length ? (res.data.cursor ?? undefined) : undefined };
 }

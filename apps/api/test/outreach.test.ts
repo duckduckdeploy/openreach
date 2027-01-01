@@ -32,6 +32,23 @@ describe("lead checks", () => {
     expect(second).toMatchObject({ name: "Site Co", score: 0, reasons: [] });
   });
 
+  it("looks up search traffic, and does not take missing figures for no visitors", async () => {
+    const user = await withLeads();
+    const ids = user.saved.map((lead) => lead.id);
+    const body = { ids, parts: ["traffic"] };
+    // Only the lead with a website.
+    expect(await user.api.ok("POST", `${user.base}/lead-checks?dryRun=1`, body)).toMatchObject({ estimate: { min: 0.02, max: 0.02 } });
+    harness.fake.answers.set("/v1/seo/domain/metrics", [{ target: "x" }]);
+    const empty = await user.api.ok("POST", `${user.base}/lead-checks`, body);
+    await runCheck(empty.id);
+    expect(await user.api.ok("GET", `/lead-checks/${empty.id}`)).toMatchObject({ costUsd: 0.02, warnings: [expect.stringContaining("no search traffic figures")] });
+    const again = await user.api.ok("POST", `${user.base}/lead-checks`, body);
+    await runCheck(again.id);
+    const site = (await list(user)).find((lead) => lead.name === "Site Co");
+    expect(site.checks.traffic).toMatchObject({ visits: 22, keywords: 14, linkingSites: 9 });
+    expect(site.reasons).toEqual([expect.objectContaining({ id: "no-traffic", text: "Only about 22 visits a month from Google search, by estimate" })]);
+  });
+
   it("prices, runs, stores and then does not charge again", async () => {
     const user = await withLeads();
     const ids = user.saved.map((lead) => lead.id);

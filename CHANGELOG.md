@@ -13,6 +13,7 @@ Notable changes to OpenReach. The format follows [Keep a Changelog](https://keep
 - X as a fourth influencer platform: find accounts for a niche, and see their followers, average views, engagement and contacts.
 - AI answers: ask ChatGPT, Gemini and Google's AI Mode what a buyer would ask, and see whether they name you or a competitor and which
   pages they cite. $0.11 a question. Also the MCP tool `ai_answers`.
+- Lead checks can look up a website's estimated visits from Google search ($0.02 a lead), and say what the site is built with.
 - "Can I post here?": a subreddit's members, activity and rules, with the ones about promotion marked.
 - The subreddit finder shows members and a description, and finds subreddits named for your topic.
 - Three MCP tools: `read_thread`, `check_subreddit` and `draft_reply`.

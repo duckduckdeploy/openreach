@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, PenLine, ShieldQuestion } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Facts, Note, SidePanel } from "@/components/kit";
 import { Button, ErrorNote, Input, Spinner, Textarea } from "@/components/ui";
 import { num, usd } from "@/lib/api";
@@ -57,20 +57,20 @@ function Rules({ rules }: { rules: Rule[] }) {
   );
 }
 
-function Draft({ scopeId, thread }: { scopeId: string; thread: Thread }) {
+type Saved = DraftResult | null;
+/** `saved` lives with the button that opens the panel: closing it must not lose a draft that was paid for and edited. */
+type Keeps = { saved: Saved; onSave: (saved: Saved) => void };
+
+function Draft({ scopeId, thread, saved, onSave }: { scopeId: string; thread: Thread } & Keeps) {
   const draft = useLookup<DraftResult>(scopeId, "draft_reply");
-  const [text, setText] = useState("");
   const [instructions, setInstructions] = useState("");
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (draft.data) setText(draft.data.reply);
-  }, [draft.data]);
   const write = () =>
-    draft.run({
+    void draft.runAsync({
       url: thread.url,
-      thread: { title: thread.title, text: thread.text, replies: thread.replies.slice(0, 30).map(({ text: said }) => ({ text: said })) },
+      thread: { locked: thread.locked, title: thread.title, text: thread.text, replies: thread.replies.slice(0, 30).map(({ text: said }) => ({ text: said })) },
       ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
-    });
+    }).then((result) => onSave(result.data), () => undefined);
   if (thread.locked) return <Note>This thread is locked, so nobody can reply to it any more.</Note>;
   return (
     <section className="space-y-3">
@@ -78,13 +78,13 @@ function Draft({ scopeId, thread }: { scopeId: string; thread: Thread }) {
       <Input value={instructions} onChange={(event) => setInstructions(event.target.value)} maxLength={1000} placeholder="Anything to add? e.g. mention our free plan" aria-label="Instructions for the draft" />
       <div className="flex flex-wrap items-center gap-2">
         <Button edits variant="primary" size="sm" loading={draft.isPending} onClick={write}>
-          <PenLine className="size-3.5" aria-hidden /> {draft.data ? "Write again" : "Draft a reply"} · from {usd(thread.platform === "reddit" ? 0.02 : 0.01)}
+          <PenLine className="size-3.5" aria-hidden /> {saved ? "Write again" : "Draft a reply"} · from {usd(thread.platform === "reddit" ? 0.02 : 0.01)}
         </Button>
-        {text && (
+        {saved?.reply && (
           <Button
             size="sm"
             onClick={() => {
-              void navigator.clipboard.writeText(text).then(() => {
+              void navigator.clipboard.writeText(saved.reply).then(() => {
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
               });
@@ -95,15 +95,15 @@ function Draft({ scopeId, thread }: { scopeId: string; thread: Thread }) {
         )}
       </div>
       <ErrorNote error={draft.error} />
-      {draft.data && (
+      {saved && (
         <>
-          <Textarea value={text} onChange={(event) => setText(event.target.value)} rows={8} aria-label="Reply draft" />
+          <Textarea value={saved.reply} onChange={(event) => onSave({ ...saved, reply: event.target.value })} rows={8} aria-label="Reply draft" />
           <p className="text-[13px] text-muted">Check the facts and make it yours. You post it: OpenReach never does.</p>
-          <Warnings items={draft.data.warnings} />
-          {draft.data.promotionRules.length > 0 && (
+          <Warnings items={saved.warnings} />
+          {saved.promotionRules.length > 0 && (
             <div className="space-y-2">
               <p className="text-[13px] font-medium">{thread.community}'s rules on promotion</p>
-              <Rules rules={draft.data.promotionRules} />
+              <Rules rules={saved.promotionRules} />
             </div>
           )}
         </>
@@ -112,7 +112,7 @@ function Draft({ scopeId, thread }: { scopeId: string; thread: Thread }) {
   );
 }
 
-function ThreadView({ scopeId, url }: { scopeId: string; url: string }) {
+function ThreadView({ scopeId, url, ...keeps }: { scopeId: string; url: string } & Keeps) {
   const read = useOnOpen<Thread>(scopeId, "read_thread", { url });
   if (read.isPending) return <Spinner label="Reading the thread" />;
   if (!read.data) return <ErrorNote error={read.error} />;
@@ -125,7 +125,7 @@ function ThreadView({ scopeId, url }: { scopeId: string; url: string }) {
         {thread.text && <p className="text-[14px] break-words whitespace-pre-line">{thread.text}</p>}
       </article>
       <Warnings items={thread.warnings} />
-      <Draft scopeId={scopeId} thread={thread} />
+      <Draft scopeId={scopeId} thread={thread} {...keeps} />
       <section className="space-y-3">
         <h3 className="font-display text-sm font-semibold">{thread.replies.length ? `${thread.replies.length} ${thread.replies.length === 1 ? "reply" : "replies"} read${thread.comments && thread.comments > thread.replies.length ? ` of ${num(thread.comments)}` : ""}` : "No replies yet"}</h3>
         <ul className="space-y-3">
@@ -144,6 +144,7 @@ function ThreadView({ scopeId, url }: { scopeId: string; url: string }) {
 /** Opens a thread in a panel, to read it and draft a reply. Nothing for pages that are not threads. */
 export function ThreadButton({ scopeId, url, where }: { scopeId: string; url: string; where: string | null }) {
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState<Saved>(null);
   if (!isThread(url)) return null;
   return (
     <>
@@ -151,7 +152,7 @@ export function ThreadButton({ scopeId, url, where }: { scopeId: string; url: st
         <PenLine className="size-3.5" aria-hidden /> Read and reply · $0.02
       </Button>
       <SidePanel open={open} onClose={() => setOpen(false)} title="Thread" subtitle={where}>
-        <ThreadView scopeId={scopeId} url={url} />
+        <ThreadView scopeId={scopeId} url={url} saved={saved} onSave={setSaved} />
       </SidePanel>
     </>
   );

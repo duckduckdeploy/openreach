@@ -50,7 +50,7 @@ export default function HowItWorksPage() {
           ['Stack Overflow', 'The official Stack Exchange API', 'Free'],
           ['Reddit (self-hosted, optional)', 'Reddit’s official API, with the install’s own app credentials', 'Free'],
           ['Lead emails', 'A business’s own homepage, through HybridAPI', 'Paid per lead'],
-          ['Lead checks', 'A speed test and screenshot of the homepage, Google reviews and Google’s ads library, through HybridAPI', 'Paid per lead'],
+          ['Lead checks', 'A speed test and screenshot of the homepage, Google reviews, Google’s ads library and a search traffic estimate, through HybridAPI', 'Paid per lead'],
           ['Google reviews of businesses you watch', 'Google Maps, through HybridAPI', 'Paid per check'],
           ['Answers of ChatGPT, Gemini and Google AI Mode', 'HybridAPI, which asks each assistant your question', 'Paid per answer'],
           ['Message and reply drafts', 'An AI model, through HybridAPI, from the facts the checks found or the review itself', 'Paid per draft'],
