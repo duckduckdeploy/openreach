@@ -112,7 +112,7 @@ export default function McpToolsPage() {
         head={head}
         mono={[0, 2]}
         rows={[
-          ['check_leads', 'Check up to 100 saved leads in the background: website and phone speed, screenshot, reviews, Google ads.', '$0.01 – $0.11 each'],
+          ['check_leads', 'Check up to 100 saved leads in the background: website and phone speed, screenshot, reviews, Google ads, search traffic.', '$0.01 – $0.13 each'],
           ['get_lead_check', 'A check’s status, leads done, spend and warnings.', 'free'],
           ['draft_messages', 'AI drafts of an email, direct message or call script for up to 10 saved leads.', 'from $0.01 each'],
           ['list_follow_ups', 'Leads and creators whose next contact date has come.', 'free'],

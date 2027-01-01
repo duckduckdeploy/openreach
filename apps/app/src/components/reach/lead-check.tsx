@@ -15,6 +15,7 @@ const PARTS: { id: CheckPart; label: string; hint: string }[] = [
   { id: "screenshot", label: "Screenshot", hint: "the homepage as a phone shows it. $0.02 a lead" },
   { id: "reviews", label: "Reviews", hint: "what the latest 100 complain about, and whether they get answers. Up to $0.02 a lead" },
   { id: "ads", label: "Google ads", hint: "whether they already advertise. $0.01 a lead" },
+  { id: "traffic", label: "Search traffic", hint: "about how many visitors Google sends them. $0.02 a lead" },
 ];
 
 const latestKey = (projectId: string) => ["lead-check-latest", projectId];

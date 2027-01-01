@@ -1,10 +1,10 @@
-import { type AdsCheck, type CheckPart, extractEmails, hasOwnWebsite, type Lead, type LeadCheck, type PageCheck, type ReviewsCheck, reviewThemes, type SpeedCheck } from "@openreach/shared";
+import { type AdsCheck, type CheckPart, extractEmails, hasOwnWebsite, type Lead, type LeadCheck, type PageCheck, type ReviewsCheck, reviewThemes, type SpeedCheck, type TrafficCheck } from "@openreach/shared";
 import { estimateCost, type YepApi } from "@openreach/yepapi";
 
 /** One thing to buy. "website" is two of them, so a failed half can be bought again on its own. */
-export type Step = "speed" | "page" | "screenshot" | "reviews" | "ads";
+export type Step = "speed" | "page" | "screenshot" | "reviews" | "ads" | "traffic";
 
-const STEPS: Record<CheckPart, Step[]> = { website: ["speed", "page"], screenshot: ["screenshot"], reviews: ["reviews"], ads: ["ads"] };
+const STEPS: Record<CheckPart, Step[]> = { website: ["speed", "page"], screenshot: ["screenshot"], reviews: ["reviews"], ads: ["ads"], traffic: ["traffic"] };
 export const REVIEWS_READ = 100;
 /** How long a check counts as current; asking again sooner costs nothing unless `again` is set. */
 export const FRESH_DAYS = 30;
@@ -17,6 +17,7 @@ export const STEP_USD: Record<Step, { min: number; max: number }> = {
   screenshot: { min: 0.02, max: 0.02 },
   reviews: { min: reviewsUsd.min, max: reviewsUsd.max ?? reviewsUsd.min },
   ads: { min: 0.01, max: 0.01 },
+  traffic: { min: 0.02, max: 0.02 },
 };
 
 /** Sites many businesses share: ads found for one of these are the platform's own. */
@@ -26,7 +27,7 @@ const SHARED_SITE = /(^|\.)(wixsite|squarespace|square|godaddysites|weebly|wordp
 export function pendingSteps(lead: Pick<Lead, "domain" | "reviews">, checks: LeadCheck, parts: CheckPart[], again: boolean, now = Date.now()): Step[] {
   return [...new Set(parts.flatMap((part) => STEPS[part]))].filter((step) => {
     // A business without a website or reviews has nothing there to read.
-    if (step === "reviews" ? !lead.reviews : !hasOwnWebsite(lead) || (step === "ads" && SHARED_SITE.test(lead.domain ?? ""))) return false;
+    if (step === "reviews" ? !lead.reviews : !hasOwnWebsite(lead) || ((step === "ads" || step === "traffic") && SHARED_SITE.test(lead.domain ?? ""))) return false;
     const at = checks[step]?.at;
     return again || !at || now - Date.parse(at) > FRESH_DAYS * 86_400_000;
   });
@@ -70,6 +71,20 @@ function copyrightYear(text: string): number | null {
   return years.length ? Math.max(...years) : null;
 }
 
+/** Marks each website builder leaves in its pages. Addresses it serves files from, or its own generator line. */
+const PLATFORMS: [name: string, mark: RegExp][] = [
+  ["Wix", /static\.wixstatic\.com|static\.parastorage\.com/i],
+  ["Squarespace", /static1\.squarespace\.com|assets\.squarespace\.com/i],
+  ["Shopify", /cdn\.shopify\.com/i],
+  ["Webflow", /data-wf-(site|page)=/i],
+  ["GoDaddy", /img1\.wsimg\.com/i],
+  ["Weebly", /cdn\d?\.editmysite\.com/i],
+  ["Duda", /\.multiscreensite\.com|irp\.cdn-website\.com/i],
+  ["WordPress", /\/wp-(content|includes)\//i],
+  ["Joomla", /content=["']joomla!/i],
+  ["Drupal", /content=["']drupal \d/i],
+];
+
 /** What a homepage's HTML shows a visitor. Only reports something missing when the page could be read. */
 export function readHomepage(html: string, finalUrl: string, lead: Pick<Lead, "phone">, at = new Date().toISOString()): { page: PageCheck; emails: string[] } {
   const raw = html.slice(0, MAX_HTML);
@@ -93,6 +108,7 @@ export function readHomepage(html: string, finalUrl: string, lead: Pick<Lead, "p
       hasForm: (/<form/i.test(raw) && /<textarea|type=["']?(email|tel)/i.test(raw)) || /calendly\.com|hsforms|typeform\.com|jotform|acuityscheduling/i.test(raw),
       socials: SOCIALS.filter((host) => new RegExp(`(//|\\.)${host.replace(".", "\\.")}/`, "i").test(visible)),
       copyrightYear: copyrightYear(text),
+      platform: PLATFORMS.find(([, mark]) => mark.test(raw))?.[0] ?? null,
     },
     emails: emails.slice(0, 5),
   };
@@ -137,6 +153,14 @@ export async function runStep(yep: YepApi, step: Step, lead: Lead, market: { ads
     const list = data.reviews ?? [];
     const reviews: ReviewsCheck = { at, read: list.length, answered: list.filter((review) => review.ownerAnswer).length, themes: reviewThemes(list) };
     return { costUsd, checks: { reviews } };
+  }
+  if (step === "traffic") {
+    const { data, costUsd } = await yep.domain.metrics({ domain: lead.domain as string }, SLOW_CALL);
+    const all = data.domainMetrics;
+    // Charged, but no figures is not the same as no visitors.
+    if (typeof all?.traffic !== "number") return { costUsd, checks: {}, warning: "no search traffic figures came back, though they were charged" };
+    const traffic: TrafficCheck = { at, visits: Math.round(all.traffic), keywords: all.organicKeywords ?? 0, linkingSites: all.refDomains ?? 0 };
+    return { costUsd, checks: { traffic } };
   }
   const { data, costUsd } = await yep.serp.googleAds({ query: lead.domain as string, location_code: market.adsLocation }, SLOW_CALL);
   const shown = (data.results ?? []).map((row) => Date.parse((row.data?.lastShown ?? "").replace(" +00:00", "Z").replace(" ", "T"))).filter(Number.isFinite);

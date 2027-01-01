@@ -32,6 +32,8 @@ export type PageCheck = {
   socials: string[];
   /** The latest year in a copyright line. */
   copyrightYear: number | null;
+  /** What the site is built with, when its code says so. Missing on checks from before this was read. */
+  platform?: string | null;
 };
 export type ReviewTheme = { id: ReviewThemeId; count: number; examples: string[] };
 export type ReviewsCheck = {
@@ -41,11 +43,13 @@ export type ReviewsCheck = {
   answered: number;
   themes: ReviewTheme[];
 };
+/** Estimates of what the whole domain gets from Google, per month. */
+export type TrafficCheck = { at: string; visits: number; keywords: number; /** Other sites linking to it. */ linkingSites: number };
 export type AdsCheck = { at: string; found: number; lastShown: string | null };
-export type LeadCheck = { speed?: SpeedCheck; page?: PageCheck; reviews?: ReviewsCheck; ads?: AdsCheck; screenshot?: { at: string } };
+export type LeadCheck = { speed?: SpeedCheck; page?: PageCheck; reviews?: ReviewsCheck; ads?: AdsCheck; traffic?: TrafficCheck; screenshot?: { at: string } };
 
 /** What a user can ask for. "website" is the speed test and the homepage. */
-export const CHECK_PARTS = ["website", "screenshot", "reviews", "ads"] as const;
+export const CHECK_PARTS = ["website", "screenshot", "reviews", "ads", "traffic"] as const;
 export type CheckPart = (typeof CHECK_PARTS)[number];
 
 const NOBODY = "\\b(?:no one|nobody|never|don't|didn't|doesn't|won't|wouldn't|not)(?: (?:ever|even|once))?";
@@ -137,6 +141,10 @@ export function leadReasons(lead: Pick<Lead, "website" | "domain" | "rating" | "
     }
     if (reviews.read >= 10 && reviews.answered / reviews.read < 0.2)
       add("unanswered", 10, reviews.answered === 0 ? `Answered none of its last ${reviews.read} reviews` : `Answered only ${reviews.answered} of its last ${reviews.read} reviews`);
+  }
+  if (own && check.traffic) {
+    const { visits } = check.traffic;
+    if (visits < 50) add("no-traffic", 15, visits < 10 ? "Almost nobody seems to find its website through Google search" : `Only about ${visits} visits a month from Google search, by estimate`);
   }
   if (check.ads?.found) add("ads", 15, `${plural(check.ads.found, "Google ad")} found for its website, so it seems to pay for customers already`);
   if (lead.rating != null && (lead.reviews ?? 0) >= 5 && lead.rating < 4) add("low-rating", 15, `Rated ${lead.rating.toFixed(1)} from ${plural(lead.reviews ?? 0, "review")}`);

@@ -155,7 +155,7 @@ export const leadUpsertSet = {
   address: sql`excluded.address`,
   data: sql`excluded.data`,
   // What was learned about the old website says nothing about a new one.
-  checks: sql`case when ${sameSite} then ${schema.leads.checks} else ${schema.leads.checks} - '{speed,page,ads,screenshot}'::text[] end`,
+  checks: sql`case when ${sameSite} then ${schema.leads.checks} else ${schema.leads.checks} - '{speed,page,ads,traffic,screenshot}'::text[] end`,
   // A checked lead keeps the score its check gave it.
   score: sql`case when ${schema.leads.checks} = '{}'::jsonb or not ${sameSite} then excluded.score else ${schema.leads.score} end`,
   updatedAt: sql`now()`,

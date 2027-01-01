@@ -322,7 +322,7 @@ function buildServer(app: FastifyInstance, authorization: string): McpServer {
   // ── Outreach: what to say, and keeping track ────────────────────────────
   tool(
     "check_leads",
-    "Find reasons to contact up to 100 saved leads, in the background. Parts: website (phone speed test and homepage, $0.06 a lead), screenshot ($0.02), reviews (the latest 100, $0.01–0.02), ads (Google ads they run, $0.01). Parts checked in the last 30 days are skipped and cost nothing. Use dry_run for the price, then follow it with get_lead_check and read the results with list_leads.",
+    "Find reasons to contact up to 100 saved leads, in the background. Parts: website (phone speed test and homepage, $0.06 a lead), screenshot ($0.02), reviews (the latest 100, $0.01–0.02), ads (Google ads they run, $0.01), traffic (estimated visits from Google search, $0.02). Parts checked in the last 30 days are skipped and cost nothing. Use dry_run for the price, then follow it with get_lead_check and read the results with list_leads.",
     { project_id: projectId, ids: z.array(z.string().uuid()).min(1).max(100), parts: z.array(z.enum(CHECK_PARTS)).min(1).optional().describe("Default: website and screenshot"), again: z.boolean().optional().describe("Pay again for parts checked recently"), dry_run: dryRun, max_cost_usd: maxCost.optional() },
     async (a) => rest("POST", `/projects/${await resolveProject(a.project_id)}/lead-checks${query({ dryRun: a.dry_run ? 1 : undefined, maxCostUsd: a.max_cost_usd })}`, { ids: a.ids, parts: a.parts, again: a.again }),
   );
